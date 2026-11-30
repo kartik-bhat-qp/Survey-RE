@@ -29,13 +29,22 @@ import {
 } from '@/data/mock-reward-orders';
 import {
   buildSpotlightCompareOptions,
+  DEFAULT_QUOTA_OVERLIMIT_MESSAGE,
+  DEFAULT_TERMINATED_RESPONDENT_MESSAGE,
+  DEFAULT_THANK_YOU_MESSAGE,
+  DEFAULT_THANK_YOU_MESSAGE_SET_ID,
   FINISH_OPTIONS_HELP,
   FORWARD_TO_FRIEND_DESCRIPTION,
   FORWARD_TO_FRIEND_HELP,
   FINISH_OPTION_TYPE_OPTIONS,
   FINISH_OPTION_TYPE_SELECT_DATA,
   normalizeSurveyFinishOptions,
+  PANEL_INTEGRATION_HELP,
+  PANEL_INTEGRATION_LIVE_CHAT_LABEL,
+  PANEL_INTEGRATION_SUPPORT_NOTE,
+  PANEL_REDIRECT_FIELDS,
   QUOTA_OVERLIMIT_MESSAGE_HELP,
+  THANK_YOU_CRITERIA_SETS_HELP,
   AMAZON_GIFT_CARD_DISCLAIMER,
   COUPON_LIST_HINT,
   GIFT_CARD_FULFILLMENT_NOTE,
@@ -59,10 +68,14 @@ import {
   THANK_YOU_MESSAGE_HELP,
   type RewardSelectOption,
   type SpotlightCompareOption,
+  type PanelIntegrationRedirects,
   type SurveyFinishOptions,
   type SurveyFinishOptionType,
+  type ThankYouCriteriaMessageSet,
 } from '@/data/mock-survey-finish-options';
 import styles from './SurveyFinishOptionsDashboard.module.css';
+
+type CriteriaModalMode = 'spotlight' | 'thank-you' | null;
 
 const WuSelect = dynamic(
   () =>
@@ -514,12 +527,46 @@ export function SurveyFinishOptionsDashboard({
 }: SurveyFinishOptionsDashboardProps) {
   const { showToast } = useWuShowToast();
   const wick = useWickUILib();
-  const [createCriteriaOpen, setCreateCriteriaOpen] = useState(false);
+  const [criteriaModalMode, setCriteriaModalMode] = useState<CriteriaModalMode>(null);
+  const [criteriaPreviewOpen, setCriteriaPreviewOpen] = useState(false);
   const [optionsRaw, setOptions] = usePersistedState<SurveyFinishOptions>(
     surveyFinishOptionsStorageKey(surveyId),
     normalizeSurveyFinishOptions({})
   );
   const options = useMemo(() => normalizeSurveyFinishOptions(optionsRaw), [optionsRaw]);
+  const isThankYouPage = options.finishType === 'thank-you-page';
+  const isPanelIntegration = options.finishType === 'panel-integration';
+  const activeCriteriaSet = useMemo(
+    () =>
+      options.thankYouCriteriaSets.find(
+        (set) => set.id === options.activeThankYouMessageSetId
+      ) ?? null,
+    [options.activeThankYouMessageSetId, options.thankYouCriteriaSets]
+  );
+  const editingDefaultMessages =
+    !isThankYouPage || options.activeThankYouMessageSetId === DEFAULT_THANK_YOU_MESSAGE_SET_ID;
+  const activeThankYouMessage = editingDefaultMessages
+    ? options.thankYouMessage
+    : (activeCriteriaSet?.thankYouMessage ?? options.thankYouMessage);
+  const activeTerminatedMessage = editingDefaultMessages
+    ? options.terminatedRespondentMessage
+    : (activeCriteriaSet?.terminatedRespondentMessage ?? options.terminatedRespondentMessage);
+  const activeQuotaMessage = editingDefaultMessages
+    ? options.quotaOverlimitMessage
+    : (activeCriteriaSet?.quotaOverlimitMessage ?? options.quotaOverlimitMessage);
+  const messageSetOptions = useMemo(
+    () => [
+      { value: DEFAULT_THANK_YOU_MESSAGE_SET_ID, label: 'Default messages' },
+      ...options.thankYouCriteriaSets.map((set) => ({
+        value: set.id,
+        label: set.name,
+      })),
+    ],
+    [options.thankYouCriteriaSets]
+  );
+  const selectedMessageSet =
+    messageSetOptions.find((option) => option.value === options.activeThankYouMessageSetId) ??
+    messageSetOptions[0];
   const [inventoryRaw, setInventory] = usePersistedState<RewardInventoryEntry[]>(
     rewardInventoryStorageKey(surveyId),
     []
@@ -622,13 +669,57 @@ export function SurveyFinishOptionsDashboard({
     showToast({ message: 'Settings saved', variant: 'success' });
   }
 
-  function handleCreateCriteria(name: string): void {
+  function patchActiveCriteriaSet(
+    partial: Partial<
+      Pick<
+        ThankYouCriteriaMessageSet,
+        'thankYouMessage' | 'terminatedRespondentMessage' | 'quotaOverlimitMessage'
+      >
+    >
+  ): void {
+    if (!activeCriteriaSet) return;
+    patchOptions({
+      thankYouCriteriaSets: options.thankYouCriteriaSets.map((set) =>
+        set.id === activeCriteriaSet.id ? { ...set, ...partial } : set
+      ),
+    });
+  }
+
+  function removeActiveThankYouCriteriaSet(): void {
+    if (!activeCriteriaSet) return;
+    const nextSets = options.thankYouCriteriaSets.filter((set) => set.id !== activeCriteriaSet.id);
+    patchOptions({
+      thankYouCriteriaSets: nextSets,
+      activeThankYouMessageSetId: DEFAULT_THANK_YOU_MESSAGE_SET_ID,
+    });
+    showToast({ message: `Message set "${activeCriteriaSet.name}" removed`, variant: 'success' });
+  }
+
+  function handleCreateCriteria(name: string, summary: string): void {
+    if (criteriaModalMode === 'thank-you') {
+      const set: ThankYouCriteriaMessageSet = {
+        id: `ty-custom-${Date.now()}`,
+        name,
+        criteriaSummary: summary || name,
+        thankYouMessage: DEFAULT_THANK_YOU_MESSAGE,
+        terminatedRespondentMessage: DEFAULT_TERMINATED_RESPONDENT_MESSAGE,
+        quotaOverlimitMessage: DEFAULT_QUOTA_OVERLIMIT_MESSAGE,
+      };
+      patchOptions({
+        thankYouCriteriaSets: [...options.thankYouCriteriaSets, set],
+        activeThankYouMessageSetId: set.id,
+      });
+      setCriteriaModalMode(null);
+      showToast({ message: `Message set "${name}" added`, variant: 'success' });
+      return;
+    }
+
     const criteria = { id: `spotlight-crit-${Date.now()}`, name };
     patchOptions({
       spotlightCustomCriteria: [...options.spotlightCustomCriteria, criteria],
       spotlightCompareAgainst: criteria.id,
     });
-    setCreateCriteriaOpen(false);
+    setCriteriaModalMode(null);
     showToast({ message: `Criteria "${name}" created`, variant: 'success' });
   }
 
@@ -702,10 +793,10 @@ export function SurveyFinishOptionsDashboard({
             <button
               type="button"
               className={styles.createCriteriaBtn}
-              onClick={() => setCreateCriteriaOpen(true)}
+              onClick={() => setCriteriaModalMode('spotlight')}
             >
               <span className="wm-add" aria-hidden />
-              Create New Criteria
+              <span className={styles.createCriteriaBtnLabel}>Create New Criteria</span>
             </button>
             <p className={styles.optionDescription}>
               {SPOTLIGHT_REPORT_DESCRIPTION}
@@ -1129,6 +1220,58 @@ export function SurveyFinishOptionsDashboard({
               </button>
             </WuTooltip>
           </p>
+        ) : isPanelIntegration ? (
+          <section className={styles.panelRedirects} aria-labelledby="panel-redirects-title">
+            <div className={styles.panelRedirectsHeader}>
+              <h2 id="panel-redirects-title" className={styles.panelRedirectsTitle}>
+                Custom Panel Redirects
+              </h2>
+              <WuTooltip content={PANEL_INTEGRATION_HELP} position="top">
+                <button
+                  type="button"
+                  className={styles.helpBtn}
+                  aria-label={PANEL_INTEGRATION_HELP}
+                >
+                  <span className="wm-help" aria-hidden />
+                </button>
+              </WuTooltip>
+            </div>
+            <p className={styles.panelSupportNote}>
+              {PANEL_INTEGRATION_SUPPORT_NOTE}{' '}
+              <button
+                type="button"
+                className={styles.liveChatLink}
+                onClick={() =>
+                  showToast({ message: 'Opening live chat with support', variant: 'info' })
+                }
+              >
+                {PANEL_INTEGRATION_LIVE_CHAT_LABEL}
+              </button>
+            </p>
+            <div className={styles.panelRedirectFields}>
+              {PANEL_REDIRECT_FIELDS.map((field) => {
+                const inputId = `panel-redirect-${field.key}`;
+                return (
+                  <label key={field.key} className={styles.panelRedirectField} htmlFor={inputId}>
+                    <span className={styles.messageLabel}>{field.label}</span>
+                    <WuInput
+                      id={inputId}
+                      variant="outlined"
+                      value={options.panelRedirects[field.key]}
+                      onChange={(event) =>
+                        patchOptions({
+                          panelRedirects: {
+                            ...options.panelRedirects,
+                            [field.key]: event.target.value,
+                          } satisfies PanelIntegrationRedirects,
+                        })
+                      }
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </section>
         ) : (
           <>
             {options.finishType === 'review-print' ? (
@@ -1158,6 +1301,72 @@ export function SurveyFinishOptionsDashboard({
                 </WarningNotice>
               </div>
             ) : null}
+            {isThankYouPage ? (
+              <section className={styles.messageSetBar} aria-label="Thank you message sets">
+                <div className={styles.messageSetHeader}>
+                  <span className={styles.messageLabel}>Message set</span>
+                  <WuTooltip content={THANK_YOU_CRITERIA_SETS_HELP} position="top">
+                    <button
+                      type="button"
+                      className={styles.helpBtn}
+                      aria-label={THANK_YOU_CRITERIA_SETS_HELP}
+                    >
+                      <span className="wm-help" aria-hidden />
+                    </button>
+                  </WuTooltip>
+                </div>
+                <div className={styles.messageSetRow}>
+                  <div className={styles.messageSetSelectWrap}>
+                    <div className={styles.typeSelect}>
+                      <WuSelect
+                        data={messageSetOptions}
+                        accessorKey={{ value: 'value', label: 'label' }}
+                        value={selectedMessageSet}
+                        onSelect={(item) => {
+                          const selected = item as { value: string } | null;
+                          if (!selected) return;
+                          patchOptions({ activeThankYouMessageSetId: selected.value });
+                        }}
+                        variant="outlined"
+                        aria-label="Thank you message set"
+                      />
+                    </div>
+                    {activeCriteriaSet ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.previewBtn}
+                          aria-label={`View criteria for ${activeCriteriaSet.name}`}
+                          onClick={() => setCriteriaPreviewOpen(true)}
+                        >
+                          <span className="wm-visibility" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.removeSetBtn}
+                          onClick={removeActiveThankYouCriteriaSet}
+                        >
+                          Remove set
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.createCriteriaBtn}
+                    onClick={() => setCriteriaModalMode('thank-you')}
+                  >
+                    <span className="wm-add" aria-hidden />
+                    <span className={styles.createCriteriaBtnLabel}>Add criteria-based set</span>
+                  </button>
+                </div>
+                {!activeCriteriaSet ? (
+                  <p className={styles.optionDescription}>
+                    Default messages are shown when no criteria-based set matches the respondent.
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
             <section className={styles.messageSection} aria-labelledby="thank-you-message-label">
               <div className={styles.messageHeader}>
                 <span id="thank-you-message-label" className={styles.messageLabel}>
@@ -1184,8 +1393,12 @@ export function SurveyFinishOptionsDashboard({
               </div>
               <div className={styles.messageEditor}>
                 <SurveySettingsRichText
-                  value={options.thankYouMessage}
-                  onChange={(thankYouMessage) => patchOptions({ thankYouMessage })}
+                  value={activeThankYouMessage}
+                  onChange={(thankYouMessage) =>
+                    editingDefaultMessages
+                      ? patchOptions({ thankYouMessage })
+                      : patchActiveCriteriaSet({ thankYouMessage })
+                  }
                   ariaLabel="Thank you message"
                   toolbarPosition="bottom"
                 />
@@ -1194,78 +1407,91 @@ export function SurveyFinishOptionsDashboard({
           </>
         )}
 
-        <section
-          className={styles.messageSection}
-          aria-labelledby="terminated-respondent-message-label"
-        >
-          <div className={styles.messageHeader}>
-            <span id="terminated-respondent-message-label" className={styles.messageLabel}>
-              Terminated respondent message
-            </span>
-            <WuTooltip content={TERMINATED_RESPONDENT_MESSAGE_HELP} position="top">
-              <button
-                type="button"
-                className={styles.helpBtn}
-                aria-label={TERMINATED_RESPONDENT_MESSAGE_HELP}
-              >
-                <span className="wm-help" aria-hidden />
-              </button>
-            </WuTooltip>
-            <span className={styles.messageHeaderSpacer} aria-hidden />
-            <button
-              type="button"
-              className={styles.previewBtn}
-              aria-label="Preview terminated respondent message"
-              onClick={() => handlePreview('Terminated respondent message')}
+        {!isPanelIntegration ? (
+          <>
+            <section
+              className={styles.messageSection}
+              aria-labelledby="terminated-respondent-message-label"
             >
-              <span className="wm-visibility" aria-hidden />
-            </button>
-          </div>
-          <div className={styles.messageEditor}>
-            <SurveySettingsRichText
-              value={options.terminatedRespondentMessage}
-              onChange={(terminatedRespondentMessage) =>
-                patchOptions({ terminatedRespondentMessage })
-              }
-              ariaLabel="Terminated respondent message"
-              toolbarPosition="bottom"
-            />
-          </div>
-        </section>
+              <div className={styles.messageHeader}>
+                <span id="terminated-respondent-message-label" className={styles.messageLabel}>
+                  Terminated respondent message
+                </span>
+                <WuTooltip content={TERMINATED_RESPONDENT_MESSAGE_HELP} position="top">
+                  <button
+                    type="button"
+                    className={styles.helpBtn}
+                    aria-label={TERMINATED_RESPONDENT_MESSAGE_HELP}
+                  >
+                    <span className="wm-help" aria-hidden />
+                  </button>
+                </WuTooltip>
+                <span className={styles.messageHeaderSpacer} aria-hidden />
+                <button
+                  type="button"
+                  className={styles.previewBtn}
+                  aria-label="Preview terminated respondent message"
+                  onClick={() => handlePreview('Terminated respondent message')}
+                >
+                  <span className="wm-visibility" aria-hidden />
+                </button>
+              </div>
+              <div className={styles.messageEditor}>
+                <SurveySettingsRichText
+                  value={activeTerminatedMessage}
+                  onChange={(terminatedRespondentMessage) =>
+                    isThankYouPage && !editingDefaultMessages
+                      ? patchActiveCriteriaSet({ terminatedRespondentMessage })
+                      : patchOptions({ terminatedRespondentMessage })
+                  }
+                  ariaLabel="Terminated respondent message"
+                  toolbarPosition="bottom"
+                />
+              </div>
+            </section>
 
-        <section className={styles.messageSection} aria-labelledby="quota-overlimit-message-label">
-          <div className={styles.messageHeader}>
-            <span id="quota-overlimit-message-label" className={styles.messageLabel}>
-              Quota overlimit message
-            </span>
-            <WuTooltip content={QUOTA_OVERLIMIT_MESSAGE_HELP} position="top">
-              <button
-                type="button"
-                className={styles.helpBtn}
-                aria-label={QUOTA_OVERLIMIT_MESSAGE_HELP}
-              >
-                <span className="wm-help" aria-hidden />
-              </button>
-            </WuTooltip>
-            <span className={styles.messageHeaderSpacer} aria-hidden />
-            <button
-              type="button"
-              className={styles.previewBtn}
-              aria-label="Preview quota overlimit message"
-              onClick={() => handlePreview('Quota overlimit message')}
+            <section
+              className={styles.messageSection}
+              aria-labelledby="quota-overlimit-message-label"
             >
-              <span className="wm-visibility" aria-hidden />
-            </button>
-          </div>
-          <div className={styles.messageEditor}>
-            <SurveySettingsRichText
-              value={options.quotaOverlimitMessage}
-              onChange={(quotaOverlimitMessage) => patchOptions({ quotaOverlimitMessage })}
-              ariaLabel="Quota overlimit message"
-              toolbarPosition="bottom"
-            />
-          </div>
-        </section>
+              <div className={styles.messageHeader}>
+                <span id="quota-overlimit-message-label" className={styles.messageLabel}>
+                  Quota overlimit message
+                </span>
+                <WuTooltip content={QUOTA_OVERLIMIT_MESSAGE_HELP} position="top">
+                  <button
+                    type="button"
+                    className={styles.helpBtn}
+                    aria-label={QUOTA_OVERLIMIT_MESSAGE_HELP}
+                  >
+                    <span className="wm-help" aria-hidden />
+                  </button>
+                </WuTooltip>
+                <span className={styles.messageHeaderSpacer} aria-hidden />
+                <button
+                  type="button"
+                  className={styles.previewBtn}
+                  aria-label="Preview quota overlimit message"
+                  onClick={() => handlePreview('Quota overlimit message')}
+                >
+                  <span className="wm-visibility" aria-hidden />
+                </button>
+              </div>
+              <div className={styles.messageEditor}>
+                <SurveySettingsRichText
+                  value={activeQuotaMessage}
+                  onChange={(quotaOverlimitMessage) =>
+                    isThankYouPage && !editingDefaultMessages
+                      ? patchActiveCriteriaSet({ quotaOverlimitMessage })
+                      : patchOptions({ quotaOverlimitMessage })
+                  }
+                  ariaLabel="Quota overlimit message"
+                  toolbarPosition="bottom"
+                />
+              </div>
+            </section>
+          </>
+        ) : null}
 
         <div className={styles.saveActions}>
           <WuButton type="button" onClick={handleSave}>
@@ -1476,12 +1702,34 @@ export function SurveyFinishOptionsDashboard({
         </section>
       </div>
 
-      {createCriteriaOpen ? (
+      {criteriaModalMode ? (
         <SpotlightCriteriaModal
           surveyId={surveyId}
-          onOpenChange={setCreateCriteriaOpen}
+          onOpenChange={(open) => {
+            if (!open) setCriteriaModalMode(null);
+          }}
           onCreate={handleCreateCriteria}
         />
+      ) : null}
+
+      {criteriaPreviewOpen && activeCriteriaSet && wick ? (
+        <wick.WuModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setCriteriaPreviewOpen(false);
+          }}
+          variant="action"
+          size="sm"
+        >
+          <wick.WuModalHeader>{activeCriteriaSet.name}</wick.WuModalHeader>
+          <wick.WuModalContent>
+            <p className={styles.criteriaPreviewLabel}>Shows when</p>
+            <p className={styles.criteriaPreviewSummary}>{activeCriteriaSet.criteriaSummary}</p>
+          </wick.WuModalContent>
+          <wick.WuModalFooter>
+            <wick.WuModalClose variant="secondary">Close</wick.WuModalClose>
+          </wick.WuModalFooter>
+        </wick.WuModal>
       ) : null}
     </div>
   );

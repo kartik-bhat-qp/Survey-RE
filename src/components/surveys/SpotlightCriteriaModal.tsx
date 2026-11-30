@@ -10,7 +10,29 @@ import styles from './SpotlightCriteriaModal.module.css';
 interface SpotlightCriteriaModalProps {
   surveyId: number;
   onOpenChange: (open: boolean) => void;
-  onCreate: (name: string) => void;
+  onCreate: (name: string, summary: string) => void;
+}
+
+function buildCriteriaSummary(criteria: Criterion[]): string {
+  const parts = criteria.flatMap((criterion) =>
+    criterion.conditions
+      .filter((condition) => condition.value.trim() !== '' || condition.operator.includes('blank'))
+      .map((condition, index) => {
+        const subject =
+          condition.systemVariable?.trim() ||
+          (condition.questionId != null ? `Q${condition.questionId}` : condition.source);
+        const valuePart = condition.valueEnd
+          ? `${condition.value} and ${condition.valueEnd}`
+          : condition.value;
+        const phrase = valuePart
+          ? `${subject} ${condition.operator} ${valuePart}`
+          : `${subject} ${condition.operator}`;
+        const connector =
+          index < criterion.conditions.length - 1 ? ` ${condition.connector} ` : '';
+        return `${phrase}${connector}`;
+      })
+  );
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 export function SpotlightCriteriaModal({
@@ -63,7 +85,10 @@ export function SpotlightCriteriaModal({
       </WuModalContent>
       <WuModalFooter>
         <WuModalClose variant="secondary">Cancel</WuModalClose>
-        <WuButton disabled={!canSave} onClick={() => onCreate(trimmedName)}>
+        <WuButton
+          disabled={!canSave}
+          onClick={() => onCreate(trimmedName, buildCriteriaSummary(criteria) || trimmedName)}
+        >
           Save
         </WuButton>
       </WuModalFooter>

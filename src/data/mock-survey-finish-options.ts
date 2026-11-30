@@ -14,11 +14,35 @@ export interface SpotlightCustomCriteria {
   name: string;
 }
 
+/** Criteria-based finish messages. First matching set wins; otherwise defaults apply. */
+export interface ThankYouCriteriaMessageSet {
+  id: string;
+  name: string;
+  criteriaSummary: string;
+  thankYouMessage: string;
+  terminatedRespondentMessage: string;
+  quotaOverlimitMessage: string;
+}
+
+export const DEFAULT_THANK_YOU_MESSAGE_SET_ID = 'default';
+
+export interface PanelIntegrationRedirects {
+  completes: string;
+  terminates: string;
+  timedOutTerminates: string;
+  dataQualityTerminates: string;
+  overQuota: string;
+}
+
 export interface SurveyFinishOptions {
   finishType: SurveyFinishOptionType;
   thankYouMessage: string;
   terminatedRespondentMessage: string;
   quotaOverlimitMessage: string;
+  /** Active editor target: default messages or a criteria-based set. */
+  activeThankYouMessageSetId: string;
+  thankYouCriteriaSets: ThankYouCriteriaMessageSet[];
+  panelRedirects: PanelIntegrationRedirects;
   redirectWebsiteAddress: string;
   spotlightCompareAgainst: string;
   spotlightCustomCriteria: SpotlightCustomCriteria[];
@@ -86,6 +110,52 @@ export const TERMINATED_RESPONDENT_MESSAGE_HELP =
 
 export const QUOTA_OVERLIMIT_MESSAGE_HELP =
   'Message shown when a respondent qualifies for a quota that has already been filled.';
+
+export const THANK_YOU_CRITERIA_SETS_HELP =
+  'Use criteria-based message sets to show different thank you, terminate, and over-quota messages when respondents match conditions such as gender and country. The first matching set is used; everyone else sees the default messages.';
+
+export const PANEL_INTEGRATION_HELP =
+  'Send completes, terminates, and over-quota respondents back to your panel with custom redirect URLs or HTML.';
+
+export const PANEL_INTEGRATION_SUPPORT_NOTE =
+  'Please contact support for the survey link format.';
+
+export const PANEL_INTEGRATION_LIVE_CHAT_LABEL = 'Live Chat';
+
+export const DEFAULT_PANEL_REDIRECTS: PanelIntegrationRedirects = {
+  completes: '<div style="text-align: center;">Thank you</div>',
+  terminates: '<div style="text-align: center;">Thank you</div>',
+  timedOutTerminates: '<div style="text-align: center;">Time finished. Thank you</div>',
+  dataQualityTerminates:
+    '<div style="text-align: center;">Thank you for your time but your profile does not fit our criteria.</div>',
+  overQuota:
+    'https://audience-api.questionpro.com/webhook/ps-redirect?st=17&transaction_id=${ext_ref}',
+};
+
+export const PANEL_REDIRECT_FIELDS: {
+  key: keyof PanelIntegrationRedirects;
+  label: string;
+}[] = [
+  { key: 'completes', label: 'Completes' },
+  { key: 'terminates', label: 'Terminates' },
+  { key: 'timedOutTerminates', label: 'Timed Out Terminates' },
+  { key: 'dataQualityTerminates', label: 'Data Quality Terminates' },
+  { key: 'overQuota', label: 'Over Quota' },
+];
+
+export const DEFAULT_THANK_YOU_CRITERIA_SETS: ThankYouCriteriaMessageSet[] = [
+  {
+    id: 'ty-male-india',
+    name: 'Male in India',
+    criteriaSummary: 'Male AND country is India',
+    thankYouMessage:
+      '<p style="text-align: center">Thank you for completing this survey. Your feedback helps us improve products for men in India.</p>',
+    terminatedRespondentMessage:
+      '<p style="text-align: center">Thank you for your time. Based on your profile, this study is not a fit right now.</p>',
+    quotaOverlimitMessage:
+      '<p style="text-align: center">We have already received enough responses from men in India. Thank you for your interest.</p>',
+  },
+];
 
 export const SPOTLIGHT_REPORT_DESCRIPTION =
   'Spotlight Report ™: Display respondent answers compared to the overall results.';
@@ -215,6 +285,9 @@ export const DEFAULT_SURVEY_FINISH_OPTIONS: SurveyFinishOptions = {
   thankYouMessage: DEFAULT_THANK_YOU_MESSAGE,
   terminatedRespondentMessage: DEFAULT_TERMINATED_RESPONDENT_MESSAGE,
   quotaOverlimitMessage: DEFAULT_QUOTA_OVERLIMIT_MESSAGE,
+  activeThankYouMessageSetId: DEFAULT_THANK_YOU_MESSAGE_SET_ID,
+  thankYouCriteriaSets: DEFAULT_THANK_YOU_CRITERIA_SETS,
+  panelRedirects: DEFAULT_PANEL_REDIRECTS,
   redirectWebsiteAddress: DEFAULT_REDIRECT_WEBSITE_ADDRESS,
   spotlightCompareAgainst: SPOTLIGHT_OVERALL_RESULTS_VALUE,
   spotlightCustomCriteria: [],
@@ -249,11 +322,57 @@ function normalizeSpotlightCustomCriteria(value: unknown): SpotlightCustomCriter
   );
 }
 
+function normalizeThankYouCriteriaSets(value: unknown): ThankYouCriteriaMessageSet[] {
+  if (!Array.isArray(value)) return DEFAULT_THANK_YOU_CRITERIA_SETS;
+  return value.filter(
+    (item): item is ThankYouCriteriaMessageSet =>
+      typeof item?.id === 'string' &&
+      typeof item?.name === 'string' &&
+      typeof item?.criteriaSummary === 'string' &&
+      typeof item?.thankYouMessage === 'string' &&
+      typeof item?.terminatedRespondentMessage === 'string' &&
+      typeof item?.quotaOverlimitMessage === 'string'
+  );
+}
+
+function normalizePanelRedirects(value: unknown): PanelIntegrationRedirects {
+  const source =
+    value && typeof value === 'object' ? (value as Partial<PanelIntegrationRedirects>) : {};
+  return {
+    completes:
+      typeof source.completes === 'string' ? source.completes : DEFAULT_PANEL_REDIRECTS.completes,
+    terminates:
+      typeof source.terminates === 'string'
+        ? source.terminates
+        : DEFAULT_PANEL_REDIRECTS.terminates,
+    timedOutTerminates:
+      typeof source.timedOutTerminates === 'string'
+        ? source.timedOutTerminates
+        : DEFAULT_PANEL_REDIRECTS.timedOutTerminates,
+    dataQualityTerminates:
+      typeof source.dataQualityTerminates === 'string'
+        ? source.dataQualityTerminates
+        : DEFAULT_PANEL_REDIRECTS.dataQualityTerminates,
+    overQuota:
+      typeof source.overQuota === 'string' ? source.overQuota : DEFAULT_PANEL_REDIRECTS.overQuota,
+  };
+}
+
 export function normalizeSurveyFinishOptions(
   parsed: Partial<SurveyFinishOptions>
 ): SurveyFinishOptions {
   const fallback = DEFAULT_SURVEY_FINISH_OPTIONS;
   const spotlightCustomCriteria = normalizeSpotlightCustomCriteria(parsed.spotlightCustomCriteria);
+  const thankYouCriteriaSets =
+    parsed.thankYouCriteriaSets === undefined
+      ? fallback.thankYouCriteriaSets
+      : normalizeThankYouCriteriaSets(parsed.thankYouCriteriaSets);
+  const activeThankYouMessageSetId =
+    parsed.activeThankYouMessageSetId === DEFAULT_THANK_YOU_MESSAGE_SET_ID ||
+    thankYouCriteriaSets.some((set) => set.id === parsed.activeThankYouMessageSetId)
+      ? (parsed.activeThankYouMessageSetId as string)
+      : fallback.activeThankYouMessageSetId;
+  const panelRedirects = normalizePanelRedirects(parsed.panelRedirects);
   const compareOptions = buildSpotlightCompareOptions(spotlightCustomCriteria);
   return {
     finishType: FINISH_OPTION_TYPE_OPTIONS.some((option) => option.value === parsed.finishType)
@@ -263,6 +382,9 @@ export function normalizeSurveyFinishOptions(
     terminatedRespondentMessage:
       parsed.terminatedRespondentMessage || fallback.terminatedRespondentMessage,
     quotaOverlimitMessage: parsed.quotaOverlimitMessage || fallback.quotaOverlimitMessage,
+    activeThankYouMessageSetId,
+    thankYouCriteriaSets,
+    panelRedirects,
     redirectWebsiteAddress:
       typeof parsed.redirectWebsiteAddress === 'string'
         ? parsed.redirectWebsiteAddress

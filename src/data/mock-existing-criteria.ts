@@ -31,6 +31,31 @@ export interface ExistingCriteriaTemplate {
 
 export const MOCK_EXISTING_CRITERIA: ExistingCriteriaTemplate[] = [
   {
+    id: 'crit-male-india',
+    name: 'Male in India',
+    summary: 'Male AND country is India',
+    conditions: [
+      {
+        source: 'Question',
+        questionCode: 'Q1',
+        questionText: 'What is your gender?',
+        subject: 'What is your gender?',
+        operator: 'is',
+        value: 'Male',
+        connector: 'AND',
+      },
+      {
+        source: 'Geo Location',
+        questionCode: '',
+        questionText: '',
+        subject: 'Country',
+        operator: 'is',
+        value: 'India',
+        connector: 'AND',
+      },
+    ],
+  },
+  {
     id: 'crit-male-25-34',
     name: 'Male 25–34',
     summary: 'Male AND age 25–34',
