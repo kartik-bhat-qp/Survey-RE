@@ -1,0 +1,22 @@
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.active {
+  background: var(--fr-green-50);
+  color: var(--fr-green-700);
+}
+
+.invited {
+  background: var(--fr-gray-50);
+  color: var(--fr-gray-600);
+}
+
+.deactivated {
+  background: var(--fr-gray-100);
+  color: var(--fr-gray-500);
+}

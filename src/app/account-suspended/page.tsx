@@ -14,6 +14,14 @@ const WuButton = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
   { ssr: false }
 );
+const WuTextarea = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuTextarea })),
+  { ssr: false }
+);
+const WuAlert = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuAlert })),
+  { ssr: false }
+);
 
 export default function AccountSuspendedPage() {
   const { showToast } = useWuShowToast();
@@ -32,22 +40,28 @@ export default function AccountSuspendedPage() {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <span className={`wm-warning ${styles.icon}`} aria-hidden />
-        <h1 className={styles.title}>{PHISHING_SUSPENDED_TITLE}</h1>
-        <p className={styles.body}>{PHISHING_SUSPENDED_BODY}</p>
+        <WuAlert
+          variant="danger"
+          Icon={<span className={`wm-warning ${styles.icon}`} aria-hidden />}
+          className={styles.alert}
+        >
+          <h1 className={styles.title}>{PHISHING_SUSPENDED_TITLE}</h1>
+          <p className={styles.body}>{PHISHING_SUSPENDED_BODY}</p>
+        </WuAlert>
 
         {submittedId ? (
-          <p className={styles.confirm}>
+          <WuAlert
+            variant="success"
+            Icon={<span className="wm-check" aria-hidden />}
+            className={styles.confirmAlert}
+          >
             Review requested. Case <strong>{submittedId}</strong>. We’ll follow up by email.
-          </p>
+          </WuAlert>
         ) : (
           <div className={styles.form}>
-            <label className={styles.label} htmlFor="review-note">
-              Tell us why this should be reviewed (optional)
-            </label>
-            <textarea
-              id="review-note"
-              className={styles.textarea}
+            <WuTextarea
+              Label="Tell us why this should be reviewed (optional)"
+              variant="outlined"
               rows={3}
               value={note}
               onChange={(event) => setNote(event.target.value)}

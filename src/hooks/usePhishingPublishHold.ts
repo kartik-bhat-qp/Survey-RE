@@ -4,14 +4,10 @@ import { useEffect, useState } from 'react';
 import {
   PHISHING_HOLD_CHANGED,
   PHISHING_SCAN_REVIEWING_CHANGED,
-  getHeldCase,
   isAccountSuspended,
   isPublishSendPaused,
-  isSurveyOnHold,
-  listActiveHoldCases,
   readPhishingHoldState,
   readPhishingScanReviewing,
-  type HeldSurveyCase,
   type PhishingPublishHoldState,
 } from '@/data/mock-phishing-publish-hold';
 import { SURVEY_FOOTER_BRAND_CHANGED } from '@/lib/survey-suite-footer-brand';
@@ -61,42 +57,6 @@ export function useAccountSuspended(): boolean {
     return subscribeHold(sync);
   }, []);
   return suspended;
-}
-
-export function useSurveyOnHold(surveyId: number): boolean {
-  const [onHold, setOnHold] = useState(false);
-  useEffect(() => {
-    function sync(): void {
-      setOnHold(isSurveyOnHold(surveyId));
-    }
-    sync();
-    return subscribeHold(sync);
-  }, [surveyId]);
-  return onHold;
-}
-
-export function useHeldCase(surveyId: number): HeldSurveyCase | undefined {
-  const [held, setHeld] = useState<HeldSurveyCase | undefined>(undefined);
-  useEffect(() => {
-    function sync(): void {
-      setHeld(getHeldCase(surveyId));
-    }
-    sync();
-    return subscribeHold(sync);
-  }, [surveyId]);
-  return held;
-}
-
-export function useActiveHoldCases(): HeldSurveyCase[] {
-  const [cases, setCases] = useState<HeldSurveyCase[]>([]);
-  useEffect(() => {
-    function sync(): void {
-      setCases(listActiveHoldCases());
-    }
-    sync();
-    return subscribeHold(sync);
-  }, []);
-  return cases;
 }
 
 export function usePhishingScanReviewing(): boolean {

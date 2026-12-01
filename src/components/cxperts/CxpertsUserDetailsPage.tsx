@@ -1,18 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { LeavingSoonBadge } from '@/components/surveys/LeavingSoonBadge';
 import { useWickUILib } from '@/components/ui/useWickUILib';
 import { usePhishingHoldState } from '@/hooks/usePhishingPublishHold';
+import { formatDate } from '@/data/mock-utils';
 import {
-  escalateCaseToHigh,
-  releaseHeldSurvey,
+  PHONE_VERIFICATION_LEAVING_SOON_BODY,
+  radarTicketHref,
+  resetPhishingHoldState,
   setVerificationChannelStatus,
-  suspendAccount,
+  type RadarSupportTicket,
   type VerificationChannelStatus,
+  type VerificationEditChannel,
 } from '@/data/mock-phishing-publish-hold';
+import { setSurveyFooterBrand } from '@/lib/survey-suite-footer-brand';
 import styles from './CxpertsUserDetailsPage.module.css';
 
 const WuButton = dynamic(
@@ -21,6 +27,51 @@ const WuButton = dynamic(
 );
 
 const STATUS_OPTIONS: VerificationChannelStatus[] = ['Verified', 'Unverified', 'Blocked'];
+
+const CHANNEL_LABEL: Record<VerificationEditChannel, string> = {
+  email: 'Email account verification status',
+  phone: 'Account verification · Phone call',
+  phone2fa: 'Phone 2FA verification status',
+  aiCheck: 'Account verification · QuestionPro AI Review',
+};
+
+type VisibleVerificationChannel = VerificationEditChannel;
+
+const VERIFY_ROWS: {
+  channel: VisibleVerificationChannel;
+  icon: string;
+  label: ReactNode;
+}[] = [
+  {
+    channel: 'email',
+    icon: 'wm-mail',
+    label: 'Email account verification status',
+  },
+  {
+    channel: 'phone',
+    icon: 'wm-phone-enabled',
+    label: (
+      <>
+        Account verification · Phone call
+        <LeavingSoonBadge variant="inline" body={PHONE_VERIFICATION_LEAVING_SOON_BODY} />
+      </>
+    ),
+  },
+  {
+    channel: 'phone2fa',
+    icon: 'wm-smartphone',
+    label: (
+      <>
+        Phone <span className={styles.twoFaMark}>2FA</span> verification status
+      </>
+    ),
+  },
+  {
+    channel: 'aiCheck',
+    icon: 'wc-ai',
+    label: 'Account verification · QuestionPro AI Review',
+  },
+];
 
 function StatusPill({ status }: { status: VerificationChannelStatus }) {
   const tone =
@@ -33,12 +84,33 @@ function StatusPill({ status }: { status: VerificationChannelStatus }) {
     <span className={`${styles.pill} ${tone}`}>
       {status === 'Verified' ? (
         <span className="wm-check" aria-hidden />
-      ) : status === 'Blocked' ? (
-        <span className="wm-block" aria-hidden />
-      ) : null}
-      {status}
+      ) : (
+        <span className="wm-close" aria-hidden />
+      )}
+      {status === 'Unverified' ? 'Not verified' : status}
     </span>
   );
+}
+
+function statusForChannel(
+  verification: {
+    emailStatus: VerificationChannelStatus;
+    phoneStatus: VerificationChannelStatus;
+    phone2faStatus: VerificationChannelStatus;
+    aiCheckStatus: VerificationChannelStatus;
+  },
+  channel: VisibleVerificationChannel
+): VerificationChannelStatus {
+  switch (channel) {
+    case 'email':
+      return verification.emailStatus;
+    case 'phone':
+      return verification.phoneStatus;
+    case 'phone2fa':
+      return verification.phone2faStatus;
+    case 'aiCheck':
+      return verification.aiCheckStatus;
+  }
 }
 
 function EditVerificationModal({
@@ -49,7 +121,7 @@ function EditVerificationModal({
   onSave,
 }: {
   open: boolean;
-  channel: 'email' | 'phone' | null;
+  channel: VisibleVerificationChannel | null;
   current: VerificationChannelStatus;
   onClose: () => void;
   onSave: (status: VerificationChannelStatus, note: string) => void;
@@ -66,9 +138,17 @@ function EditVerificationModal({
 
   if (!open || !wick || !channel) return null;
 
-  const { WuModal, WuModalHeader, WuModalContent, WuModalFooter, WuButton: ModalButton } = wick;
-  const label =
-    channel === 'email' ? 'Email account verification status' : 'Phone number verification status';
+  const {
+    WuModal,
+    WuModalHeader,
+    WuModalContent,
+    WuModalFooter,
+    WuModalClose,
+    WuButton: ModalButton,
+    WuRadioGroup,
+    WuTextarea,
+  } = wick;
+  const label = CHANNEL_LABEL[channel];
 
   return (
     <WuModal
@@ -81,36 +161,29 @@ function EditVerificationModal({
     >
       <WuModalHeader>Edit verification status</WuModalHeader>
       <WuModalContent>
-        <p className={styles.modalLabel}>{label}</p>
-        <div className={styles.radioGroup} role="radiogroup" aria-label={label}>
-          {STATUS_OPTIONS.map((option) => (
-            <label key={option} className={styles.radioRow}>
-              <input
-                type="radio"
-                name="verification-status"
-                checked={status === option}
-                onChange={() => setStatus(option)}
-              />
-              <StatusPill status={option} />
-            </label>
-          ))}
+        <div className={styles.editForm}>
+          <WuRadioGroup
+            label={label}
+            orientation="vertical"
+            value={status}
+            options={STATUS_OPTIONS.map((option) => ({
+              value: option,
+              label: option === 'Unverified' ? 'Not verified' : option,
+            }))}
+            onChange={(next) => setStatus(next as VerificationChannelStatus)}
+          />
+          <WuTextarea
+            Label="Audit note (optional)"
+            variant="outlined"
+            rows={2}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Phishing hold case #…"
+          />
         </div>
-        <label className={styles.noteLabel} htmlFor="cx-note">
-          Audit note (optional)
-        </label>
-        <textarea
-          id="cx-note"
-          className={styles.note}
-          rows={2}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Phishing hold case #…"
-        />
       </WuModalContent>
       <WuModalFooter>
-        <ModalButton variant="secondary" onClick={onClose}>
-          Cancel
-        </ModalButton>
+        <WuModalClose variant="secondary">Cancel</WuModalClose>
         <ModalButton
           color="primary"
           onClick={() => {
@@ -125,220 +198,515 @@ function EditVerificationModal({
   );
 }
 
+function AiCheckTicketsModal({
+  open,
+  tickets,
+  onClose,
+}: {
+  open: boolean;
+  tickets: RadarSupportTicket[];
+  onClose: () => void;
+}) {
+  const wick = useWickUILib();
+
+  if (!open || !wick) return null;
+
+  const {
+    WuModal,
+    WuModalHeader,
+    WuModalContent,
+    WuModalFooter,
+    WuModalClose,
+    WuAlert,
+  } = wick;
+
+  return (
+    <WuModal
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      variant="action"
+      size="md"
+    >
+      <WuModalHeader>AI Check tickets</WuModalHeader>
+      <WuModalContent>
+        {tickets.length === 0 ? (
+          <WuAlert variant="info" Icon={<span className="wm-confirmation-number" aria-hidden />}>
+            No Radar tickets attached to this AI Check yet.
+          </WuAlert>
+        ) : (
+          <ul className={styles.ticketList} aria-label="Radar tickets">
+            {tickets.map((ticket) => (
+              <li key={ticket.ticketId} className={styles.ticketRow}>
+                <div className={styles.ticketMain}>
+                  <Link
+                    href={radarTicketHref(ticket.ticketId)}
+                    className={styles.ticketIdLink}
+                    onClick={onClose}
+                  >
+                    {ticket.ticketId}
+                  </Link>
+                  <span className={styles.ticketSubject}>{ticket.subject}</span>
+                </div>
+                <div className={styles.ticketMeta}>
+                  <span>{ticket.status}</span>
+                  <span aria-hidden>·</span>
+                  <span>{formatDate(ticket.createdAt)}</span>
+                  {ticket.callSlotLabel ? (
+                    <>
+                      <span aria-hidden>·</span>
+                      <span>{ticket.callSlotLabel}</span>
+                    </>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </WuModalContent>
+      <WuModalFooter>
+        <WuModalClose variant="secondary">Close</WuModalClose>
+      </WuModalFooter>
+    </WuModal>
+  );
+}
+
+function FieldRow({
+  label,
+  value,
+  editable,
+  onEdit,
+}: {
+  label: string;
+  value: ReactNode;
+  editable?: boolean;
+  onEdit?: () => void;
+}) {
+  return (
+    <div className={styles.fieldRow}>
+      <span className={styles.fieldLabel}>{label}</span>
+      <span className={styles.fieldValue}>
+        {value}
+        {editable ? (
+          <button
+            type="button"
+            className={styles.inlineEdit}
+            aria-label={`Edit ${label}`}
+            onClick={onEdit}
+          >
+            <span className="wm-edit" aria-hidden />
+          </button>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
 export function CxpertsUserDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const { showToast } = useWuShowToast();
   const state = usePhishingHoldState();
+  const aiCheckTickets =
+    state.account.radarTickets.length > 0
+      ? state.account.radarTickets
+      : state.account.radarTicket
+        ? [state.account.radarTicket]
+        : [];
+  const [ticketsOpen, setTicketsOpen] = useState(false);
   const userId = String(params.id ?? 'demo');
 
-  const [editChannel, setEditChannel] = useState<'email' | 'phone' | null>(null);
+  const [editChannel, setEditChannel] = useState<VisibleVerificationChannel | null>(null);
+  const [blockMultiUse, setBlockMultiUse] = useState(true);
 
-  const activeCases = useMemo(
-    () =>
-      state.cases.filter(
-        (c) =>
-          c.holdStatus === 'held' ||
-          c.holdStatus === 'verifying' ||
-          c.holdStatus === 'suspended'
-      ),
-    [state.cases]
-  );
+  const editCurrent: VerificationChannelStatus = editChannel
+    ? statusForChannel(state.verification, editChannel)
+    : 'Verified';
 
-  const editCurrent =
-    editChannel === 'email'
-      ? state.verification.emailStatus
-      : editChannel === 'phone'
-        ? state.verification.phoneStatus
-        : 'Verified';
+  const publishLabel = state.account.suspended
+    ? 'Suspended'
+    : state.account.publishSendPaused
+      ? 'Paused'
+      : 'Active';
+
+  function toastPlaceholder(message: string): void {
+    showToast({ message, variant: 'info' });
+  }
 
   return (
     <div className={styles.shell}>
-      <header className={styles.topBar}>
-        <div className={styles.brand}>
-          <strong>CXpertsUX</strong>
-          <span className={styles.meta}>Org ID 6144112</span>
+      <header className={styles.orgHeader}>
+        <div className={styles.orgHeaderMain}>
+          <div className={styles.orgTitleRow}>
+            <span className={`wm-domain ${styles.orgIcon}`} aria-hidden />
+            <h1 className={styles.orgName}>Meridian Fieldworks</h1>
+          </div>
+          <div className={styles.orgMeta}>
+            <span>
+              Org ID <strong>8142209</strong>
+            </span>
+            <span className={styles.metaSep} aria-hidden>
+              |
+            </span>
+            <span>Essentials (Annual)</span>
+            <span className={styles.metaSep} aria-hidden>
+              |
+            </span>
+            <span>Mar 1, 2026 – Feb 28, 2027</span>
+            <span className={styles.metaSep} aria-hidden>
+              |
+            </span>
+            <span className={styles.health}>
+              Account health <span className={styles.healthDot} aria-hidden />
+            </span>
+          </div>
         </div>
-        <div className={styles.topActions}>
-          <WuButton variant="secondary" onClick={() => router.push('/surveys')}>
-            Back to Surveys
-          </WuButton>
-          <WuButton
-            variant="secondary"
-            onClick={() => router.push('/account/verification')}
-          >
-            Author Verification
-          </WuButton>
+        <div className={styles.orgHeaderRight}>
+          <div className={styles.owners}>
+            <span className={styles.ownersLabel}>Account owners</span>
+            <span className={styles.ownerAvatars}>
+              <span className={styles.avatar}>RK</span>
+              <span className={styles.avatar}>JN</span>
+              <span className={styles.avatar}>TM</span>
+            </span>
+          </div>
+          <div className={styles.orgUserSelect} title="Org users">
+            <span className={`wm-search ${styles.orgUserSearch}`} aria-hidden />
+            <span className={styles.orgUserEmail}>ava.meridian@meridianfield…</span>
+            <span className={styles.orgUserWhen}>4 days ago</span>
+            <span className="wm-arrow-drop-down" aria-hidden />
+          </div>
+          <WuButton color="primary">Login</WuButton>
         </div>
       </header>
 
       <div className={styles.layout}>
-        <nav className={styles.sideNav} aria-label="CXperts navigation">
+        <nav className={styles.sideNav} aria-label="Admin navigation">
           <p className={styles.navGroup}>User</p>
-          <a className={`${styles.navItem} ${styles.navActive}`} href="#">
+          <span className={`${styles.navItem} ${styles.navActive}`}>
+            <span className="wm-person" aria-hidden />
             User details
-          </a>
-          <a className={styles.navItem} href="#">
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-list" aria-hidden />
             Logs
-          </a>
-          <a className={styles.navItem} href="#">
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-inventory" aria-hidden />
             Product details
-          </a>
+          </span>
           <p className={styles.navGroup}>Organization</p>
-          <a className={styles.navItem} href="#">
+          <span className={styles.navItem}>
+            <span className="wm-dashboard" aria-hidden />
             Overview
-          </a>
-          <a className={styles.navItem} href="#">
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-group" aria-hidden />
+            Organization users
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-payments" aria-hidden />
+            Billing
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-edit-note" aria-hidden />
+            Scratchpad
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-work" aria-hidden />
+            Opportunities
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-confirmation-number" aria-hidden />
             Tickets
-          </a>
-          <a className={styles.navItem} href="#">
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-error" aria-hidden />
+            Errors
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-folder" aria-hidden />
+            Files
+          </span>
+          <span className={styles.navItem}>
+            <span className="wm-security" aria-hidden />
             Security
-          </a>
+          </span>
         </nav>
 
         <main className={styles.main}>
-          <h1 className={styles.pageTitle}>User details</h1>
-
-          <div className={styles.grid}>
-            <section className={styles.card}>
-              <h2 className={styles.cardTitle}>Account information</h2>
-              <dl className={styles.dl}>
-                <div>
-                  <dt>User ID</dt>
-                  <dd>{userId === 'demo' ? '6366033' : userId}</dd>
-                </div>
-                <div>
-                  <dt>Name</dt>
-                  <dd>Kartik Bhat</dd>
-                </div>
-                <div>
-                  <dt>Email</dt>
-                  <dd>kartik.bhat@questionpro.com</dd>
-                </div>
-                <div>
-                  <dt>License</dt>
-                  <dd>QuestionPro Essentials — Trial</dd>
-                </div>
-                <div>
-                  <dt>Publish / send</dt>
-                  <dd>
-                    {state.account.suspended
-                      ? 'Suspended'
-                      : state.account.publishSendPaused
-                        ? 'Paused (High)'
-                        : 'Active'}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-
-            <section className={styles.card}>
-              <h2 className={styles.cardTitle}>Abuse report</h2>
-              <p className={styles.abuseCount}>
-                User abuse count <strong>{state.verification.abuseCount}</strong>
-              </p>
-              {state.verification.lastNote ? (
-                <p className={styles.notePreview}>{state.verification.lastNote}</p>
+          <div className={styles.mainTop}>
+            <h2 className={styles.pageTitle}>User details</h2>
+            <div className={styles.mainTopActions}>
+              {state.account.publishSendPaused || state.account.suspended ? (
+                <WuButton
+                  variant="outlined"
+                  onClick={() => {
+                    resetPhishingHoldState();
+                    setSurveyFooterBrand('essentials');
+                    setEditChannel(null);
+                  }}
+                >
+                  Exit AI Check
+                </WuButton>
               ) : null}
+              <WuButton variant="secondary" onClick={() => router.push('/surveys')}>
+                Back to Surveys
+              </WuButton>
+            </div>
+          </div>
+
+          <div className={styles.topGrid}>
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>Account information</h3>
+
+              <div className={styles.sectionBlock}>
+                <div className={styles.userIdRow}>
+                  <span className={styles.sectionLabel}>User ID</span>
+                  <strong className={styles.userIdValue}>
+                    {userId === 'demo' ? '9021487' : userId}
+                  </strong>
+                  <button
+                    type="button"
+                    className={styles.copyBtn}
+                    aria-label="Copy user ID"
+                    onClick={() => toastPlaceholder('User ID copied')}
+                  >
+                    <span className="wm-content-copy" aria-hidden />
+                  </button>
+                </div>
+                <p className={styles.mutedLine}>Active · Last status change Mar 18, 2026</p>
+              </div>
+
+              <div className={styles.sectionBlock}>
+                <h4 className={styles.sectionHeading}>Account info</h4>
+                <FieldRow label="Name" value="Ava Meridian" />
+                <FieldRow
+                  label="Email"
+                  value="ava.meridian@meridianfieldworks.example"
+                  editable
+                  onEdit={() => toastPlaceholder('Edit email (prototype)')}
+                />
+                <FieldRow
+                  label="Phone number"
+                  value="+1 555 014 8821"
+                  editable
+                  onEdit={() => toastPlaceholder('Edit phone (prototype)')}
+                />
+              </div>
+
+              <div className={styles.sectionBlock}>
+                <h4 className={styles.sectionHeading}>User license</h4>
+                <FieldRow
+                  label="Status"
+                  value={
+                    <span
+                      className={
+                        publishLabel === 'Active' ? styles.licenseActive : styles.licensePaused
+                      }
+                    >
+                      {publishLabel}
+                    </span>
+                  }
+                />
+                <FieldRow label="License type" value="Essentials (Annual)" />
+              </div>
+
+              <div className={styles.sectionBlock}>
+                <h4 className={styles.sectionHeading}>Account details</h4>
+                <FieldRow label="Creation date" value="Mar 1, 2025" />
+                <FieldRow label="Last access" value="Nov 26, 2026 · 198.51.100.42" />
+                <FieldRow label="Signup IP country" value="CA" />
+                <FieldRow label="Business segment" value="Research Agency" />
+              </div>
+
+              <div className={styles.sectionBlock}>
+                <h4 className={styles.sectionHeading}>Account owners</h4>
+                <FieldRow label="Account manager" value="Ravi K." />
+                <FieldRow label="Customer success" value="Jules N." />
+                <FieldRow label="Account executive" value="Tessa M." />
+              </div>
+
+              <div className={styles.sectionBlock}>
+                <h4 className={styles.sectionHeading}>Product</h4>
+                <FieldRow label="UTM source" value="partner-webinar" />
+                <FieldRow label="Signup product" value="Essentials" />
+              </div>
+
+              <div className={styles.valueBox}>
+                <span className={styles.valueAmount}>$86k</span>
+                <span className={styles.valueLabel}>Total customer value</span>
+              </div>
             </section>
+
+            <div className={styles.rightCol}>
+              <section className={styles.card}>
+                <h3 className={styles.cardTitle}>Miscellaneous</h3>
+                <p className={styles.miscLabel}>Send mail messages</p>
+                <div className={styles.miscLinks}>
+                  <button type="button" className={styles.textLink} onClick={() => toastPlaceholder('Password email queued')}>
+                    Password
+                  </button>
+                  <button type="button" className={styles.textLink} onClick={() => toastPlaceholder('Welcome message queued')}>
+                    Welcome message
+                  </button>
+                  <button type="button" className={styles.textLink} onClick={() => toastPlaceholder('Usage statement queued')}>
+                    Usage statement
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className={styles.textLink}
+                  onClick={() => toastPlaceholder('Salesforce v2 reset (prototype)')}
+                >
+                  Reset salesforce v2 integration
+                </button>
+              </section>
+
+              <section className={styles.card}>
+                <h3 className={styles.cardTitle}>Abuse report</h3>
+                <div className={styles.abuseRow}>
+                  <span>Org abuse count</span>
+                  <strong>28 / 497</strong>
+                  <span className={styles.abusePct}>0.05%</span>
+                </div>
+                <div className={styles.abuseBar}>
+                  <span style={{ width: '5%' }} />
+                </div>
+                <div className={styles.abuseRow}>
+                  <span>Survey report abuse</span>
+                  <strong>0 / 30</strong>
+                </div>
+                <div className={styles.abuseBar}>
+                  <span style={{ width: '0%' }} />
+                </div>
+                <div className={styles.abuseRow}>
+                  <span>User abuse count</span>
+                  <strong>{state.verification.abuseCount || 11}</strong>
+                </div>
+                {state.verification.lastNote ? (
+                  <p className={styles.notePreview}>{state.verification.lastNote}</p>
+                ) : null}
+              </section>
+            </div>
           </div>
 
           <section className={styles.card}>
-            <h2 className={styles.cardTitle}>User settings</h2>
-            <h3 className={styles.subTitle}>Verification status</h3>
+            <h3 className={styles.cardTitle}>User settings</h3>
+            <h4 className={styles.sectionHeading}>Verification status</h4>
 
-            <div className={styles.verifyRow}>
-              <span className={`wm-email ${styles.verifyIcon}`} aria-hidden />
-              <span className={styles.verifyLabel}>Email account verification status</span>
-              <StatusPill status={state.verification.emailStatus} />
-              <button
-                type="button"
-                className={styles.editBtn}
-                aria-label="Edit email verification status"
-                onClick={() => setEditChannel('email')}
-              >
-                <span className="wm-edit" aria-hidden />
-              </button>
-            </div>
-
-            <div className={styles.verifyRow}>
-              <span className={`wm-phone ${styles.verifyIcon}`} aria-hidden />
-              <span className={styles.verifyLabel}>Phone number verification status</span>
-              <StatusPill status={state.verification.phoneStatus} />
-              <button
-                type="button"
-                className={styles.editBtn}
-                aria-label="Edit phone verification status"
-                onClick={() => setEditChannel('phone')}
-              >
-                <span className="wm-edit" aria-hidden />
-              </button>
-            </div>
+            <ul className={styles.verifyList} aria-label="Verification status">
+              {VERIFY_ROWS.map((row) => {
+                const channelStatus = statusForChannel(state.verification, row.channel);
+                const showTickets =
+                  row.channel === 'aiCheck' &&
+                  (aiCheckTickets.length > 0 || channelStatus === 'Blocked');
+                return (
+                  <li key={row.channel} className={styles.verifyRow}>
+                    <span className={`${row.icon} ${styles.verifyIcon}`} aria-hidden />
+                    <span className={styles.verifyLabel}>{row.label}</span>
+                    <span className={styles.verifyStatus}>
+                      {showTickets ? (
+                        <button
+                          type="button"
+                          className={styles.ticketsBtn}
+                          aria-label={`View ${aiCheckTickets.length} AI Check ticket${
+                            aiCheckTickets.length === 1 ? '' : 's'
+                          }`}
+                          title="View AI Check tickets"
+                          onClick={() => setTicketsOpen(true)}
+                        >
+                          <span className={`wm-confirmation-number ${styles.ticketsIcon}`} aria-hidden />
+                        </button>
+                      ) : null}
+                      <StatusPill status={channelStatus} />
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.editBtn}
+                      aria-label={`Edit ${CHANNEL_LABEL[row.channel]}`}
+                      onClick={() => setEditChannel(row.channel)}
+                    >
+                      <span className="wm-edit" aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <section className={styles.card}>
-            <h2 className={styles.cardTitle}>Held surveys</h2>
-            {activeCases.length === 0 ? (
-              <p className={styles.empty}>No active hold cases for this account.</p>
-            ) : (
-              <ul className={styles.caseList}>
-                {activeCases.map((item) => (
-                  <li key={item.caseId} className={styles.caseItem}>
-                    <div>
-                      <p className={styles.caseTitle}>
-                        {item.surveyName}{' '}
-                        <span className={styles.tier}>{item.riskTier}</span>
-                      </p>
-                      <p className={styles.caseMeta}>
-                        {item.caseId} · {item.flaggedQuestionLabel}
-                      </p>
-                    </div>
-                    <div className={styles.caseActions}>
-                      <WuButton
-                        color="primary"
-                        onClick={() => {
-                          releaseHeldSurvey(item.surveyId);
-                          showToast({
-                            message: `Released ${item.surveyName} — auto-publish path`,
-                            variant: 'success',
-                          });
-                        }}
-                      >
-                        Release
-                      </WuButton>
-                      <WuButton
-                        variant="secondary"
-                        onClick={() => {
-                          escalateCaseToHigh(item.surveyId);
-                          showToast({
-                            message: 'Escalated to High — phone verification Blocked',
-                            variant: 'info',
-                          });
-                        }}
-                      >
-                        Escalate High
-                      </WuButton>
-                      <WuButton
-                        color="error"
-                        onClick={() => {
-                          suspendAccount();
-                          showToast({
-                            message: 'Account suspended',
-                            variant: 'error',
-                          });
-                          router.push('/account-suspended');
-                        }}
-                      >
-                        Suspend account
-                      </WuButton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className={styles.deviceHeader}>
+              <h3 className={styles.cardTitle}>Device key details</h3>
+              <div className={styles.deviceActions}>
+                <label className={styles.deviceToggle}>
+                  <input
+                    type="checkbox"
+                    checked={blockMultiUse}
+                    onChange={(e) => setBlockMultiUse(e.target.checked)}
+                  />
+                  Block multi use of device keys
+                </label>
+                <button
+                  type="button"
+                  className={styles.textLink}
+                  onClick={() => toastPlaceholder('All keys activated')}
+                >
+                  Activate all keys
+                </button>
+                <button
+                  type="button"
+                  className={styles.textLink}
+                  onClick={() => toastPlaceholder('Add single device key')}
+                >
+                  + Add single device key
+                </button>
+                <WuButton
+                  color="primary"
+                  size="sm"
+                  onClick={() => toastPlaceholder('Bulk add device keys')}
+                >
+                  + Bulk add device keys
+                </WuButton>
+              </div>
+            </div>
+            <div className={styles.deviceTabs}>
+              <span className={styles.deviceTabActive}>Active</span>
+              <span className={styles.deviceTab}>Inactive (1)</span>
+              <span className={styles.deviceTab}>Default (1)</span>
+              <span className={styles.deviceTab}>Total (2)</span>
+              <button
+                type="button"
+                className={styles.setExpiry}
+                onClick={() => toastPlaceholder('Set expiry date')}
+              >
+                Set expiry date
+              </button>
+            </div>
+            <table className={styles.deviceTable}>
+              <thead>
+                <tr>
+                  <th>Device key</th>
+                  <th>Status</th>
+                  <th>No. of devices</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td colSpan={3} className={styles.deviceEmpty}>
+                    No device keys found.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </section>
         </main>
       </div>
+
+      <footer className={styles.footer}>
+        <span>QuestionPro Admin</span>
+      </footer>
 
       <EditVerificationModal
         open={editChannel !== null}
@@ -347,12 +715,28 @@ export function CxpertsUserDetailsPage() {
         onClose={() => setEditChannel(null)}
         onSave={(status, note) => {
           if (!editChannel) return;
+          const wasBlocked = state.verification.aiCheckStatus === 'Blocked';
           setVerificationChannelStatus(editChannel, status, note);
+          if (editChannel === 'aiCheck' && status === 'Verified' && wasBlocked) {
+            showToast({
+              message: 'Review cleared — you can publish and send again.',
+              variant: 'success',
+            });
+            return;
+          }
           showToast({
-            message: `${editChannel === 'email' ? 'Email' : 'Phone'} status set to ${status}`,
+            message: `${CHANNEL_LABEL[editChannel]} → ${
+              status === 'Unverified' ? 'Not verified' : status
+            }`,
             variant: 'success',
           });
         }}
+      />
+
+      <AiCheckTicketsModal
+        open={ticketsOpen}
+        tickets={aiCheckTickets}
+        onClose={() => setTicketsOpen(false)}
       />
     </div>
   );

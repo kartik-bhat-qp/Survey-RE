@@ -1,0 +1,31 @@
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fr-gray-400);
+}
+
+.sep {
+  color: var(--fr-gray-400);
+}
+
+.link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--fr-gray-400);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--fr-gray-600);
+}
+
+.current {
+  color: var(--fr-gray-600);
+  font-weight: 500;
+}

@@ -30,12 +30,20 @@ type NavItem = {
   label: string;
   href: string;
   icon: React.ReactNode;
+  /** Skip BI product base-path prefixing (standalone apps). */
+  absolute?: boolean;
 };
 
 const ANALYTICS_NAV: NavItem[] = [
   { label: 'Dashboards', href: '/dashboards', icon: <span className="wm-dashboard" /> },
   { label: 'TextAI', href: '/text-ai', icon: <span className="wc-ai" /> },
   { label: 'Reports', href: '/reports', icon: <span className="wc-report" /> },
+  {
+    label: 'Field',
+    href: '/field-ranger',
+    icon: <span className="wm-location-on" />,
+    absolute: true,
+  },
 ];
 
 const DATA_NAV: NavItem[] = [
@@ -52,7 +60,7 @@ const BOTTOM_NAV: NavItem[] = [
 
 function NavLinkItem({ item, basePath }: { item: NavItem; basePath: string }) {
   const pathname = usePathname();
-  const href = withBiProductBasePath(basePath, item.href);
+  const href = item.absolute ? item.href : withBiProductBasePath(basePath, item.href);
   const isActive =
     pathname === href || pathname.startsWith(`${href}/`);
 

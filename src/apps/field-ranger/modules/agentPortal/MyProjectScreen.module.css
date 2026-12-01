@@ -1,0 +1,87 @@
+.backLink {
+  border: none;
+  background: none;
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--fr-blue-600);
+  cursor: pointer;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.title {
+  margin: 0 0 24px;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.metricRow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 1100px) {
+  .metricRow {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+}
+
+.tableWrap {
+  border: 1px solid var(--fr-gray-200);
+  border-radius: var(--fr-card-radius);
+  overflow: hidden;
+}
+
+.disputeChip {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.disputeNone {
+  /* button below */
+}
+
+.disputeDisputed {
+  background: var(--fr-amber-100);
+  color: var(--fr-amber-700);
+}
+
+.disputeAccepted {
+  background: var(--fr-green-50);
+  color: var(--fr-green-700);
+}
+
+.disputeDeclined {
+  background: var(--fr-red-50);
+  color: var(--fr-red-600);
+}
+
+.disputeBtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--fr-blue-600);
+  cursor: pointer;
+}
+
+.disputeHelper {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--fr-gray-500);
+}
+
+.charCount {
+  font-size: 12px;
+  color: var(--fr-gray-400);
+  text-align: right;
+  margin-top: 4px;
+}

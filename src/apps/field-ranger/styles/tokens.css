@@ -1,0 +1,44 @@
+body.fr-app {
+  --fr-gray-50: #f9fafb;
+  --fr-gray-100: #f3f4f6;
+  --fr-gray-200: #e5e7eb;
+  --fr-gray-400: #9ca3af;
+  --fr-gray-500: #6b7280;
+  --fr-gray-600: #4b5563;
+  --fr-gray-700: #374151;
+  --fr-gray-900: #111827;
+
+  --fr-blue-50: #eff6ff;
+  --fr-blue-100: #dbeafe;
+  --fr-blue-600: #2563eb;
+  --fr-blue-700: #1d4ed8;
+
+  --fr-green-50: #f0fdf4;
+  --fr-green-500: #22c55e;
+  --fr-green-600: #22c55e;
+  --fr-green-700: #15803d;
+
+  --fr-amber-50: #fffbeb;
+  --fr-amber-100: #fef3c7;
+  --fr-amber-500: #f59e0b;
+  --fr-amber-700: #b45309;
+
+  --fr-red-50: #fef2f2;
+  --fr-red-100: #fee2e2;
+  --fr-red-600: #dc2626;
+
+  --fr-indigo-50: #eef2ff;
+  --fr-indigo-400: #818cf8;
+  --fr-indigo-700: #4338ca;
+
+  --fr-purple-50: #faf5ff;
+  --fr-purple-200: #e9d5ff;
+  --fr-purple-400: #c084fc;
+  --fr-purple-700: #7e22ce;
+
+  --fr-page-bg: #f3f3f3;
+  --fr-card-radius: 8px;
+  --fr-card-radius-lg: 12px;
+  --fr-page-max: 1440px;
+  --fr-page-pad: 32px;
+}

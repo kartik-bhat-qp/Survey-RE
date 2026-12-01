@@ -1,0 +1,247 @@
+.openLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+}
+
+.openMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.actionsCard {
+  border: 1px solid var(--fr-gray-200);
+  border-radius: 8px;
+  background: #fff;
+  padding: 16px 18px 14px;
+  max-width: 352px;
+}
+
+.actionsTitle {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.actionsList {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.actionLink {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fr-blue-600);
+  cursor: pointer;
+  text-align: left;
+}
+
+.actionLink:hover {
+  text-decoration: underline;
+}
+
+.metricRow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 1200px) {
+  .metricRow {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+
+  .openMetrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quotaSection {
+  margin-bottom: 24px;
+}
+
+.sectionTitle {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.quotaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.quotaCard {
+  border: 1px solid var(--fr-gray-200);
+  border-radius: var(--fr-card-radius-lg);
+  padding: 16px;
+  background: #fff;
+}
+
+.quotaName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+  margin: 0 0 4px;
+}
+
+.quotaType {
+  font-size: 12px;
+  color: var(--fr-gray-500);
+  margin: 0 0 12px;
+}
+
+.quotaBarTrack {
+  height: 8px;
+  background: var(--fr-gray-100);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.quotaBarFill {
+  height: 100%;
+  background: var(--fr-indigo-400);
+  border-radius: 999px;
+}
+
+.quotaLegend {
+  font-size: 12px;
+  color: var(--fr-gray-500);
+  margin-bottom: 12px;
+}
+
+.quotaOption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--fr-gray-600);
+  padding: 4px 0;
+  border-top: 1px solid var(--fr-gray-100);
+}
+
+.comingSoon {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--fr-gray-400);
+  font-style: italic;
+}
+
+.tableSection {
+  margin-bottom: 32px;
+}
+
+.tableSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.searchInput {
+  width: 240px;
+  max-width: 100%;
+}
+
+.statusSelect {
+  min-width: 160px;
+}
+
+.tableWrap {
+  border: 1px solid var(--fr-gray-200);
+  border-radius: var(--fr-card-radius);
+  overflow: hidden;
+}
+
+.agentCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agentAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.progressCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 120px;
+}
+
+.progressTrack {
+  flex: 1;
+  height: 6px;
+  background: var(--fr-gray-100);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--fr-green-500);
+  border-radius: 999px;
+}
+
+.progressPct {
+  font-size: 12px;
+  color: var(--fr-gray-600);
+  width: 36px;
+  text-align: right;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.contactStatus {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--fr-gray-100);
+  color: var(--fr-gray-700);
+}
+
+.contactStatusDone {
+  background: var(--fr-green-50);
+  color: var(--fr-green-700);
+}
+
+.contactStatusProgress {
+  background: var(--fr-amber-50);
+  color: var(--fr-amber-700);
+}

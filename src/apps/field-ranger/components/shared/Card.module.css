@@ -1,0 +1,17 @@
+.card {
+  background: #fff;
+  border: 1px solid var(--fr-gray-200);
+  padding: 24px;
+}
+
+.default {
+  border-radius: var(--fr-card-radius-lg);
+}
+
+.wizard {
+  border-radius: var(--fr-card-radius);
+}
+
+.wizardDesktop {
+  padding: 32px;
+}

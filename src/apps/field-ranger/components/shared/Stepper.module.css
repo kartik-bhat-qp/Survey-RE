@@ -1,0 +1,96 @@
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.step {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: default;
+  font: inherit;
+}
+
+.step:disabled {
+  cursor: default;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover .label {
+  color: var(--fr-blue-600);
+}
+
+.circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fr-gray-100);
+  color: var(--fr-gray-400);
+  flex-shrink: 0;
+}
+
+.connector {
+  flex: 1 1 24px;
+  height: 1px;
+  background: var(--fr-gray-200);
+  min-width: 16px;
+  max-width: 48px;
+  margin: 0 8px;
+}
+
+.connectorDone {
+  background: var(--fr-blue-600);
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fr-gray-400);
+}
+
+.completed .circle {
+  background: var(--fr-blue-600);
+  color: #fff;
+}
+
+.completed .label {
+  color: var(--fr-gray-600);
+}
+
+.active .circle {
+  background: var(--fr-blue-600);
+  color: #fff;
+}
+
+.active .label {
+  color: var(--fr-gray-900);
+  font-weight: 600;
+}
+
+.invalid .circle {
+  background: var(--fr-red-600);
+  color: #fff;
+  box-shadow: 0 0 0 4px var(--fr-red-100);
+}
+
+.invalid .label {
+  color: var(--fr-red-600);
+}

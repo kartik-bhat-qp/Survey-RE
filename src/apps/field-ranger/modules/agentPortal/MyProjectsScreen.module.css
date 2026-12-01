@@ -1,0 +1,51 @@
+.pageHeader {
+  margin-bottom: 24px;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.pageSubtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--fr-gray-500);
+  max-width: 640px;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.projectCard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--fr-gray-200);
+  border-radius: 12px;
+  padding: 20px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.projectCard:hover {
+  border-color: var(--fr-blue-600);
+}
+
+.projectName {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.projectMeta {
+  font-size: 13px;
+  color: var(--fr-gray-500);
+}

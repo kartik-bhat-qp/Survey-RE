@@ -11,9 +11,18 @@ const WuToast = dynamic(
 export default function CxpertsLayout({ children }: { children: React.ReactNode }) {
   const mounted = useMounted();
   return (
-    <>
+    <div
+      style={{
+        display: 'flex',
+        flex: '1 1 auto',
+        flexDirection: 'column',
+        height: '100%',
+        minHeight: 0,
+        overflow: 'hidden',
+      }}
+    >
       {mounted ? <WuToast /> : null}
       {children}
-    </>
+    </div>
   );
 }

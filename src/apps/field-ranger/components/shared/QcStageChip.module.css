@@ -1,0 +1,48 @@
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.queued {
+  background: var(--fr-gray-100);
+  color: var(--fr-gray-600);
+}
+.checking {
+  background: var(--fr-blue-50);
+  color: var(--fr-blue-700);
+}
+.cleared {
+  background: var(--fr-green-50);
+  color: var(--fr-green-700);
+}
+.flagged {
+  background: var(--fr-amber-50);
+  color: var(--fr-amber-700);
+}
+.calling {
+  background: var(--fr-indigo-50);
+  color: var(--fr-indigo-700);
+}
+.callDone {
+  background: #e0e7ff;
+  color: var(--fr-indigo-700);
+}
+.callFailed {
+  background: var(--fr-red-50);
+  color: var(--fr-red-600);
+}
+.verdictReady {
+  background: var(--fr-purple-50);
+  color: var(--fr-purple-700);
+}
+.decided {
+  background: var(--fr-gray-200);
+  color: var(--fr-gray-700);
+}
+.error {
+  background: var(--fr-red-100);
+  color: var(--fr-red-600);
+}

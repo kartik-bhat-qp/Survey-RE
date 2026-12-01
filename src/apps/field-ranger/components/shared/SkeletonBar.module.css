@@ -1,0 +1,16 @@
+.bar {
+  background: var(--fr-gray-200);
+  border-radius: 4px;
+  margin-bottom: 8px;
+  animation: frSkeletonPulse 2s ease-in-out infinite;
+}
+
+@keyframes frSkeletonPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

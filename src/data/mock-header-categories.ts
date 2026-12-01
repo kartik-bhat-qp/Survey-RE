@@ -156,6 +156,22 @@ export const MOCK_HEADER_CATEGORIES: IWuAppHeaderMenuItem[] = [
       },
     ],
   },
+  {
+    name: 'Field',
+    active: true,
+    logo: `${APP_NAV}/research-suite.svg`,
+    order: 7,
+    products: [
+      {
+        name: 'Field',
+        icon: 'e314',
+        link: '/field-ranger',
+        active: true,
+        logo: `${APP_NAV}/research-suite.svg`,
+        order: 1,
+      },
+    ],
+  },
 ];
 
 export const HEADER_PRODUCT_NAME = 'Business Intelligence';

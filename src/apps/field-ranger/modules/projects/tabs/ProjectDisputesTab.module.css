@@ -1,0 +1,54 @@
+.header {
+  margin-bottom: 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--fr-gray-500);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  border: 1px solid var(--fr-gray-200);
+  border-radius: 8px;
+  padding: 20px;
+  background: #fff;
+}
+
+.meta {
+  font-size: 14px;
+  color: var(--fr-gray-600);
+  margin: 0 0 8px;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--fr-gray-800);
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--fr-gray-10);
+  border-radius: 6px;
+}
+
+.reply {
+  margin: 16px 0;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

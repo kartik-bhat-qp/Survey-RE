@@ -1,0 +1,99 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.tabsRow {
+  margin-bottom: 16px;
+}
+
+.bulkBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.agentCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auditIcons {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fr-gray-500);
+}
+
+.drawerSection {
+  margin-top: 16px;
+}
+
+.qaRow {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fr-gray-100);
+}
+
+.qaQ {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.qaA {
+  font-size: 14px;
+  color: var(--fr-gray-700);
+}
+
+.charCount {
+  text-align: right;
+  font-size: 12px;
+  color: var(--fr-gray-500);
+}
+
+.callLink {
+  background: none;
+  border: none;
+  color: #1b87e6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.callDone {
+  background: #ecfdf5;
+  border: none;
+  border-radius: 999px;
+  color: #047857;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 8px;
+}
+
+.headerCallHint {
+  color: var(--fr-gray-500);
+  font-size: 13px;
+  font-weight: 500;
+}

@@ -10,44 +10,45 @@ import {
 
 /** Publish-time phishing hold — Essentials / trial licences (footer brand gate for prototype). */
 
-export const PHISHING_HOLD_STORAGE_KEY = 'survey-re:phishing-publish-hold-v2';
+export const PHISHING_HOLD_STORAGE_KEY = 'survey-re:phishing-publish-hold-v3';
 export const PHISHING_HOLD_CHANGED = 'phishing-publish-hold-changed';
 export const PHISHING_SCAN_REVIEWING_CHANGED = 'phishing-scan-reviewing-changed';
-export const PHISHING_FOCUS_QUESTION_EVENT = 'phishing-focus-question';
 
 export const PHISHING_MAX_MEDIUM_ATTEMPTS = 2;
 
 export const PHISHING_ACCOUNT_REVIEW_COPY =
   'Your account is under review. You can keep editing, but publishing and sending are paused.';
-export const PHISHING_ACCOUNT_REVIEW_SUPPORT_LABEL = 'Contact support';
-export const PHISHING_SEE_WHY_LABEL = 'See Why';
-/** Solution 2 — approved customer communication script (Proposed Solution v4). */
+/** Banner follow-on after ticket id — kept short on purpose. */
+export const PHISHING_ACCOUNT_REVIEW_OUTREACH = 'Support will reach you soon.';
+export const PHISHING_SEE_WHY_LABEL = 'Learn More';
 export const PHISHING_SEE_WHY_TITLE = 'Why verification is needed';
 export const PHISHING_SEE_WHY_BODY =
-  'As part of our commitment to keeping QuestionPro a safe and trusted platform, we verify new accounts before enabling distribution features. This protects you and your respondents from spam and phishing.';
-/** Solution 1 — approved agent phrasing for build vs share. */
-export const PHISHING_SEE_WHY_CONTINUE =
-  'You can continue building your survey without any issue. However, to share or send it to respondents, we will need to complete a quick phone verification first.';
-export const PHISHING_SEE_WHY_NEXT_STEPS =
-  'Schedule a call with support, or chat now — no separate ticket needed.';
-export const PHISHING_SEE_WHY_BOOK_LABEL = 'Schedule a call';
-export const PHISHING_SEE_WHY_CHAT_LABEL = 'Chat';
-/** @deprecated Empty-state copy retired; See Why always uses the approved script. */
-export const PHISHING_SEE_WHY_EMPTY = PHISHING_SEE_WHY_BODY;
+  'As part of our commitment to keeping QuestionPro a safe and trusted platform, we review accounts before enabling distribution features. This protects you and your respondents from spam and phishing.';
 
-/** @deprecated Prefer PHISHING_ACCOUNT_REVIEW_COPY */
-export const PHISHING_HIGH_BANNER_COPY = PHISHING_ACCOUNT_REVIEW_COPY;
-/** @deprecated Prefer PHISHING_ACCOUNT_REVIEW_SUPPORT_LABEL */
-export const PHISHING_HIGH_BANNER_CTA = PHISHING_ACCOUNT_REVIEW_SUPPORT_LABEL;
+/** Fixed Learn More blurb — no question IDs, categories, or specific trigger details. */
+export const PHISHING_SEE_WHY_FLAG_BLURB =
+  'This is a routine safety hold for new or flagged accounts. Chat with support when you are ready to continue.';
+export const PHISHING_SEE_WHY_CHAT_LABEL = 'Chat Support';
+export const PHISHING_SEE_WHY_BOOK_LABEL = 'Schedule a call';
+
+/** Admin User settings — phone verification sunset notice (Leaving Soon). */
+export const PHONE_VERIFICATION_LEAVING_SOON_BODY =
+  'Phone number verification will not be available after 12/31/2026. Existing verified accounts will not be impacted with this change.';
 
 export const PHISHING_VERIFICATION_TURNAROUND =
-  "We'll email you when it's cleared. Most checks finish within 2 hours.";
+  "We'll email you when the review is cleared. Most reviews finish within 2 hours.";
 
-/** Account-level outreach window shown on the Schedule step (no reschedule UI). */
+/** Dummy Radar ticket detail route for prototype deep-links. */
+export function radarTicketHref(ticketId: string): string {
+  return `/radar/${encodeURIComponent(ticketId)}`;
+}
+
 export const PHISHING_AGENT_OUTREACH_WINDOW =
   'Today, 2:00 PM – 4:00 PM IST';
 export const PHISHING_AGENT_OUTREACH_COPY =
   'A support agent will reach out to you in this window to complete verification. You can keep editing in the meantime.';
+export const PHISHING_RADAR_TEAM = 'Trust & Safety Support';
+export const PHISHING_RADAR_TICKET_CREATED_TITLE = 'Support ticket created';
 
 export const PHISHING_SUSPENDED_TITLE = 'Your account has been suspended';
 export const PHISHING_SUSPENDED_BODY =
@@ -99,33 +100,21 @@ export type PhishingFlagCategory =
   | 'Crypto or wire transfer'
   | 'Uploaded media';
 
-/** Calm, SecOps-safe reason copy — never includes matched phrases. */
-export const PHISHING_FLAG_REASON_BY_CATEGORY: Record<PhishingFlagCategory, string> = {
-  'Government ID':
-    'Asks for a government ID number (for example SSN, passport, or driver’s license).',
-  'Payment card':
-    'Asks for payment card details (card number, CVV, or similar).',
-  'Bank details':
-    'Asks for bank account, routing, IBAN, or similar banking details.',
-  'Password or OTP':
-    'Asks for a password, PIN, OTP, or other login credentials.',
-  'Identity security question':
-    'Asks for identity security answers that can be used to impersonate someone.',
-  'Crypto or wire transfer':
-    'Asks for crypto wallet or wire-transfer payment details.',
-  'Uploaded media':
-    'Uploaded media needs a security check before it can be shared with respondents.',
-};
-
-export function phishingFlagReason(category: PhishingFlagCategory): string {
-  return PHISHING_FLAG_REASON_BY_CATEGORY[category];
-}
-
 export interface PhishingFlagMatch {
   location: string;
   questionId: string | null;
   optionIndex: number | null;
   category: PhishingFlagCategory;
+}
+
+export interface RadarSupportTicket {
+  ticketId: string;
+  subject: string;
+  assignedTeam: string;
+  status: 'Open' | 'In progress' | 'Resolved';
+  createdAt: string;
+  /** Empty until the author schedules a call. */
+  callSlotLabel: string;
 }
 
 export interface PhishingAccountState {
@@ -134,11 +123,31 @@ export interface PhishingAccountState {
   reviewRequestCaseId: string | null;
   flaggedMatches: PhishingFlagMatch[];
   flaggedSurveyId: number | null;
+  /**
+   * Latest / primary Radar ticket (author banner, chat schedule).
+   * Prefer `radarTickets` when listing AI Check attachments.
+   */
+  radarTicket: RadarSupportTicket | null;
+  /** All Radar tickets attached to the AI Check hold (may grow over time). */
+  radarTickets: RadarSupportTicket[];
 }
+
+export type VerificationEditChannel = 'email' | 'phone' | 'phone2fa' | 'aiCheck';
 
 export interface CxpertsVerificationState {
   emailStatus: VerificationChannelStatus;
+  /**
+   * @deprecated Phone number verification retired from clearance UX.
+   * Kept in storage for legacy localStorage only — do not drive hold/pause.
+   */
   phoneStatus: VerificationChannelStatus;
+  /** Login MFA only — not used to clear phishing holds. */
+  phone2faStatus: VerificationChannelStatus;
+  /**
+   * AI Check clearance for publish/send after a phishing hold.
+   * CX pencils this to Verified to restore distribution.
+   */
+  aiCheckStatus: VerificationChannelStatus;
   abuseCount: number;
   lastNote: string;
 }
@@ -156,15 +165,40 @@ const DEFAULT_STATE: PhishingPublishHoldState = {
     reviewRequestCaseId: null,
     flaggedMatches: [],
     flaggedSurveyId: null,
+    radarTicket: null,
+    radarTickets: [],
   },
   cases: [],
   verification: {
     emailStatus: 'Verified',
     phoneStatus: 'Verified',
+    phone2faStatus: 'Unverified',
+    aiCheckStatus: 'Verified',
     abuseCount: 0,
     lastNote: '',
   },
 };
+
+function normalizeRadarTickets(
+  account: Partial<PhishingAccountState> | undefined
+): RadarSupportTicket[] {
+  const fromList = Array.isArray(account?.radarTickets) ? account.radarTickets : [];
+  if (fromList.length > 0) return fromList;
+  return account?.radarTicket ? [account.radarTicket] : [];
+}
+
+function withRadarTicketState(tickets: RadarSupportTicket[]): {
+  radarTickets: RadarSupportTicket[];
+  radarTicket: RadarSupportTicket | null;
+  reviewRequestCaseId: string | null;
+} {
+  const latest = tickets[tickets.length - 1] ?? null;
+  return {
+    radarTickets: tickets,
+    radarTicket: latest,
+    reviewRequestCaseId: latest?.ticketId ?? null,
+  };
+}
 
 let scanReviewing = false;
 let scanReviewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -187,6 +221,18 @@ export function isPhishingHoldFeatureEnabled(): boolean {
   return getSurveyFooterBrand() === 'essentials';
 }
 
+function migrateVerification(
+  raw: Partial<CxpertsVerificationState> & { distributionStatus?: VerificationChannelStatus } | undefined
+): CxpertsVerificationState {
+  const legacyDistribution = raw && 'distributionStatus' in raw ? raw.distributionStatus : undefined;
+  return {
+    ...DEFAULT_STATE.verification,
+    ...raw,
+    aiCheckStatus:
+      raw?.aiCheckStatus ?? legacyDistribution ?? DEFAULT_STATE.verification.aiCheckStatus,
+  };
+}
+
 export function readPhishingHoldState(): PhishingPublishHoldState {
   if (typeof window === 'undefined') return structuredClone(DEFAULT_STATE);
   try {
@@ -204,21 +250,17 @@ export function readPhishingHoldState(): PhishingPublishHoldState {
           typeof parsed.account?.flaggedSurveyId === 'number'
             ? parsed.account.flaggedSurveyId
             : null,
+        ...(() => {
+          const radarTickets = normalizeRadarTickets(parsed.account);
+          return withRadarTicketState(radarTickets);
+        })(),
       },
       cases: Array.isArray(parsed.cases) ? parsed.cases : [],
-      verification: { ...DEFAULT_STATE.verification, ...parsed.verification },
+      verification: migrateVerification(parsed.verification),
     };
   } catch {
     return structuredClone(DEFAULT_STATE);
   }
-}
-
-export function getFlaggedMatches(): PhishingFlagMatch[] {
-  return readPhishingHoldState().account.flaggedMatches;
-}
-
-export function getFlaggedSurveyId(): number | null {
-  return readPhishingHoldState().account.flaggedSurveyId;
 }
 
 export function writePhishingHoldState(next: PhishingPublishHoldState): void {
@@ -232,6 +274,13 @@ export function writePhishingHoldState(next: PhishingPublishHoldState): void {
 }
 
 export function resetPhishingHoldState(): void {
+  // Cancel in-flight Simulate / publish scan so Exit cannot be overwritten by a late timer.
+  if (scanReviewTimer) {
+    clearTimeout(scanReviewTimer);
+    scanReviewTimer = null;
+  }
+  setPhishingScanReviewing(false);
+
   writePhishingHoldState(structuredClone(DEFAULT_STATE));
   // Clear legacy account-lock key from earlier prototype
   try {
@@ -249,17 +298,6 @@ export function patchPhishingHoldState(
   return next;
 }
 
-export function getHeldCase(surveyId: number): HeldSurveyCase | undefined {
-  return readPhishingHoldState().cases.find(
-    (c) => c.surveyId === surveyId && (c.holdStatus === 'held' || c.holdStatus === 'verifying')
-  );
-}
-
-export function isSurveyOnHold(surveyId: number): boolean {
-  const c = getHeldCase(surveyId);
-  return Boolean(c);
-}
-
 export function isPublishSendPaused(): boolean {
   if (!isPhishingHoldFeatureEnabled()) return false;
   return readPhishingHoldState().account.publishSendPaused;
@@ -267,16 +305,6 @@ export function isPublishSendPaused(): boolean {
 
 export function isAccountSuspended(): boolean {
   return readPhishingHoldState().account.suspended;
-}
-
-export function listActiveHoldCases(): HeldSurveyCase[] {
-  return readPhishingHoldState().cases.filter(
-    (c) => c.holdStatus === 'held' || c.holdStatus === 'verifying'
-  );
-}
-
-export function listAllHoldCases(): HeldSurveyCase[] {
-  return readPhishingHoldState().cases;
 }
 
 function nextCaseId(): string {
@@ -373,6 +401,25 @@ export function scorePublishRisk(
   return { tier, caseRecord };
 }
 
+function nextRadarTicketId(): string {
+  const n = Math.floor(100000 + Math.random() * 900000);
+  return `RT-${n}`;
+}
+
+function createRadarTicket(
+  subject: string,
+  callSlotLabel = ''
+): RadarSupportTicket {
+  return {
+    ticketId: nextRadarTicketId(),
+    subject,
+    assignedTeam: PHISHING_RADAR_TEAM,
+    status: 'Open',
+    createdAt: new Date().toISOString(),
+    callSlotLabel,
+  };
+}
+
 export function applyPublishScanResult(
   result: PublishScanResult,
   matches: PhishingFlagMatch[] = []
@@ -384,14 +431,23 @@ export function applyPublishScanResult(
     const cases = [...others, result.caseRecord];
     const nextMatches =
       matches.length > 0 ? matches : prev.account.flaggedMatches;
+    const existingTickets = normalizeRadarTickets(prev.account);
+    const radarTickets =
+      existingTickets.length > 0
+        ? existingTickets
+        : [createRadarTicket('Account review · publish hold')];
+    const radar = withRadarTicketState(radarTickets);
     const verification: CxpertsVerificationState =
       result.tier === 'high'
         ? {
             ...prev.verification,
-            phoneStatus: 'Blocked',
-            lastNote: `Phishing hold case ${result.caseRecord.caseId} (High)`,
+            aiCheckStatus: 'Blocked',
+            lastNote: `Radar ${radar.radarTicket?.ticketId} · phishing hold case ${result.caseRecord.caseId} (High)`,
           }
-        : prev.verification;
+        : {
+            ...prev.verification,
+            lastNote: `Radar ${radar.radarTicket?.ticketId} · phishing hold case ${result.caseRecord.caseId}`,
+          };
 
     return {
       ...prev,
@@ -401,6 +457,7 @@ export function applyPublishScanResult(
         publishSendPaused: true,
         flaggedMatches: nextMatches,
         flaggedSurveyId: result.caseRecord.surveyId,
+        ...radar,
       },
       verification,
     };
@@ -439,120 +496,92 @@ export function runPublishRiskScan(args: {
 }
 
 /**
- * One account-level verification call covers every held survey — do not book per case.
+ * Schedule a call: keep existing hold tickets and attach a call ticket (or refresh the latest call ticket).
  */
-export function bookVerificationCall(
-  _surveyId?: number,
-  slotLabel = 'Wed 18 Nov, 3:30 PM IST · 10 min call'
-): void {
+export function scheduleCallWithRadarTicket(
+  slotLabel = PHISHING_AGENT_OUTREACH_WINDOW
+): RadarSupportTicket {
   const bookedAt = new Date().toISOString();
-  patchPhishingHoldState((prev) => ({
-    ...prev,
-    cases: prev.cases.map((c) =>
-      c.holdStatus === 'held' || c.holdStatus === 'verifying'
-        ? {
-            ...c,
-            holdStatus: 'verifying' as const,
-            callBookedAt: bookedAt,
-            callSlotLabel: slotLabel,
-            trackerStep: 'agent-review' as const,
-          }
-        : c
-    ),
-  }));
-}
+  let savedTicket: RadarSupportTicket | null = null;
 
-export function getAccountVerificationCallSlot(): string | null {
-  const active = listActiveHoldCases();
-  return active.find((c) => c.callSlotLabel)?.callSlotLabel ?? null;
-}
-
-export function markCaseVerifying(surveyId: number): void {
-  patchPhishingHoldState((prev) => ({
-    ...prev,
-    cases: prev.cases.map((c) =>
-      c.surveyId === surveyId && c.holdStatus === 'held'
-        ? { ...c, holdStatus: 'verifying', trackerStep: 'call-booked' }
-        : c
-    ),
-  }));
-}
-
-/** SecOps: release survey as genuine — auto-publish path for author. */
-export function releaseHeldSurvey(surveyId: number): void {
   patchPhishingHoldState((prev) => {
-    const cases = prev.cases.map((c) =>
-      c.surveyId === surveyId
-        ? { ...c, holdStatus: 'released' as const, riskTier: 'low' as const, trackerStep: 'live' as const }
-        : c
-    );
-    const stillHigh = cases.some(
-      (c) =>
-        (c.holdStatus === 'held' || c.holdStatus === 'verifying') && c.riskTier === 'high'
-    );
+    const existing = normalizeRadarTickets(prev.account);
+    const holdTickets =
+      existing.length > 0
+        ? existing
+        : [createRadarTicket('Account review · publish hold')];
+    const openCallIndex = [...holdTickets]
+      .map((ticket, index) => ({ ticket, index }))
+      .reverse()
+      .find(({ ticket }) => ticket.subject.includes('phone verification call'))?.index;
+
+    let radarTickets: RadarSupportTicket[];
+    if (typeof openCallIndex === 'number') {
+      radarTickets = holdTickets.map((ticket, index) =>
+        index === openCallIndex
+          ? {
+              ...ticket,
+              callSlotLabel: slotLabel,
+              status: ticket.status === 'Resolved' ? 'Open' : ticket.status,
+            }
+          : ticket
+      );
+      savedTicket = radarTickets[openCallIndex] ?? null;
+    } else {
+      const callTicket = createRadarTicket(
+        'Account review · phone verification call',
+        slotLabel
+      );
+      radarTickets = [...holdTickets, callTicket];
+      savedTicket = callTicket;
+    }
+
+    const radar = withRadarTicketState(radarTickets);
+
     return {
       ...prev,
-      cases,
       account: {
         ...prev.account,
-        publishSendPaused: stillHigh ? prev.account.publishSendPaused : false,
-        flaggedMatches: stillHigh ? prev.account.flaggedMatches : [],
-        flaggedSurveyId: stillHigh ? prev.account.flaggedSurveyId : null,
+        ...radar,
       },
       verification: {
         ...prev.verification,
-        phoneStatus: stillHigh ? prev.verification.phoneStatus : 'Verified',
-        emailStatus: prev.verification.emailStatus === 'Blocked' && !prev.account.suspended
-          ? 'Verified'
-          : prev.verification.emailStatus,
-        lastNote: `Released survey ${surveyId}`,
+        lastNote: `Radar ${savedTicket?.ticketId} · call scheduled (${slotLabel})`,
       },
+      cases: prev.cases.map((c) =>
+        c.holdStatus === 'held' || c.holdStatus === 'verifying'
+          ? {
+              ...c,
+              holdStatus: 'verifying' as const,
+              callBookedAt: bookedAt,
+              callSlotLabel: slotLabel,
+              trackerStep: 'agent-review' as const,
+            }
+          : c
+      ),
     };
   });
+
+  return savedTicket!;
 }
 
-export function escalateCaseToHigh(surveyId: number): void {
-  patchPhishingHoldState((prev) => ({
-    ...prev,
-    account: { ...prev.account, publishSendPaused: true },
-    verification: {
-      ...prev.verification,
-      phoneStatus: 'Blocked',
-      lastNote: `Escalated survey ${surveyId} to High`,
-    },
-    cases: prev.cases.map((c) =>
-      c.surveyId === surveyId
-        ? {
-            ...c,
-            riskTier: 'high',
-            holdStatus: c.holdStatus === 'released' ? 'held' : c.holdStatus,
-            heldAttempts: Math.max(c.heldAttempts, PHISHING_MAX_MEDIUM_ATTEMPTS + 1),
-          }
-        : c
-    ),
-  }));
+export function getAccountRadarTicket(): RadarSupportTicket | null {
+  const tickets = listAiCheckRadarTickets();
+  return tickets[tickets.length - 1] ?? null;
 }
 
-export function suspendAccount(): void {
-  patchPhishingHoldState((prev) => ({
-    ...prev,
-    account: {
-      ...prev.account,
-      publishSendPaused: true,
-      suspended: true,
-    },
-    verification: {
-      emailStatus: 'Blocked',
-      phoneStatus: 'Blocked',
-      abuseCount: prev.verification.abuseCount + 1,
-      lastNote: 'Account suspended — Acceptable Use Policy',
-    },
-    cases: prev.cases.map((c) =>
-      c.holdStatus === 'held' || c.holdStatus === 'verifying'
-        ? { ...c, holdStatus: 'suspended', riskTier: 'high' }
-        : c
-    ),
-  }));
+/** All Radar tickets attached to the current AI Check hold. */
+export function listAiCheckRadarTickets(): RadarSupportTicket[] {
+  return normalizeRadarTickets(readPhishingHoldState().account);
+}
+
+/** Look up a Radar ticket by id across the AI Check ticket list (no fabricated stubs). */
+export function getRadarTicketById(ticketId: string): RadarSupportTicket | null {
+  const normalized = ticketId.trim();
+  if (!normalized) return null;
+  return (
+    listAiCheckRadarTickets().find((ticket) => ticket.ticketId === normalized) ?? null
+  );
 }
 
 export function requestSuspensionReview(): string {
@@ -564,29 +593,76 @@ export function requestSuspensionReview(): string {
   return caseId;
 }
 
+function channelStatusBefore(
+  verification: CxpertsVerificationState,
+  channel: VerificationEditChannel
+): VerificationChannelStatus {
+  switch (channel) {
+    case 'email':
+      return verification.emailStatus;
+    case 'phone':
+      return verification.phoneStatus;
+    case 'phone2fa':
+      return verification.phone2faStatus;
+    case 'aiCheck':
+      return verification.aiCheckStatus;
+  }
+}
+
+function releaseAllActiveCases(cases: HeldSurveyCase[]): HeldSurveyCase[] {
+  return cases.map((c) =>
+    c.holdStatus === 'held' || c.holdStatus === 'verifying' || c.holdStatus === 'suspended'
+      ? {
+          ...c,
+          holdStatus: 'released' as const,
+          riskTier: 'low' as const,
+          trackerStep: 'live' as const,
+        }
+      : c
+  );
+}
+
+/**
+ * CX User details pencil save.
+ * - AI Check Verified restores publish/send and releases held cases.
+ * - Email / Phone 2FA never clear a phishing hold.
+ * - Legacy `phone` channel is a no-op for pause/clearance.
+ * - Blocking email or AI Check pauses publish/send.
+ */
 export function setVerificationChannelStatus(
-  channel: 'email' | 'phone',
+  channel: VerificationEditChannel,
   status: VerificationChannelStatus,
   note = ''
 ): void {
+  if (channel === 'phone') {
+    // Retired: keep storage writable for migrations, never drive hold state.
+    patchPhishingHoldState((prev) => ({
+      ...prev,
+      verification: {
+        ...prev.verification,
+        phoneStatus: status,
+        lastNote: note || prev.verification.lastNote,
+      },
+    }));
+    return;
+  }
+
   patchPhishingHoldState((prev) => {
-    const wasBlocked =
-      channel === 'email'
-        ? prev.verification.emailStatus === 'Blocked'
-        : prev.verification.phoneStatus === 'Blocked';
+    const wasBlocked = channelStatusBefore(prev.verification, channel) === 'Blocked';
     const verification: CxpertsVerificationState = {
       ...prev.verification,
       emailStatus: channel === 'email' ? status : prev.verification.emailStatus,
-      phoneStatus: channel === 'phone' ? status : prev.verification.phoneStatus,
+      phone2faStatus: channel === 'phone2fa' ? status : prev.verification.phone2faStatus,
+      aiCheckStatus: channel === 'aiCheck' ? status : prev.verification.aiCheckStatus,
       lastNote: note || prev.verification.lastNote,
       abuseCount:
-        status === 'Blocked' && !wasBlocked
+        status === 'Blocked' && !wasBlocked && channel !== 'phone2fa'
           ? prev.verification.abuseCount + 1
           : prev.verification.abuseCount,
     };
 
     let account = { ...prev.account };
-    if (status === 'Blocked') {
+    if (status === 'Blocked' && (channel === 'email' || channel === 'aiCheck')) {
       account = { ...account, publishSendPaused: true };
       if (channel === 'email' && note.toLowerCase().includes('suspend')) {
         account.suspended = true;
@@ -594,11 +670,10 @@ export function setVerificationChannelStatus(
     }
 
     let cases = prev.cases;
-    if (
-      status === 'Verified' &&
-      verification.emailStatus === 'Verified' &&
-      verification.phoneStatus === 'Verified'
-    ) {
+    const aiCheckCleared =
+      status === 'Verified' && channel === 'aiCheck' && verification.aiCheckStatus === 'Verified';
+
+    if (aiCheckCleared) {
       account = {
         ...account,
         publishSendPaused: false,
@@ -606,11 +681,7 @@ export function setVerificationChannelStatus(
         flaggedMatches: [],
         flaggedSurveyId: null,
       };
-      cases = prev.cases.map((c) =>
-        c.holdStatus === 'held' || c.holdStatus === 'verifying' || c.holdStatus === 'suspended'
-          ? { ...c, holdStatus: 'released' as const, riskTier: 'low' as const, trackerStep: 'live' as const }
-          : c
-      );
+      cases = releaseAllActiveCases(prev.cases);
     }
 
     return { ...prev, verification, account, cases };
@@ -672,25 +743,6 @@ export function simulateAiPhishingCheck(args?: {
     applyPublishScanResult({ tier: 'high', caseRecord }, matches);
     setPhishingScanReviewing(false);
   }, getPhishingScanDelayMs());
-}
-
-export function clearHighPause(): void {
-  patchPhishingHoldState((prev) => ({
-    ...prev,
-    account: {
-      ...prev.account,
-      publishSendPaused: false,
-      flaggedMatches: [],
-      flaggedSurveyId: null,
-    },
-    verification: {
-      ...prev.verification,
-      phoneStatus:
-        prev.verification.phoneStatus === 'Blocked'
-          ? 'Verified'
-          : prev.verification.phoneStatus,
-    },
-  }));
 }
 
 /* ─── Phrase scanner (keyword + fuzzy matcher) ─────────────────────────── */

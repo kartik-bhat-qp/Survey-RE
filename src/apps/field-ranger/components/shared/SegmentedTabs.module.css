@@ -1,0 +1,40 @@
+.wrap {
+  display: inline-flex;
+  background: #fff;
+  border: 1px solid var(--fr-gray-200);
+  border-radius: 8px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fr-gray-600);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tab:hover {
+  background: var(--fr-gray-50);
+}
+
+.active {
+  background: var(--fr-blue-50);
+  color: var(--fr-blue-700);
+}
+
+.badge {
+  background: var(--fr-amber-100);
+  color: var(--fr-amber-700);
+  border-radius: 999px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+}

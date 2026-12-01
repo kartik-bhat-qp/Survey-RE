@@ -1,0 +1,150 @@
+.breadcrumbRow {
+  margin-bottom: 20px;
+}
+
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 8px;
+}
+
+.headerLeft {
+  min-width: 0;
+  flex: 1;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--fr-gray-900);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.description {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--fr-gray-500);
+  max-width: 672px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dateMetaOverdue {
+  color: var(--fr-red-600);
+  font-weight: 500;
+}
+
+.surveyLine {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--fr-gray-600);
+}
+
+.surveyLink {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 14px;
+  color: var(--fr-blue-600);
+  cursor: pointer;
+}
+
+.surveyLink:hover {
+  text-decoration: underline;
+}
+
+.headerRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  justify-content: flex-end;
+}
+
+.syncBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.syncMeta {
+  font-size: 12px;
+  color: var(--fr-gray-400);
+  text-align: right;
+}
+
+.tabsRow {
+  margin-top: 24px;
+  margin-bottom: 8px;
+}
+
+.tabContent {
+  margin-top: 8px;
+}
+
+.lockedBlock {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: var(--fr-gray-50);
+  border-radius: var(--fr-card-radius);
+  border: 1px solid var(--fr-gray-200);
+}
+
+.lockedTitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fr-gray-600);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.lockedRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--fr-gray-700);
+  padding: 4px 0;
+}
+
+.skeletonBlock {
+  margin-bottom: 20px;
+}
+
+.notFound {
+  padding: 48px 0;
+}

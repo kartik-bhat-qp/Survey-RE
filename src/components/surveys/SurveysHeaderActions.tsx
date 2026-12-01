@@ -10,7 +10,10 @@ import {
   resetPhishingHoldState,
   simulateAiPhishingCheck,
 } from '@/data/mock-phishing-publish-hold';
-import { usePhishingScanReviewing, usePublishSendPaused } from '@/hooks/usePhishingPublishHold';
+import {
+  usePhishingScanReviewing,
+  usePublishSendPaused,
+} from '@/hooks/usePhishingPublishHold';
 import { setSurveyFooterBrand } from '@/lib/survey-suite-footer-brand';
 import styles from './SurveysHeaderBar.module.css';
 
@@ -48,31 +51,31 @@ export function SurveysHeaderActions({
   const pathname = usePathname() ?? '';
   const { showToast } = useWuShowToast();
   const reviewing = usePhishingScanReviewing();
-  const paused = usePublishSendPaused();
+  const publishSendPaused = usePublishSendPaused();
   const [simulating, setSimulating] = useState(false);
   const onEditSection =
     typeof surveyId === 'number' &&
     getSurveyEditorPhaseFromPathname(pathname, surveyId) === 'edit';
   /** Prototype scan is Edit-section only (not Distribute / Analytics). */
   const canSimulateAiCheck = onEditSection;
+  const aiCheckSimulateOn = simulating || reviewing || publishSendPaused;
+
+  function handleExitAiCheck(): void {
+    resetPhishingHoldState();
+    setSurveyFooterBrand('essentials');
+    setSimulating(false);
+  }
 
   function handleSimulateAiCheck(): void {
     if (!canSimulateAiCheck || simulating || reviewing) return;
+    // Always start from a clean slate so repeat clicks replay the full flow.
+    resetPhishingHoldState();
+    setSurveyFooterBrand('essentials');
     setSimulating(true);
-    showToast({ message: 'Running AI risk check…', variant: 'info' });
     simulateAiPhishingCheck({ surveyId, surveyName });
     window.setTimeout(() => {
       setSimulating(false);
-      showToast({
-        message: 'Publish and send paused — open See Why on the banner, or go to Verification.',
-        variant: 'success',
-      });
     }, getPhishingScanDelayMs() + 50);
-  }
-
-  function handleClearSimulation(): void {
-    resetPhishingHoldState();
-    showToast({ message: 'AI check simulation cleared', variant: 'info' });
   }
 
   return (
@@ -135,22 +138,14 @@ export function SurveysHeaderActions({
           >
             Demo: Essentials brand
           </WuMenuItem>
-          {canSimulateAiCheck ? (
-            <WuMenuItem
-              disabled={simulating || reviewing}
-              onSelect={handleSimulateAiCheck}
-            >
-              {simulating || reviewing ? 'Simulating…' : 'Simulate AI Check'}
-            </WuMenuItem>
+          {canSimulateAiCheck && !aiCheckSimulateOn ? (
+            <WuMenuItem onSelect={handleSimulateAiCheck}>Simulate AI Check</WuMenuItem>
           ) : null}
-          {canSimulateAiCheck && paused ? (
-            <WuMenuItem onSelect={handleClearSimulation}>Clear AI Check simulation</WuMenuItem>
+          {aiCheckSimulateOn ? (
+            <WuMenuItem onSelect={handleExitAiCheck}>Exit AI Check</WuMenuItem>
           ) : null}
-          <WuMenuItem onSelect={() => router.push('/account/verification')}>
-            Verification
-          </WuMenuItem>
           <WuMenuItem onSelect={() => router.push('/cxperts/users/demo')}>
-            CX review (admin)
+            Admin View (AI Check)
           </WuMenuItem>
           <WuMenuItem onSelect={() => router.push('/signup')}>
             Sign up free

@@ -1,0 +1,56 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.cardTitle {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cardNote {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--fr-gray-500);
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fr-gray-100);
+  font-size: 14px;
+}
+
+.toggleRow:last-child {
+  border-bottom: none;
+}
+
+.locList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.locItem {
+  font-size: 14px;
+  color: var(--fr-gray-700);
+}
+
+.reviewerActions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.reviewerPick {
+  flex: 1;
+  min-width: 280px;
+}

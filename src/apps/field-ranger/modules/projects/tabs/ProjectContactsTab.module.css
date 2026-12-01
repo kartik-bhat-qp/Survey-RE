@@ -1,0 +1,33 @@
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.search {
+  margin-bottom: 16px;
+  max-width: 360px;
+}
+
+.dropZone {
+  border: 1px dashed var(--fr-gray-300);
+  border-radius: 8px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--fr-gray-500);
+  margin-bottom: 16px;
+}

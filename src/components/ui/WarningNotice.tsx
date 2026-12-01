@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './WarningNotice.module.css';
 
-// WickUI's current exports do not include an inline alert component.
+/** Legacy notice strip — prefer WickUI `WuAlert` for new AI Check / suite surfaces. */
 export function WarningNotice({ children, Icon, className = '' }: {
   children: ReactNode;
   Icon?: ReactNode;

@@ -1,0 +1,78 @@
+@import './tokens.css';
+
+body.fr-app {
+  font-family: 'Fira Sans', sans-serif;
+  background: var(--fr-page-bg);
+  margin: 0;
+  color: var(--fr-gray-900);
+}
+
+body.fr-app .authenticated-app-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--fr-page-bg);
+}
+
+body.fr-app.fr-projects-page,
+body.fr-app.fr-project-detail-page,
+body.fr-app.fr-create-project-page,
+body.fr-app.fr-agent-profile-page {
+  background: #fff;
+}
+
+body.fr-app.fr-projects-page .authenticated-app-shell,
+body.fr-app.fr-project-detail-page .authenticated-app-shell,
+body.fr-app.fr-create-project-page .authenticated-app-shell,
+body.fr-app.fr-agent-profile-page .authenticated-app-shell {
+  background: #fff;
+}
+
+body.fr-app .fr-page-container {
+  width: 100%;
+  max-width: var(--fr-page-max);
+  margin: 0 auto;
+  padding: var(--fr-page-pad);
+  box-sizing: border-box;
+}
+
+body.fr-app.fr-projects-page .fr-page-container {
+  padding: 20px 24px 12px;
+  max-width: none;
+}
+
+body.fr-app.fr-projects-page .authenticated-app-shell main > div {
+  overflow-x: hidden;
+}
+
+body.fr-app.fr-agent-profile-page .fr-page-container {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 20px 24px 16px;
+  box-sizing: border-box;
+}
+
+body.fr-app.fr-agent-profile-page .authenticated-app-shell main > div {
+  overflow-x: hidden;
+}
+
+body.fr-app .fr-page-container--project-detail {
+  padding: 32px 32px 16px;
+}
+
+body.fr-app .fr-skeleton-pulse {
+  animation: fr-skeleton-pulse 2s ease-in-out infinite;
+}
+
+@keyframes fr-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}

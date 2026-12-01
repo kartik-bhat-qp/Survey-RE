@@ -62,6 +62,26 @@
   opacity: 1;
 }
 
+.badgeInline {
+  left: auto;
+  max-width: none;
+  padding: 0 0.45rem 0 0.3rem;
+  position: static;
+  top: auto;
+  gap: 0.3rem;
+  box-shadow: none;
+}
+
+.badgeInline .label {
+  max-width: 5.5rem;
+  opacity: 1;
+}
+
+.badgeInline:hover,
+.badgeInline:focus-visible {
+  max-width: none;
+}
+
 .tooltip {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,70 @@
+.card {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--fr-gray-200);
+  border-radius: 8px;
+  padding: 20px 20px 18px;
+  overflow: hidden;
+}
+
+.accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 4px;
+  border-radius: 0 0 4px 0;
+}
+
+.value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--fr-gray-900);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+  margin-top: 6px;
+}
+
+.sub {
+  font-size: 13px;
+  color: var(--fr-gray-500);
+  margin-top: 2px;
+}
+
+.accentIndigo {
+  background: var(--fr-indigo-400);
+}
+.accentGreen {
+  background: #22a06b;
+}
+.accentAmber {
+  background: var(--fr-amber-500);
+}
+.accentRed {
+  background: var(--fr-red-600);
+}
+.accentPurple {
+  background: #7c6bf0;
+}
+.accentBlue {
+  background: var(--fr-blue-600);
+}
+.accentGray {
+  background: var(--fr-gray-400);
+}
+
+.valueGreen {
+  color: var(--fr-green-600);
+}
+.valueRed {
+  color: var(--fr-red-600);
+}
+.valuePurple {
+  color: var(--fr-purple-700);
+}

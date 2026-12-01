@@ -13,14 +13,23 @@ interface LeavingSoonBadgeProps {
   icon?: string;
   className?: string;
   learnMoreHref?: string;
+  /** Override tooltip body; defaults to survey-layout sunset copy. */
+  body?: string;
+  /**
+   * `overlay` — icon-first chip for cards (expands on hover).
+   * `inline` — always shows “Leaving Soon” next to a label.
+   */
+  variant?: 'overlay' | 'inline';
 }
 
 export function LeavingSoonBadge({
   icon = 'wm-hourglass-empty',
   className,
   learnMoreHref = LEAVING_SOON_NOTICE.learnMoreHref,
+  body = LEAVING_SOON_NOTICE.body,
+  variant = 'overlay',
 }: LeavingSoonBadgeProps) {
-  const { title, body, learnMoreLabel } = LEAVING_SOON_NOTICE;
+  const { title, learnMoreLabel } = LEAVING_SOON_NOTICE;
 
   return (
     <WuTooltip
@@ -45,7 +54,13 @@ export function LeavingSoonBadge({
       showArrow
     >
       <span
-        className={[styles.badge, className].filter(Boolean).join(' ')}
+        className={[
+          styles.badge,
+          variant === 'inline' ? styles.badgeInline : '',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
