@@ -50,6 +50,8 @@ import {
   runPublishRiskScan,
 } from '@/data/mock-phishing-publish-hold';
 import { SendSurveyForReviewModal } from '@/components/surveys/SendSurveyForReviewModal';
+import { SurveyVersionsModal } from '@/components/surveys/SurveyVersionsModal';
+import type { SurveyVersion } from '@/data/mock-survey-versions';
 import styles from './SurveyEditorWorkspaceToolbar.module.css';
 
 const WuSecondaryNavbar = dynamic(
@@ -168,6 +170,7 @@ export function SurveyEditorWorkspaceToolbar({
     useState<PublishLicenseModalView>('conflicts');
   const [draftConfirmOpen, setDraftConfirmOpen] = useState(false);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const surveyReviewing = usePhishingScanReviewing();
   const publishSendPaused = usePublishSendPaused();
   const requiresApproval = surveyHasApprovalTab(surveyId);
@@ -527,9 +530,7 @@ export function SurveyEditorWorkspaceToolbar({
                   type="button"
                   className={styles.surveyVersionBtn}
                   aria-label={SURVEY_VERSION_TOOLTIP}
-                  onClick={() =>
-                    showToast({ message: SURVEY_VERSION_TOOLTIP, variant: 'success' })
-                  }
+                  onClick={() => setVersionsOpen(true)}
                 >
                   <span className="wm-history" aria-hidden />
                 </button>
@@ -653,6 +654,25 @@ export function SurveyEditorWorkspaceToolbar({
         open={reviewModalOpen}
         onOpenChange={setReviewModalOpen}
         onSubmit={handleSendForReview}
+      />
+      <SurveyVersionsModal
+        open={versionsOpen}
+        onOpenChange={setVersionsOpen}
+        onPreview={(version: SurveyVersion) => {
+          const surveyTitle = getSurveyById(surveyId)?.name ?? `Survey ${surveyId}`;
+          openSurveyFullPreview(
+            surveyId,
+            buildSurveyFullPreviewSession({
+              surveyId,
+              surveyTitle,
+              sections,
+            })
+          );
+          showToast({
+            message: `Previewing version from ${version.savedAt}`,
+            variant: 'success',
+          });
+        }}
       />
     </>
   );

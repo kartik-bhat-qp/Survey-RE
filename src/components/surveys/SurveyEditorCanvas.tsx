@@ -213,6 +213,8 @@ import {
 import { isListenAiIndependentConversation } from '@/data/mock-listenai-studies';
 import { upsertListenAiStudyInCatalog } from '@/data/listenai-study-catalog';
 import { AUDIO_INPUT_SURVEY_ID } from '@/data/mock-audio-input-survey';
+import { OPINIUM_SURVEY_ID } from '@/data/mock-surveys';
+import { createOpiniumSurveySections } from '@/data/mock-opinium-survey';
 import {
   DEFAULT_MULTI_POINT_SETTINGS,
   DEFAULT_NEW_MULTI_POINT_QUESTION_SETTINGS,
@@ -1644,9 +1646,13 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
     }
     return base;
   }, [detail.survey.id, blankSurveyDraftEpoch]);
+  const seededSections = useMemo(
+    () => normalizeSurveyEditorSections(cloneSections(detail.sections), detail.survey.id),
+    [detail.sections, detail.survey.id]
+  );
   const [sections, setSections] = usePersistedState<SurveySection[]>(
     sectionsStorageKey,
-    normalizeSurveyEditorSections(cloneSections(detail.sections), detail.survey.id)
+    seededSections
   );
   const sectionsMigratedRef = useRef(false);
 
@@ -1679,6 +1685,19 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
       return normalized === prev ? prev : normalized;
     });
   }, [detail.survey.id, setSections]);
+
+  // Opinium seed must win over empty/stale localStorage (common after early blank visits).
+  useEffect(() => {
+    if (detail.survey.id !== OPINIUM_SURVEY_ID) return;
+    const questionCount = sections.reduce(
+      (total, section) => total + (section.questions?.length ?? 0),
+      0
+    );
+    if (questionCount > 0) return;
+    setSections(
+      normalizeSurveyEditorSections(createOpiniumSurveySections(), detail.survey.id)
+    );
+  }, [detail.survey.id, sections, setSections]);
   const [selectedQuestionKey, setSelectedQuestionKey] = useState<string | null>(null);
   const [checkedQuestionKeys, setCheckedQuestionKeys] = useState<Record<string, boolean>>({});
   const [bulkEditTarget, setBulkEditTarget] = useState<{

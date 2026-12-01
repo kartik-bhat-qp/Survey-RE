@@ -21,7 +21,8 @@ export function writePersistedSurveyEditorFlag(key: string): void {
 }
 
 /** localStorage key for persisted survey editor sections (used with `survey-re:` prefix). */
-export const SURVEY_EDITOR_SECTIONS_STORAGE_VERSION = 12;
+/** Bump when seeded survey content must replace stale localStorage on deploy. */
+export const SURVEY_EDITOR_SECTIONS_STORAGE_VERSION = 14;
 
 export function getSurveyEditorSectionsStorageKey(surveyId: number): string {
   return `survey-editor-sections-v${SURVEY_EDITOR_SECTIONS_STORAGE_VERSION}:${surveyId}`;

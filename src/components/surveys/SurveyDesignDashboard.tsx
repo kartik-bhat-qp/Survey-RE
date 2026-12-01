@@ -8,6 +8,8 @@ import { LeavingSoonBadge } from '@/components/surveys/LeavingSoonBadge';
 import { SurveyDesignCustomizePanel } from '@/components/surveys/SurveyDesignCustomizePanel';
 import { SurveyDesignPreview, SurveyDesignPreviewToolbar } from '@/components/surveys/SurveyDesignPreview';
 import { usePersistedState } from '@/hooks/usePersistedState';
+import { OPINIUM_SURVEY_ID } from '@/data/mock-surveys';
+import { getOpiniumSurveyDesignSettings } from '@/data/mock-opinium-survey';
 import {
   RETRO_LAYOUT_DEFAULTS,
   SURVEY_DESIGN_THEMES,
@@ -65,7 +67,9 @@ export function SurveyDesignDashboard({ surveyId }: SurveyDesignDashboardProps) 
   const [previewDevice, setPreviewDevice] = useState<SurveyDesignPreviewDevice>('desktop');
   const [settingsRaw, setSettings] = usePersistedState<SurveyDesignSettings>(
     surveyDesignSettingsStorageKey(surveyId),
-    normalizeSurveyDesignSettings({})
+    normalizeSurveyDesignSettings(
+      surveyId === OPINIUM_SURVEY_ID ? getOpiniumSurveyDesignSettings() : {}
+    )
   );
   const settings = useMemo(() => normalizeSurveyDesignSettings(settingsRaw), [settingsRaw]);
   const [draftSettings, setDraftSettings] = useState<SurveyDesignSettings>(settings);

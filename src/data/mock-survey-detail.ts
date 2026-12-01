@@ -1,5 +1,6 @@
 import type { Survey } from '@/data/mock-surveys';
 import { OPINIUM_SURVEY_ID } from '@/data/mock-surveys';
+import { createOpiniumSurveySections } from '@/data/mock-opinium-survey';
 import { getSurveyEditorTitle } from '@/data/get-survey-by-id';
 import { NEW_AI_SURVEY_ID, readAiSurveyDraft } from '@/data/ai-survey-draft';
 import {
@@ -994,13 +995,7 @@ export function getSurveyDetail(survey: Survey): SurveyDetail {
     return {
       survey,
       editorTitle: getSurveyEditorTitle(survey),
-      sections: [
-        {
-          id: 'section-opinium-1',
-          title: 'Block 1',
-          questions: [],
-        },
-      ],
+      sections: createOpiniumSurveySections(),
     };
   }
 
