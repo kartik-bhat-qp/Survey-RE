@@ -5,12 +5,11 @@ import dynamic from 'next/dynamic';
 import type { IWuTabItem } from '@npm-questionpro/wick-ui-lib';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import { LeavingSoonBadge } from '@/components/surveys/LeavingSoonBadge';
+import { SurveyDesignCustomizePanel } from '@/components/surveys/SurveyDesignCustomizePanel';
 import { SurveyDesignPreview, SurveyDesignPreviewToolbar } from '@/components/surveys/SurveyDesignPreview';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import {
   RETRO_LAYOUT_DEFAULTS,
-  SURVEY_DESIGN_BACKGROUND_STYLE_OPTIONS,
-  SURVEY_DESIGN_FONT_FAMILY_OPTIONS,
   SURVEY_DESIGN_THEMES,
   SURVEY_LAYOUT_OPTIONS,
   normalizeSurveyDesignSettings,
@@ -26,11 +25,6 @@ import styles from './SurveyDesignDashboard.module.css';
 
 const WuButton = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
-  { ssr: false }
-);
-
-const WuSelect = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSelect })),
   { ssr: false }
 );
 
@@ -107,15 +101,9 @@ export function SurveyDesignDashboard({ surveyId }: SurveyDesignDashboardProps) 
     showToast({ message: 'Design saved and applied', variant: 'success' });
   }
 
-  const backgroundStyleOption =
-    SURVEY_DESIGN_BACKGROUND_STYLE_OPTIONS.find(
-      (option) => option.value === draftSettings.customize.backgroundStyle
-    ) ?? SURVEY_DESIGN_BACKGROUND_STYLE_OPTIONS[0];
-
-  const fontFamilyOption =
-    SURVEY_DESIGN_FONT_FAMILY_OPTIONS.find(
-      (option) => option.value === draftSettings.customize.fontFamily
-    ) ?? SURVEY_DESIGN_FONT_FAMILY_OPTIONS[0];
+  function handleSaveAs(): void {
+    showToast({ message: 'Theme saved as Survey Customized', variant: 'success' });
+  }
 
   const themesContent = (
     <div className={styles.themeGrid} role="list" aria-label="Survey themes">
@@ -163,52 +151,16 @@ export function SurveyDesignDashboard({ surveyId }: SurveyDesignDashboardProps) 
   );
 
   const customizeContent = (
-    <div className={styles.customizeSection}>
-      <div className={styles.fieldGroup}>
-        <span className={styles.fieldLabel}>Background style</span>
-        <div className={styles.selectWrap}>
-          <WuSelect
-            data={[...SURVEY_DESIGN_BACKGROUND_STYLE_OPTIONS]}
-            accessorKey={{ value: 'value', label: 'label' }}
-            value={backgroundStyleOption}
-            onSelect={(item) => {
-              const selected = item as { value: SurveyDesignCustomizeSettings['backgroundStyle'] } | null;
-              if (!selected) return;
-              patchCustomize({ backgroundStyle: selected.value });
-            }}
-            variant="outlined"
-            aria-label="Background style"
-          />
-        </div>
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <span className={styles.fieldLabel}>Font family</span>
-        <div className={styles.selectWrap}>
-          <WuSelect
-            data={[...SURVEY_DESIGN_FONT_FAMILY_OPTIONS]}
-            accessorKey={{ value: 'value', label: 'label' }}
-            value={fontFamilyOption}
-            onSelect={(item) => {
-              const selected = item as { value: SurveyDesignCustomizeSettings['fontFamily'] } | null;
-              if (!selected) return;
-              patchCustomize({ fontFamily: selected.value });
-            }}
-            variant="outlined"
-            aria-label="Font family"
-          />
-        </div>
-      </div>
-
-      <div className={styles.toggleRow}>
-        <span className={styles.toggleLabel}>Show progress bar</span>
-        <ToggleSwitch
-          checked={draftSettings.customize.showProgressBar}
-          onChange={(checked) => patchCustomize({ showProgressBar: checked })}
-          label="Show progress bar"
-        />
-      </div>
-    </div>
+    <SurveyDesignCustomizePanel
+      value={draftSettings.customize}
+      onChange={patchCustomize}
+      onOpenPresetTools={() =>
+        showToast({ message: 'Theme tools open in a later build', variant: 'success' })
+      }
+      onOpenCssHelp={() =>
+        showToast({ message: 'Customize help opens in a later build', variant: 'success' })
+      }
+    />
   );
 
   const settingsContent = (
@@ -310,6 +262,9 @@ export function SurveyDesignDashboard({ surveyId }: SurveyDesignDashboardProps) 
 
         <div className={styles.footerBar}>
           <WuButton onClick={handleSaveAndApply}>Save &amp; Apply</WuButton>
+          <button type="button" className={styles.saveAsLink} onClick={handleSaveAs}>
+            Save As
+          </button>
         </div>
       </aside>
 

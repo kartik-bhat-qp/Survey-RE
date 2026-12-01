@@ -113,9 +113,9 @@
 }
 
 .surveyHeaderTitle {
-  color: var(--survey-design-accent, #1b87e6);
-  font-size: 1.0625rem;
-  font-weight: 500;
+  color: #fff;
+  font-size: var(--survey-design-title-size, 1.0625rem);
+  font-weight: var(--survey-design-title-weight, 500);
 }
 
 .surveyHeaderClose {
@@ -139,13 +139,13 @@
 }
 
 .progressBarFill {
-  background: #fff;
+  background: var(--survey-design-accent, #fff);
   height: 100%;
   width: 35%;
 }
 
 .surveyBody {
-  background: var(--survey-design-bg, #fff);
+  background: var(--survey-design-content, var(--survey-design-bg, #fff));
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -182,8 +182,8 @@
 
 .questionTitle {
   color: var(--survey-design-text, #1e293b);
-  font-size: 1.0625rem;
-  font-weight: 500;
+  font-size: var(--survey-design-question-size, 1.0625rem);
+  font-weight: var(--survey-design-question-weight, 500);
   line-height: 1.45;
   margin: 0;
 }
@@ -211,11 +211,16 @@
 
 .optionLabel {
   align-items: flex-start;
-  color: var(--survey-design-text, #334155);
+  color: var(--survey-design-answer-color, var(--survey-design-text, #334155));
   display: flex;
-  font-size: 0.9375rem;
+  font-size: var(--survey-design-answer-size, 0.9375rem);
+  font-weight: var(--survey-design-answer-weight, 400);
   gap: 0.625rem;
   line-height: 1.4;
+}
+
+.optionLabel:hover {
+  background: var(--survey-design-answer-hover, transparent);
 }
 
 .optionRadio {
@@ -260,8 +265,8 @@
   cursor: default;
   flex: 1;
   font-family: inherit;
-  font-size: 0.9375rem;
-  font-weight: 500;
+  font-size: var(--survey-design-button-size, 0.9375rem);
+  font-weight: var(--survey-design-button-weight, 500);
   height: 2.75rem;
 }
 
@@ -340,9 +345,9 @@
 }
 
 .retroQuestionText {
-  color: #000;
-  font-size: 1.0625rem;
-  font-weight: 400;
+  color: var(--retro-question-color, #000);
+  font-size: var(--retro-question-size, 1.0625rem);
+  font-weight: var(--retro-question-weight, 400);
   line-height: 1.55;
   margin: 0 0 0.875rem;
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { SurveyPreviewDevice } from '@/components/surveys/SurveyPreviewDeviceContext';
+import { plainTextFromRichValue } from '@/components/surveys/rich-text-utils';
 import type {
   SurveyFullPreviewQuestion,
   SurveyFullPreviewSession,
@@ -24,6 +25,36 @@ function initialIndex(session: SurveyFullPreviewSession): number {
     (question) => question.id === session.startQuestionId
   );
   return found >= 0 ? found : 0;
+}
+
+function DropdownAnswer({
+  question,
+  value,
+  onChange,
+}: {
+  question: SurveyFullPreviewQuestion;
+  value: string;
+  onChange: (optionId: string) => void;
+}) {
+  const answered = value.length > 0;
+
+  return (
+    <div className={`dropdown${answered ? ' has-value' : ''}`}>
+      <select
+        className={`dropdown-select${answered ? ' is-answered' : ' is-placeholder'}`}
+        value={value}
+        aria-label={plainTextFromRichValue(question.text) || 'Select an answer'}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">Select an answer</option>
+        {question.options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 function QuestionAnswerBody({
@@ -74,7 +105,17 @@ function QuestionAnswerBody({
         rows={4}
         value={typeof selected === 'string' ? selected : ''}
         onChange={(event) => onTextChange(event.target.value)}
-        aria-label={question.text}
+        aria-label={plainTextFromRichValue(question.text) || 'Answer'}
+      />
+    );
+  }
+
+  if (question.inputKind === 'dropdown') {
+    return (
+      <DropdownAnswer
+        question={question}
+        value={typeof selected === 'string' ? selected : ''}
+        onChange={onSelectRadio}
       />
     );
   }
@@ -84,56 +125,111 @@ function QuestionAnswerBody({
   const isCheckbox =
     question.inputKind === 'checkbox' || question.inputKind === 'image-checkbox';
 
+  if (
+    question.buttonType === 'padded' &&
+    !isImage &&
+    (question.inputKind === 'radio' || question.inputKind === 'checkbox')
+  ) {
+    return (
+      <ul className="option-buttons">
+        {question.options.map((option) => {
+          const isChecked = isCheckbox
+            ? Array.isArray(selected) && selected.includes(option.id)
+            : selected === option.id;
+          return (
+            <li key={option.id}>
+              <button
+                type="button"
+                className={`option-button${isChecked ? ' is-selected' : ''}`}
+                aria-pressed={isChecked}
+                onClick={() =>
+                  isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id)
+                }
+              >
+                {option.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   return (
     <ul className={isImage ? styles.imageOptions : 'options'}>
-      {question.options.map((option) => {
+      {question.options.map((option, optionIndex) => {
         const isChecked = isCheckbox
           ? Array.isArray(selected) && selected.includes(option.id)
           : selected === option.id;
         const hasImage = Boolean(option.imageSrc);
-        return (
-          <li
-            key={option.id}
-            className={
-              isImage
-                ? hasImage
-                  ? styles.imageOption
-                  : styles.imageOptionTextOnly
-                : 'option'
-            }
-          >
-            <button
-              type="button"
-              className={hasImage ? styles.imageOptionMain : styles.imageOptionMainText}
-              onClick={() =>
-                isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id)
-              }
-            >
-              {hasImage ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={option.imageSrc}
-                    alt={option.imageAlt ?? option.label}
-                    className={styles.optionImage}
+        const groupLabel = option.groupLabel?.trim();
+        const previousGroup =
+          question.options[optionIndex - 1]?.groupLabel?.trim() || undefined;
+        const showGroupHeader = Boolean(
+          !isImage && groupLabel && groupLabel !== previousGroup
+        );
+        const inputId = `q-${question.id}-${option.id}`;
+        const selectOption = () =>
+          isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id);
+
+        if (!isImage) {
+          return (
+            <Fragment key={option.id}>
+              {showGroupHeader ? (
+                <li className="option-group" role="presentation">
+                  {groupLabel}
+                </li>
+              ) : null}
+              <li className="option">
+                <span className="option-control">
+                  <input
+                    id={inputId}
+                    type={isCheckbox ? 'checkbox' : 'radio'}
+                    name={`q-${question.id}`}
+                    checked={isChecked}
+                    onChange={selectOption}
                   />
+                </span>
+                <label className="option-label" htmlFor={inputId}>
+                  {option.label}
+                </label>
+              </li>
+            </Fragment>
+          );
+        }
+
+        return (
+          <Fragment key={option.id}>
+            <li className={hasImage ? styles.imageOption : styles.imageOptionTextOnly}>
+              <button
+                type="button"
+                className={hasImage ? styles.imageOptionMain : styles.imageOptionMainText}
+                onClick={selectOption}
+              >
+                {hasImage ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={option.imageSrc}
+                      alt={option.imageAlt ?? option.label}
+                      className={styles.optionImage}
+                    />
+                    <span className={styles.imageOptionCaption}>{option.label}</span>
+                  </>
+                ) : (
                   <span className={styles.imageOptionCaption}>{option.label}</span>
-                </>
-              ) : (
-                <span className={styles.imageOptionCaption}>{option.label}</span>
-              )}
-            </button>
-            <span className={styles.imageOptionControl}>
-              <input
-                type={isCheckbox ? 'checkbox' : 'radio'}
-                name={`q-${question.id}`}
-                checked={isChecked}
-                onChange={() =>
-                  isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id)
-                }
-              />
-            </span>
-          </li>
+                )}
+              </button>
+              <span className={styles.imageOptionControl}>
+                <input
+                  type={isCheckbox ? 'checkbox' : 'radio'}
+                  name={`q-${question.id}`}
+                  checked={isChecked}
+                  onChange={selectOption}
+                />
+              </span>
+            </li>
+          </Fragment>
         );
       })}
     </ul>
@@ -148,6 +244,7 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
     Record<string, string | string[] | Record<string, string>>
   >({});
   const [done, setDone] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const total = Math.max(questions.length, 1);
   const progressPercent = done
@@ -181,11 +278,13 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
 
   function selectRadio(optionId: string): void {
     if (!question) return;
+    setValidationError(null);
     setAnswers((prev) => ({ ...prev, [question.id]: optionId }));
   }
 
   function toggleCheckbox(optionId: string): void {
     if (!question) return;
+    setValidationError(null);
     setAnswers((prev) => {
       const current = Array.isArray(prev[question.id])
         ? [...(prev[question.id] as string[])]
@@ -198,6 +297,7 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
   }
 
   function handleBack(): void {
+    setValidationError(null);
     if (done) {
       setDone(false);
       return;
@@ -207,7 +307,11 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
 
   function handleNext(): void {
     if (!question) return;
-    if (question.required && !canGoNext) return;
+    if (question.required && !canGoNext) {
+      setValidationError('Please answer this question.');
+      return;
+    }
+    setValidationError(null);
     if (index >= questions.length - 1) {
       setDone(true);
       return;
@@ -218,7 +322,6 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
   const surveyBody =
     questions.length === 0 ? (
       <div className={styles.page}>
-        <div className="msg-bar">This is a test interview</div>
         <div className="survey-card">
           <div className="survey-content">
             <div className={styles.logoWrap}>
@@ -241,8 +344,6 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
       </div>
     ) : (
       <div className={styles.page}>
-        <div className="msg-bar">This is a test interview</div>
-
         <div className="survey-card">
           <div className="survey-content">
             <div className={styles.logoWrap}>
@@ -267,16 +368,27 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
               </div>
             ) : question ? (
               <div className="question">
-                <p className="question-text">{question.text}</p>
+                {validationError ? (
+                  <div className="validation-error" role="alert">
+                    {validationError}
+                  </div>
+                ) : null}
+                <div
+                  className="question-text"
+                  /* eslint-disable-next-line react/no-danger */
+                  dangerouslySetInnerHTML={{ __html: question.text }}
+                />
                 <QuestionAnswerBody
                   question={question}
                   selected={selected}
                   onSelectRadio={selectRadio}
                   onToggleCheckbox={toggleCheckbox}
-                  onTextChange={(value) =>
-                    setAnswers((prev) => ({ ...prev, [question.id]: value }))
-                  }
-                  onFieldChange={(fieldId, value) =>
+                  onTextChange={(value) => {
+                    setValidationError(null);
+                    setAnswers((prev) => ({ ...prev, [question.id]: value }));
+                  }}
+                  onFieldChange={(fieldId, value) => {
+                    setValidationError(null);
                     setAnswers((prev) => {
                       const current =
                         prev[question.id] &&
@@ -288,8 +400,8 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
                         ...prev,
                         [question.id]: { ...current, [fieldId]: value },
                       };
-                    })
-                  }
+                    });
+                  }}
                 />
               </div>
             ) : null}
@@ -305,12 +417,7 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
             onClick={handleBack}
           />
           {!done ? (
-            <button
-              type="button"
-              className="btn-page btn-next"
-              disabled={Boolean(question?.required) && !canGoNext}
-              onClick={handleNext}
-            >
+            <button type="button" className="btn-page btn-next" onClick={handleNext}>
               {index >= questions.length - 1 ? 'Finish' : 'Next'}
             </button>
           ) : (

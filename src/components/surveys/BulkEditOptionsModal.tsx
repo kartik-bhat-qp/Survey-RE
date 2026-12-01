@@ -9,6 +9,7 @@ import {
   SCALE_LIBRARY_SELECT_OPTIONS,
   type ScaleLibrarySelectItem,
 } from '@/data/mock-survey-scale-library';
+import { parseBulkEditOptionLines } from '@/data/mock-option-groups';
 import styles from './BulkEditOptionsModal.module.css';
 
 const WuSelect = dynamic(
@@ -77,7 +78,11 @@ export function BulkEditOptionsModal({
   }, [open, initialText, otherOption, notApplicableOption]);
 
   const parsedLines = useMemo(() => parseBulkLines(bulkText), [bulkText]);
-  const canSave = parsedLines.length > 0;
+  const parsedOptions = useMemo(
+    () => parseBulkEditOptionLines(parsedLines),
+    [parsedLines]
+  );
+  const canSave = parsedOptions.length > 0;
   const isDirty =
     bulkText !== initialText ||
     otherEnabled !== otherOption ||
@@ -156,12 +161,18 @@ export function BulkEditOptionsModal({
             </div>
           </div>
 
+          <p className={styles.groupHint}>
+            Tip: put a group on its own line as <code>[Online]</code> — options below it
+            belong to that group until the next header.
+          </p>
+
           <textarea
             className={styles.bulkTextarea}
             value={bulkText}
             onChange={(event) => setBulkText(event.target.value)}
-            aria-label="Answer options, one per line"
+            aria-label="Answer options, one per line. Use [Group name] for option groups."
             rows={8}
+            placeholder={'[Online]\nWebsite\nMobile app\nEmail\nTelephone\n[Direct contact]\nLive chat'}
           />
 
           <div className={styles.addToLibraryRow}>

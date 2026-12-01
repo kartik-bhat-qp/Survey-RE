@@ -12,6 +12,8 @@ import { QuestionRichTextField } from '@/components/surveys/QuestionRichTextFiel
 import { QuestionWorkspaceActions } from '@/components/surveys/QuestionWorkspaceActions';
 import { QuestionWorkspaceFooter } from '@/components/surveys/QuestionWorkspaceFooter';
 import type { QuestionMenuAction } from '@/components/surveys/QuestionOptionsMenu';
+import { DynamicTextCommentsOptionIcon } from '@/components/surveys/DynamicTextCommentsOptionIcon';
+import { uniqueOptionGroupLabels } from '@/data/mock-option-groups';
 import styles from './ImageChooserSelectOneQuestionRow.module.css';
 import answerMenuStyles from './AnswerOptionMenu.module.css';
 
@@ -34,6 +36,7 @@ export interface ImageChooserSelectOneQuestionRowProps {
   compactOptions?: boolean;
   showHideOptionsApplied?: boolean;
   dynamicTextCommentsApplied?: boolean;
+  dynamicTextEnabledByOptionId?: Record<string, boolean>;
   extractionApplied?: boolean;
   quotaControlApplied?: boolean;
   onAction: (label: string) => void;
@@ -58,7 +61,8 @@ export interface ImageChooserSelectOneQuestionRowProps {
     sectionId: string,
     questionId: string,
     optionId: string,
-    action: AnswerOptionMenuAction
+    action: AnswerOptionMenuAction,
+    payload?: { groupLabel?: string }
   ) => void;
   onBulkEdit: (sectionId: string, questionId: string) => void;
 }
@@ -66,21 +70,31 @@ export interface ImageChooserSelectOneQuestionRowProps {
 function ImageChooserOptionCard({
   option,
   compact = false,
+  dynamicCommentEnabled = false,
+  availableGroups = [],
   onEditImage,
   onOptionLabelChange,
   onOptionMenuAction,
 }: {
   option: SurveyQuestionOption;
   compact?: boolean;
+  dynamicCommentEnabled?: boolean;
+  availableGroups?: string[];
   onEditImage: () => void;
   onOptionLabelChange: (label: string) => void;
-  onOptionMenuAction: (action: AnswerOptionMenuAction) => void;
+  onOptionMenuAction: (
+    action: AnswerOptionMenuAction,
+    payload?: { groupLabel?: string }
+  ) => void;
 }) {
   return (
     <li className={`${styles.option} ${compact ? styles.optionCompact : ''}`}>
       <div className={styles.optionMenuWrap}>
         <AnswerOptionMenu
           defaultSelected={Boolean(option.defaultSelected)}
+          dynamicCommentEnabled={dynamicCommentEnabled}
+          currentGroupLabel={option.groupLabel?.trim()}
+          availableGroups={availableGroups}
           onAction={onOptionMenuAction}
           triggerClassName={`${answerMenuStyles.menuBtn} ${styles.optionMenuBtn}`}
         />
@@ -112,6 +126,7 @@ function ImageChooserOptionCard({
         </span>
       </button>
       <div className={styles.optionLabel} onPointerDown={stopQuestionEvent}>
+        {dynamicCommentEnabled ? <DynamicTextCommentsOptionIcon /> : null}
         <QuestionRichTextField
           variant="option"
           value={option.label}
@@ -131,6 +146,7 @@ export function ImageChooserSelectOneQuestionRow({
   compactOptions = false,
   showHideOptionsApplied = false,
   dynamicTextCommentsApplied = false,
+  dynamicTextEnabledByOptionId = {},
   extractionApplied = false,
   quotaControlApplied = false,
   onAction,
@@ -145,6 +161,8 @@ export function ImageChooserSelectOneQuestionRow({
   onOptionMenuAction,
   onBulkEdit,
 }: ImageChooserSelectOneQuestionRowProps) {
+  const availableGroups = uniqueOptionGroupLabels(question.options);
+
   return (
     <article className={styles.root}>
       <div className={cardClassName}>
@@ -179,12 +197,14 @@ export function ImageChooserSelectOneQuestionRow({
                 key={option.id}
                 option={option}
                 compact={compactOptions}
+                dynamicCommentEnabled={Boolean(dynamicTextEnabledByOptionId[option.id])}
+                availableGroups={availableGroups}
                 onEditImage={() => onEditImage(sectionId, question.id, option.id)}
                 onOptionLabelChange={(label) =>
                   onOptionLabelChange(sectionId, question.id, option.id, label)
                 }
-                onOptionMenuAction={(action) =>
-                  onOptionMenuAction(sectionId, question.id, option.id, action)
+                onOptionMenuAction={(action, payload) =>
+                  onOptionMenuAction(sectionId, question.id, option.id, action, payload)
                 }
               />
             ))}

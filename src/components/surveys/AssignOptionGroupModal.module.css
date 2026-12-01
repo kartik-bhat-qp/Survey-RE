@@ -1,0 +1,120 @@
+.modalTitle {
+  color: #1b3380;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.fieldLabel {
+  color: #64748b;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.75rem;
+  margin: 0;
+}
+
+.optionsHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.selectAllLink {
+  background: none;
+  border: none;
+  color: #1b87e6;
+  cursor: pointer;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0;
+}
+
+.selectAllLink:hover {
+  text-decoration: underline;
+}
+
+.optionList {
+  border: 1px solid #d5dde6;
+  border-radius: 0.375rem;
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  max-height: 16rem;
+  overflow: auto;
+  padding: 0.25rem 0;
+}
+
+.optionRow {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.optionRow:hover {
+  background: #f8fafc;
+}
+
+.optionRow input[type='checkbox'] {
+  accent-color: #1b87e6;
+  flex-shrink: 0;
+  height: 1rem;
+  margin: 0;
+  width: 1rem;
+}
+
+.optionLabel {
+  color: #1e293b;
+  flex: 1;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.875rem;
+  min-width: 0;
+}
+
+.otherGroupBadge {
+  background: #f1f5f9;
+  border-radius: 999px;
+  color: #64748b;
+  flex-shrink: 0;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding: 0.125rem 0.5rem;
+}
+
+.footerActions {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+}
+
+.cancelLink {
+  background: none;
+  border: none;
+  color: #1b87e6;
+  cursor: pointer;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0;
+}
+
+.cancelLink:hover {
+  text-decoration: underline;
+}

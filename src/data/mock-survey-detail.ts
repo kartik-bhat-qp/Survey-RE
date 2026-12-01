@@ -360,6 +360,8 @@ export interface SurveyQuestionOption {
   imageAlt?: string;
   /** When true, this option is pre-selected in the respondent view. */
   defaultSelected?: boolean;
+  /** Optional display group header (e.g. "Online") shown above contiguous options. */
+  groupLabel?: string;
 }
 
 export type FlexMatrixCellType =
@@ -420,6 +422,8 @@ export interface SurveyQuestion {
   kind?: SurveyQuestionKind;
   /** How options render; default `radio` when omitted (existing mock questions). */
   inputKind?: SurveyQuestionInputKind;
+  /** Respondent button chrome for choice questions. Default is the row list. */
+  buttonType?: 'default' | 'padded';
   options: SurveyQuestionOption[];
   /** Matrix grid for Basic Matrix multi-point scales. */
   matrix?: SurveyMatrix;

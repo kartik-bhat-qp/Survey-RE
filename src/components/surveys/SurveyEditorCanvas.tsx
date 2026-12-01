@@ -115,7 +115,11 @@ import { ImageChooserSelectOneQuestionRow } from '@/components/surveys/ImageChoo
 import { ImageChooserSelectManyQuestionRow } from '@/components/surveys/ImageChooserSelectManyQuestionRow';
 import { ImageChooserRatingQuestionRow } from '@/components/surveys/ImageChooserRatingQuestionRow';
 import { AddOptionHoverControl } from '@/components/surveys/AddOptionHoverControl';
-import type { AnswerOptionMenuAction } from '@/components/surveys/AnswerOptionMenu';
+import {
+  AnswerOptionMenu,
+  type AnswerOptionMenuAction,
+} from '@/components/surveys/AnswerOptionMenu';
+import answerMenuStyles from '@/components/surveys/AnswerOptionMenu.module.css';
 import { RankOrderQuestionRow } from '@/components/surveys/RankOrderQuestionRow';
 import { ConstantSumQuestionRow } from '@/components/surveys/ConstantSumQuestionRow';
 import { DragDropQuestionRow } from '@/components/surveys/DragDropQuestionRow';
@@ -132,6 +136,7 @@ import { VanWestendorpQuestionRow } from '@/components/surveys/VanWestendorpQues
 import { ConjointQuestionRow } from '@/components/surveys/ConjointQuestionRow';
 import { AddQuestionMenu } from '@/components/surveys/AddQuestionMenu';
 import { BulkEditLinesModal } from '@/components/surveys/BulkEditLinesModal';
+import { AssignOptionGroupModal } from '@/components/surveys/AssignOptionGroupModal';
 import { BulkEditOptionsModal } from '@/components/surveys/BulkEditOptionsModal';
 import { MultiPointScalesQuestionRow } from '@/components/surveys/MultiPointScalesQuestionRow';
 import { MatrixMultiSelectQuestionRow } from '@/components/surveys/MatrixMultiSelectQuestionRow';
@@ -260,6 +265,12 @@ import {
   type LookupTableConversionLogicConflict,
   type QuestionLogicState,
 } from '@/data/mock-question-logic';
+import {
+  parseBulkEditOptionLines,
+  serializeOptionsForBulkEdit,
+  uniqueOptionGroupLabels,
+} from '@/data/mock-option-groups';
+import { useAnswerOptionReorder } from '@/hooks/useAnswerOptionReorder';
 import {
   createDefaultQuestionValidation,
   type QuestionValidationState,
@@ -645,9 +656,12 @@ function countBulkEditOptions(
   otherOption: boolean,
   notApplicableOption: boolean
 ): number {
-  let count = labels.length;
-  if (otherOption && !labels.some(isOtherOptionLabel)) count += 1;
-  if (notApplicableOption && !labels.some(isNotApplicableOptionLabel)) count += 1;
+  const parsed = parseBulkEditOptionLines(labels);
+  let count = parsed.length;
+  if (otherOption && !parsed.some((line) => isOtherOptionLabel(line.label))) count += 1;
+  if (notApplicableOption && !parsed.some((line) => isNotApplicableOptionLabel(line.label))) {
+    count += 1;
+  }
   return count;
 }
 
@@ -688,19 +702,29 @@ function applyBulkOptionLabels(
   otherOption: boolean,
   notApplicableOption: boolean
 ): SurveyQuestionOption[] {
-  const lines = [...labels];
-  if (otherOption && !lines.some(isOtherOptionLabel)) {
-    lines.push('Other');
+  const parsed = parseBulkEditOptionLines(labels);
+  if (otherOption && !parsed.some((line) => isOtherOptionLabel(line.label))) {
+    parsed.push({ label: 'Other' });
   }
-  if (notApplicableOption && !lines.some(isNotApplicableOptionLabel)) {
-    lines.push('NA');
+  if (notApplicableOption && !parsed.some((line) => isNotApplicableOptionLabel(line.label))) {
+    parsed.push({ label: 'NA' });
   }
 
-  return lines.map((label, index) => {
+  return parsed.map((line, index) => {
     const previous = existing[index];
-    return previous
-      ? { ...previous, label }
-      : { id: `opt-${Date.now()}-${index}`, label };
+    const nextGroup = line.groupLabel?.trim() || undefined;
+    if (previous) {
+      return {
+        ...previous,
+        label: line.label,
+        groupLabel: nextGroup,
+      };
+    }
+    return {
+      id: `opt-${Date.now()}-${index}`,
+      label: line.label,
+      groupLabel: nextGroup,
+    };
   });
 }
 
@@ -1059,6 +1083,9 @@ function SelectOneQuestionRow({
   onBulkEdit,
   onQuestionTextChange,
   onOptionLabelChange,
+  onOptionMenuAction,
+  onOpenGroupEditor,
+  onReorderOptions,
   linkedCommunity,
   hasDeepDiveAttached = false,
 }: {
@@ -1092,9 +1119,27 @@ function SelectOneQuestionRow({
     optionId: string,
     label: string
   ) => void;
+  onOptionMenuAction: (
+    sectionId: string,
+    questionId: string,
+    optionId: string,
+    action: AnswerOptionMenuAction,
+    payload?: { groupLabel?: string }
+  ) => void;
+  onOpenGroupEditor: (sectionId: string, questionId: string) => void;
+  onReorderOptions: (
+    sectionId: string,
+    questionId: string,
+    options: SurveyQuestionOption[]
+  ) => void;
   linkedCommunity?: LinkedCommunityDisplay | null;
   hasDeepDiveAttached?: boolean;
 }) {
+  const availableGroups = uniqueOptionGroupLabels(question.options);
+  const reorder = useAnswerOptionReorder(question.options, (next) =>
+    onReorderOptions(sectionId, question.id, next)
+  );
+
   return (
     <article className={styles.selectManyBlock}>
       <div className={styles.selectManyCard}>
@@ -1133,42 +1178,116 @@ function SelectOneQuestionRow({
             />
           ) : null}
           <ul className={styles.selectManyOptions}>
-            {question.options.map((option) => {
+            {question.options.map((option, optionIndex) => {
               const quotaLabel = quotaOptionLabels[option.id];
               const extractionLabel = extractionOptionLabels[option.id];
+              const dynamicCommentEnabled = Boolean(
+                dynamicTextEnabledByOptionId[option.id]
+              );
+              const groupLabel = option.groupLabel?.trim();
+              const previousGroup =
+                question.options[optionIndex - 1]?.groupLabel?.trim() || undefined;
+              const nextGroup =
+                question.options[optionIndex + 1]?.groupLabel?.trim() || undefined;
+              const showGroupHeader = Boolean(groupLabel && groupLabel !== previousGroup);
+              const inGroup = Boolean(groupLabel);
+              const isGroupEnd = Boolean(groupLabel && groupLabel !== nextGroup);
               return (
-              <li key={option.id} className={styles.selectManyOptionItem}>
-                <span className={styles.selectOneOptionRadio}>
-                  <input
-                    type="radio"
-                    className={styles.optionRadio}
-                    disabled
-                    name={question.id}
-                    aria-label={`${plainTextFromRichValue(option.label)} radio`}
-                  />
-                </span>
-                <div className={styles.selectManyOptionMain}>
-                  <div className={styles.selectManyOptionEditor}>
-                    <QuestionRichTextField
-                      variant="option"
-                      value={option.label}
-                      onChange={(label) =>
-                        onOptionLabelChange(sectionId, question.id, option.id, label)
-                      }
-                      ariaLabel="Answer option"
-                      placeholder="Option"
-                      onPointerDown={stopQuestionEvent}
+              <Fragment key={option.id}>
+                {showGroupHeader ? (
+                  <li
+                    className={`${styles.optionGroupHeaderItem} ${
+                      reorder.isIndexDragging(optionIndex) ? styles.optionDragging : ''
+                    } ${
+                      reorder.isDropTarget(optionIndex) ? styles.optionDropTarget : ''
+                    }`}
+                    draggable
+                    onDragStart={(event) =>
+                      reorder.handleDragStart(event, optionIndex, true)
+                    }
+                    onDragEnd={reorder.clearDrag}
+                    onDragOver={(event) => reorder.handleDragOver(event, optionIndex)}
+                    onDrop={(event) => reorder.handleDrop(event, optionIndex)}
+                  >
+                    <span
+                      className={`wm-drag-indicator ${styles.optionDragHandle}`}
+                      aria-hidden
                     />
+                    <div className={styles.optionGroupHeader}>{groupLabel}</div>
+                  </li>
+                ) : null}
+                <li
+                  className={`${styles.selectManyOptionItem} ${
+                    inGroup ? styles.selectManyOptionItemGrouped : ''
+                  } ${isGroupEnd ? styles.selectManyOptionItemGroupEnd : ''} ${
+                    reorder.isIndexDragging(optionIndex) ? styles.optionDragging : ''
+                  } ${
+                    reorder.isDropTarget(optionIndex) ? styles.optionDropTarget : ''
+                  }`}
+                  draggable
+                  onDragStart={(event) =>
+                    reorder.handleDragStart(event, optionIndex, false)
+                  }
+                  onDragEnd={reorder.clearDrag}
+                  onDragOver={(event) => reorder.handleDragOver(event, optionIndex)}
+                  onDrop={(event) => reorder.handleDrop(event, optionIndex)}
+                >
+                  <span
+                    className={`wm-drag-indicator ${styles.optionDragHandle}`}
+                    aria-hidden
+                  />
+                  <span className={styles.selectOneOptionRadio}>
+                    <input
+                      type="radio"
+                      className={styles.optionRadio}
+                      disabled
+                      name={question.id}
+                      aria-label={`${plainTextFromRichValue(option.label)} radio`}
+                    />
+                  </span>
+                  <div className={styles.selectManyOptionMain}>
+                    {dynamicCommentEnabled ? <DynamicTextCommentsOptionIcon /> : null}
+                    <div className={styles.selectManyOptionEditor}>
+                      <QuestionRichTextField
+                        variant="option"
+                        value={option.label}
+                        onChange={(label) =>
+                          onOptionLabelChange(sectionId, question.id, option.id, label)
+                        }
+                        ariaLabel="Answer option"
+                        placeholder="Option"
+                        onPointerDown={stopQuestionEvent}
+                      />
+                    </div>
+                    <div
+                      className={styles.selectManyOptionMenuWrap}
+                      onClick={stopQuestionEvent}
+                      onPointerDown={stopQuestionEvent}
+                    >
+                      <AnswerOptionMenu
+                        defaultSelected={Boolean(option.defaultSelected)}
+                        dynamicCommentEnabled={dynamicCommentEnabled}
+                        currentGroupLabel={groupLabel}
+                        availableGroups={availableGroups}
+                        onAction={(action, payload) =>
+                          onOptionMenuAction(
+                            sectionId,
+                            question.id,
+                            option.id,
+                            action,
+                            payload
+                          )
+                        }
+                        triggerClassName={`${answerMenuStyles.menuBtn} ${styles.selectManyOptionMenuBtn}`}
+                      />
+                    </div>
+                    {extractionLabel ? (
+                      <ExtractionOptionTag label={extractionLabel} />
+                    ) : null}
+                    {quotaLabel ? <QuotaControlOptionTag label={quotaLabel} /> : null}
                   </div>
-                  {dynamicTextEnabledByOptionId[option.id] ? (
-                    <DynamicTextCommentsOptionIcon />
-                  ) : null}
-                  {extractionLabel ? (
-                    <ExtractionOptionTag label={extractionLabel} />
-                  ) : null}
-                  {quotaLabel ? <QuotaControlOptionTag label={quotaLabel} /> : null}
-                </div>
-              </li>
+                </li>
+              </Fragment>
             );
             })}
           </ul>
@@ -1185,6 +1304,16 @@ function SelectOneQuestionRow({
               hasNa={questionHasNotApplicableOption(question)}
             />
             <span className={styles.selectManyOptionToolsSpacer} aria-hidden />
+            <button
+              type="button"
+              className={styles.bulkEditLink}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenGroupEditor(sectionId, question.id);
+              }}
+            >
+              Group Options
+            </button>
             <button
               type="button"
               className={styles.bulkEditLink}
@@ -1230,6 +1359,9 @@ function SelectManyQuestionRow({
   onBulkEdit,
   onQuestionTextChange,
   onOptionLabelChange,
+  onOptionMenuAction,
+  onOpenGroupEditor,
+  onReorderOptions,
   linkedCommunity,
   hasDeepDiveAttached = false,
 }: {
@@ -1262,9 +1394,27 @@ function SelectManyQuestionRow({
     optionId: string,
     label: string
   ) => void;
+  onOptionMenuAction: (
+    sectionId: string,
+    questionId: string,
+    optionId: string,
+    action: AnswerOptionMenuAction,
+    payload?: { groupLabel?: string }
+  ) => void;
+  onOpenGroupEditor: (sectionId: string, questionId: string) => void;
+  onReorderOptions: (
+    sectionId: string,
+    questionId: string,
+    options: SurveyQuestionOption[]
+  ) => void;
   linkedCommunity?: LinkedCommunityDisplay | null;
   hasDeepDiveAttached?: boolean;
 }) {
+  const availableGroups = uniqueOptionGroupLabels(question.options);
+  const reorder = useAnswerOptionReorder(question.options, (next) =>
+    onReorderOptions(sectionId, question.id, next)
+  );
+
   return (
     <article className={styles.selectManyBlock}>
       <div className={styles.selectManyCard}>
@@ -1302,41 +1452,115 @@ function SelectManyQuestionRow({
             />
           ) : null}
           <ul className={styles.selectManyOptions}>
-            {question.options.map((option) => {
+            {question.options.map((option, optionIndex) => {
               const quotaLabel = quotaOptionLabels[option.id];
               const extractionLabel = extractionOptionLabels[option.id];
+              const dynamicCommentEnabled = Boolean(
+                dynamicTextEnabledByOptionId[option.id]
+              );
+              const groupLabel = option.groupLabel?.trim();
+              const previousGroup =
+                question.options[optionIndex - 1]?.groupLabel?.trim() || undefined;
+              const nextGroup =
+                question.options[optionIndex + 1]?.groupLabel?.trim() || undefined;
+              const showGroupHeader = Boolean(groupLabel && groupLabel !== previousGroup);
+              const inGroup = Boolean(groupLabel);
+              const isGroupEnd = Boolean(groupLabel && groupLabel !== nextGroup);
               return (
-              <li key={option.id} className={styles.selectManyOptionItem}>
-                <span className={styles.selectManyOptionCheckbox}>
-                  <input
-                    type="checkbox"
-                    disabled
-                    name={`${question.id}-${option.id}`}
-                    aria-label={`${plainTextFromRichValue(option.label)} checkbox`}
-                  />
-                </span>
-                <div className={styles.selectManyOptionMain}>
-                  <div className={styles.selectManyOptionEditor}>
-                    <QuestionRichTextField
-                      variant="option"
-                      value={option.label}
-                      onChange={(label) =>
-                        onOptionLabelChange(sectionId, question.id, option.id, label)
-                      }
-                      ariaLabel="Answer option"
-                      placeholder="Option"
-                      onPointerDown={stopQuestionEvent}
+              <Fragment key={option.id}>
+                {showGroupHeader ? (
+                  <li
+                    className={`${styles.optionGroupHeaderItem} ${
+                      reorder.isIndexDragging(optionIndex) ? styles.optionDragging : ''
+                    } ${
+                      reorder.isDropTarget(optionIndex) ? styles.optionDropTarget : ''
+                    }`}
+                    draggable
+                    onDragStart={(event) =>
+                      reorder.handleDragStart(event, optionIndex, true)
+                    }
+                    onDragEnd={reorder.clearDrag}
+                    onDragOver={(event) => reorder.handleDragOver(event, optionIndex)}
+                    onDrop={(event) => reorder.handleDrop(event, optionIndex)}
+                  >
+                    <span
+                      className={`wm-drag-indicator ${styles.optionDragHandle}`}
+                      aria-hidden
                     />
+                    <div className={styles.optionGroupHeader}>{groupLabel}</div>
+                  </li>
+                ) : null}
+                <li
+                  className={`${styles.selectManyOptionItem} ${
+                    inGroup ? styles.selectManyOptionItemGrouped : ''
+                  } ${isGroupEnd ? styles.selectManyOptionItemGroupEnd : ''} ${
+                    reorder.isIndexDragging(optionIndex) ? styles.optionDragging : ''
+                  } ${
+                    reorder.isDropTarget(optionIndex) ? styles.optionDropTarget : ''
+                  }`}
+                  draggable
+                  onDragStart={(event) =>
+                    reorder.handleDragStart(event, optionIndex, false)
+                  }
+                  onDragEnd={reorder.clearDrag}
+                  onDragOver={(event) => reorder.handleDragOver(event, optionIndex)}
+                  onDrop={(event) => reorder.handleDrop(event, optionIndex)}
+                >
+                  <span
+                    className={`wm-drag-indicator ${styles.optionDragHandle}`}
+                    aria-hidden
+                  />
+                  <span className={styles.selectManyOptionCheckbox}>
+                    <input
+                      type="checkbox"
+                      disabled
+                      name={`${question.id}-${option.id}`}
+                      aria-label={`${plainTextFromRichValue(option.label)} checkbox`}
+                    />
+                  </span>
+                  <div className={styles.selectManyOptionMain}>
+                    {dynamicCommentEnabled ? <DynamicTextCommentsOptionIcon /> : null}
+                    <div className={styles.selectManyOptionEditor}>
+                      <QuestionRichTextField
+                        variant="option"
+                        value={option.label}
+                        onChange={(label) =>
+                          onOptionLabelChange(sectionId, question.id, option.id, label)
+                        }
+                        ariaLabel="Answer option"
+                        placeholder="Option"
+                        onPointerDown={stopQuestionEvent}
+                      />
+                    </div>
+                    <div
+                      className={styles.selectManyOptionMenuWrap}
+                      onClick={stopQuestionEvent}
+                      onPointerDown={stopQuestionEvent}
+                    >
+                      <AnswerOptionMenu
+                        defaultSelected={Boolean(option.defaultSelected)}
+                        dynamicCommentEnabled={dynamicCommentEnabled}
+                        currentGroupLabel={groupLabel}
+                        availableGroups={availableGroups}
+                        onAction={(action, payload) =>
+                          onOptionMenuAction(
+                            sectionId,
+                            question.id,
+                            option.id,
+                            action,
+                            payload
+                          )
+                        }
+                        triggerClassName={`${answerMenuStyles.menuBtn} ${styles.selectManyOptionMenuBtn}`}
+                      />
+                    </div>
+                    {extractionLabel ? (
+                      <ExtractionOptionTag label={extractionLabel} />
+                    ) : null}
+                    {quotaLabel ? <QuotaControlOptionTag label={quotaLabel} /> : null}
                   </div>
-                  {dynamicTextEnabledByOptionId[option.id] ? (
-                    <DynamicTextCommentsOptionIcon />
-                  ) : null}
-                  {extractionLabel ? (
-                    <ExtractionOptionTag label={extractionLabel} />
-                  ) : null}
-                  {quotaLabel ? <QuotaControlOptionTag label={quotaLabel} /> : null}
-                </div>
-              </li>
+                </li>
+              </Fragment>
             );
             })}
           </ul>
@@ -1353,6 +1577,16 @@ function SelectManyQuestionRow({
               hasNa={questionHasNotApplicableOption(question)}
             />
             <span className={styles.selectManyOptionToolsSpacer} aria-hidden />
+            <button
+              type="button"
+              className={styles.bulkEditLink}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenGroupEditor(sectionId, question.id);
+              }}
+            >
+              Group Options
+            </button>
             <button
               type="button"
               className={styles.bulkEditLink}
@@ -1442,6 +1676,12 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
   const [bulkEditTarget, setBulkEditTarget] = useState<{
     sectionId: string;
     questionId: string;
+  } | null>(null);
+  const [assignGroupTarget, setAssignGroupTarget] = useState<{
+    sectionId: string;
+    questionId: string;
+    focusOptionId: string;
+    groupLabel?: string;
   } | null>(null);
   const [logicTarget, setLogicTarget] = useState<{
     sectionId: string;
@@ -1923,14 +2163,88 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
       sectionId: string,
       questionId: string,
       optionId: string,
-      action: AnswerOptionMenuAction
+      action: AnswerOptionMenuAction,
+      payload?: { groupLabel?: string }
     ) => {
       if (action === 'rich-content-editor') {
         toast('Rich Content Editor');
         return;
       }
-      if (action === 'dynamic-comment-box') {
-        toast('Dynamic Comment Box');
+
+      if (action === 'open-group-editor') {
+        setAssignGroupTarget({
+          sectionId,
+          questionId,
+          focusOptionId: optionId,
+          groupLabel: payload?.groupLabel?.trim() || undefined,
+        });
+        return;
+      }
+
+      if (action === 'remove-group') {
+        setSections((prev) =>
+          prev.map((sec) => {
+            if (sec.id !== sectionId) return sec;
+            return {
+              ...sec,
+              questions: sec.questions.map((q) => {
+                if (q.id !== questionId) return q;
+                return {
+                  ...q,
+                  options: q.options.map((option) =>
+                    option.id === optionId
+                      ? { ...option, groupLabel: undefined }
+                      : option
+                  ),
+                };
+              }),
+            };
+          })
+        );
+        toast('Removed from group');
+        return;
+      }
+
+      if (
+        action === 'dynamic-comment-box-enable' ||
+        action === 'dynamic-comment-box-remove'
+      ) {
+        const questionKey = `${sectionId}:${questionId}`;
+        const question = sections
+          .find((sec) => sec.id === sectionId)
+          ?.questions.find((q) => q.id === questionId);
+        if (!question) return;
+
+        const optionIds = getDynamicTextTargetIds(question);
+        const enable = action === 'dynamic-comment-box-enable';
+        setLogicByQuestionKey((prev) => {
+          const current =
+            prev[questionKey] ?? createDefaultQuestionLogicState(optionIds);
+          const existing =
+            current.dynamicTextComments.byOptionId[optionId] ?? {
+              status: 'disabled' as const,
+              labelName: '',
+            };
+          return {
+            ...prev,
+            [questionKey]: {
+              ...current,
+              dynamicTextComments: {
+                ...current.dynamicTextComments,
+                byOptionId: {
+                  ...current.dynamicTextComments.byOptionId,
+                  [optionId]: enable
+                    ? {
+                        status: 'enabled',
+                        labelName: existing.labelName.trim() || 'Comment',
+                      }
+                    : { status: 'disabled', labelName: '' },
+                },
+              },
+            },
+          };
+        });
+        toast(enable ? 'Dynamic Comment Box added' : 'Dynamic Comment Box removed');
         return;
       }
 
@@ -1974,7 +2288,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
       );
       if (message) toast(message);
     },
-    [toast]
+    [sections, toast]
   );
 
   const handleBulkEdit = useCallback((sectionId: string, questionId: string) => {
@@ -2031,6 +2345,23 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                 ),
               };
             }),
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const handleReorderOptions = useCallback(
+    (sectionId: string, questionId: string, options: SurveyQuestionOption[]) => {
+      setSections((prev) =>
+        prev.map((sec) => {
+          if (sec.id !== sectionId) return sec;
+          return {
+            ...sec,
+            questions: sec.questions.map((q) =>
+              q.id === questionId ? { ...q, options } : q
+            ),
           };
         })
       );
@@ -2262,6 +2593,56 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
         ?.questions.find((q) => q.id === bulkEditTarget.questionId)
     : undefined;
 
+  const assignGroupQuestion = assignGroupTarget
+    ? sections
+        .find((sec) => sec.id === assignGroupTarget.sectionId)
+        ?.questions.find((q) => q.id === assignGroupTarget.questionId)
+    : undefined;
+
+  const handleAssignOptionGroupSave = useCallback(
+    (payload: { groupLabel: string; optionIds: string[] }) => {
+      if (!assignGroupTarget) return;
+      const { sectionId, questionId, groupLabel: previousGroupLabel } = assignGroupTarget;
+      const selected = new Set(payload.optionIds);
+      const nextGroup = payload.groupLabel.trim();
+      const previousGroup = previousGroupLabel?.trim();
+
+      setSections((prev) =>
+        prev.map((sec) => {
+          if (sec.id !== sectionId) return sec;
+          return {
+            ...sec,
+            questions: sec.questions.map((q) => {
+              if (q.id !== questionId) return q;
+              return {
+                ...q,
+                options: q.options.map((option) => {
+                  if (selected.has(option.id)) {
+                    return { ...option, groupLabel: nextGroup };
+                  }
+                  if (
+                    previousGroup &&
+                    option.groupLabel?.trim() === previousGroup
+                  ) {
+                    return { ...option, groupLabel: undefined };
+                  }
+                  return option;
+                }),
+              };
+            }),
+          };
+        })
+      );
+      setAssignGroupTarget(null);
+      toast(
+        previousGroup
+          ? `Updated group “${nextGroup}”`
+          : `Created group “${nextGroup}”`
+      );
+    },
+    [assignGroupTarget, toast]
+  );
+
   const bulkEditMatrixQuestion = bulkEditMatrixTarget
     ? sections
         .find((sec) => sec.id === bulkEditMatrixTarget.sectionId)
@@ -2435,6 +2816,18 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
   const handleSettingsChange = useCallback(
     (questionKey: string, settings: QuestionSettings, question: SurveyQuestion) => {
       setQuestionSettingsByKey((prev) => ({ ...prev, [questionKey]: settings }));
+      const [sectionId, questionId] = questionKey.split(':');
+      setSections((prev) =>
+        prev.map((sec) => {
+          if (sec.id !== sectionId) return sec;
+          return {
+            ...sec,
+            questions: sec.questions.map((item) =>
+              item.id === questionId ? { ...item, buttonType: settings.buttonType } : item
+            ),
+          };
+        })
+      );
 
       const isStandardChoiceQuestion =
         (!question.kind || question.kind === 'standard') && question.options.length > 0;
@@ -2448,7 +2841,6 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
             : null;
       if (!nextInputKind || question.inputKind === nextInputKind) return;
 
-      const [sectionId, questionId] = questionKey.split(':');
       setSections((prev) =>
         prev.map((sec) => {
           if (sec.id !== sectionId) return sec;
@@ -2481,6 +2873,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
         getDefaultSettingsForQuestion(question.inputKind, question.addQuestionTypeId);
       return {
         ...settings,
+        buttonType: settings.buttonType ?? question.buttonType ?? 'default',
         answerDisplayOrder: normalizeAnswerDisplayOrder(settings.answerDisplayOrder),
         randomizeAnswerCount: normalizeRandomizeAnswerCount(
           settings.randomizeAnswerCount,
@@ -4829,6 +5222,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                                 sectionId={section.id}
                                 showHideOptionsApplied={showHideOptionsApplied}
                                 dynamicTextCommentsApplied={dynamicTextCommentsApplied}
+                                dynamicTextEnabledByOptionId={dynamicTextEnabledByOptionId}
                                 extractionApplied={extractionApplied}
                                 quotaControlApplied={quotaControlApplied}
                                 onAction={(label) =>
@@ -4857,6 +5251,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                                 sectionId={section.id}
                                 showHideOptionsApplied={showHideOptionsApplied}
                                 dynamicTextCommentsApplied={dynamicTextCommentsApplied}
+                                dynamicTextEnabledByOptionId={dynamicTextEnabledByOptionId}
                                 extractionApplied={extractionApplied}
                                 quotaControlApplied={quotaControlApplied}
                                 onAction={(label) =>
@@ -5181,6 +5576,15 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                                 onBulkEdit={handleBulkEdit}
                                 onQuestionTextChange={handleQuestionTextChange}
                                 onOptionLabelChange={handleOptionLabelChange}
+                                onOptionMenuAction={handleAnswerOptionMenuAction}
+                                onOpenGroupEditor={(sectionId, questionId) =>
+                                  setAssignGroupTarget({
+                                    sectionId,
+                                    questionId,
+                                    focusOptionId: '',
+                                  })
+                                }
+                                onReorderOptions={handleReorderOptions}
                               />
                             ) : question.inputKind === 'checkbox' ? (
                               <SelectManyQuestionRow
@@ -5210,6 +5614,15 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                                 onBulkEdit={handleBulkEdit}
                                 onQuestionTextChange={handleQuestionTextChange}
                                 onOptionLabelChange={handleOptionLabelChange}
+                                onOptionMenuAction={handleAnswerOptionMenuAction}
+                                onOpenGroupEditor={(sectionId, questionId) =>
+                                  setAssignGroupTarget({
+                                    sectionId,
+                                    questionId,
+                                    focusOptionId: '',
+                                  })
+                                }
+                                onReorderOptions={handleReorderOptions}
                               />
                             ) : (
                               <QuestionRow
@@ -5460,9 +5873,11 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
           if (!open) setBulkEditTarget(null);
         }}
         optionLabels={
-          bulkEditQuestion?.options.map((option) =>
-            plainTextFromRichValue(option.label)
-          ) ?? []
+          bulkEditQuestion
+            ? serializeOptionsForBulkEdit(bulkEditQuestion.options, plainTextFromRichValue)
+                .split('\n')
+                .filter(Boolean)
+            : []
         }
         otherOption={
           bulkEditQuestion ? questionHasOtherOption(bulkEditQuestion) : false
@@ -5471,6 +5886,23 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
           bulkEditQuestion ? questionHasNotApplicableOption(bulkEditQuestion) : false
         }
         onSave={handleBulkEditSave}
+      />
+
+      <AssignOptionGroupModal
+        open={assignGroupTarget !== null && assignGroupQuestion !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setAssignGroupTarget(null);
+        }}
+        initialGroupLabel={assignGroupTarget?.groupLabel}
+        focusOptionId={assignGroupTarget?.focusOptionId}
+        options={
+          assignGroupQuestion?.options.map((option) => ({
+            id: option.id,
+            label: plainTextFromRichValue(option.label) || option.label,
+            groupLabel: option.groupLabel,
+          })) ?? []
+        }
+        onSave={handleAssignOptionGroupSave}
       />
 
       <LookupTableBulkConversionModal

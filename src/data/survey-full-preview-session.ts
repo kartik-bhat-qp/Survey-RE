@@ -2,15 +2,23 @@ import type {
   SurveyQuestion,
   SurveySection,
 } from '@/data/mock-survey-detail';
+import { toEditorHtml } from '@/components/surveys/rich-text-utils';
 
 function toPlainText(value: string): string {
   if (!value) return '';
   return value.replace(/<[^>]*>/g, '').trim();
 }
 
+/** Keep editor rich text (color, bold, breaks) for Opinium preview rendering. */
+function toPreviewRichHtml(value: string, fallback = ''): string {
+  const html = toEditorHtml(value?.trim() ? value : fallback);
+  return html || fallback;
+}
+
 export type SurveyFullPreviewInputKind =
   | 'radio'
   | 'checkbox'
+  | 'dropdown'
   | 'text'
   | 'image-radio'
   | 'image-checkbox'
@@ -21,6 +29,8 @@ export interface SurveyFullPreviewOption {
   label: string;
   imageSrc?: string;
   imageAlt?: string;
+  /** Optional display group header (e.g. "Online"). */
+  groupLabel?: string;
 }
 
 export interface SurveyFullPreviewQuestion {
@@ -29,6 +39,8 @@ export interface SurveyFullPreviewQuestion {
   text: string;
   required?: boolean;
   inputKind: SurveyFullPreviewInputKind;
+  /** Choice display. `padded` renders options as a button grid. */
+  buttonType?: 'default' | 'padded';
   options: SurveyFullPreviewOption[];
 }
 
@@ -85,6 +97,7 @@ function mapQuestionOptions(question: SurveyQuestion): SurveyFullPreviewOption[]
     label: toPlainText(option.label) || option.label || 'Option',
     imageSrc: option.imageSrc,
     imageAlt: option.imageAlt,
+    groupLabel: option.groupLabel?.trim() || undefined,
   }));
 }
 
@@ -101,12 +114,15 @@ function mapMatrixRowsAsOptions(question: SurveyQuestion): SurveyFullPreviewOpti
 export function toSurveyFullPreviewQuestion(
   question: SurveyQuestion
 ): SurveyFullPreviewQuestion {
-  const text = toPlainText(question.text) || question.text || question.code;
+  const text = toPreviewRichHtml(question.text, question.code);
+  const buttonType: 'default' | 'padded' =
+    question.buttonType === 'padded' ? 'padded' : 'default';
   const base = {
     id: question.id,
     code: question.code,
     text,
     required: question.required,
+    buttonType,
   };
 
   const kind = question.kind;
@@ -326,6 +342,14 @@ export function toSurveyFullPreviewQuestion(
     return {
       ...base,
       inputKind: 'checkbox',
+      options: mapQuestionOptions(question),
+    };
+  }
+
+  if (typeId === 'dropdown' || typeId === 'drop-down') {
+    return {
+      ...base,
+      inputKind: 'dropdown',
       options: mapQuestionOptions(question),
     };
   }

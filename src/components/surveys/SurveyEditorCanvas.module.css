@@ -630,11 +630,122 @@
   padding: 0;
 }
 
-.selectManyOptionItem {
-  align-items: start;
+.optionGroupHeaderItem {
+  align-items: center;
+  cursor: grab;
   display: grid;
   gap: 0 0.5rem;
-  grid-template-columns: 1rem minmax(0, 1fr);
+  grid-template-columns: 1rem 1rem minmax(0, 1fr);
+  list-style: none;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  position: relative;
+}
+
+.optionGroupHeaderItem:first-child {
+  margin-top: 0;
+}
+
+.optionGroupHeaderItem:active {
+  cursor: grabbing;
+}
+
+.optionGroupHeaderItem::after {
+  background: #cbd5e1;
+  bottom: -0.2rem;
+  content: '';
+  left: calc(1rem + 0.35rem);
+  position: absolute;
+  top: 1rem;
+  width: 2px;
+}
+
+.optionGroupHeader {
+  color: #64748b;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  grid-column: 2 / -1;
+  line-height: 1.25;
+  padding: 0.125rem 0 0.125rem 0.15rem;
+}
+
+.selectManyOptionItem {
+  align-items: start;
+  cursor: grab;
+  display: grid;
+  gap: 0 0.5rem;
+  grid-template-columns: 1rem 1rem minmax(0, 1fr);
+}
+
+.selectManyOptionItem:active {
+  cursor: grabbing;
+}
+
+.selectManyOptionItemGrouped {
+  position: relative;
+}
+
+.selectManyOptionItemGrouped::before {
+  background: #cbd5e1;
+  bottom: -0.2rem;
+  content: '';
+  left: calc(1rem + 0.35rem);
+  position: absolute;
+  top: -0.2rem;
+  width: 2px;
+}
+
+.selectManyOptionItemGroupEnd::before {
+  bottom: 0.35rem;
+}
+
+.optionDragHandle {
+  align-items: center;
+  color: #94a3b8;
+  display: inline-flex;
+  font-size: 1rem;
+  height: 1.45rem;
+  justify-content: center;
+  opacity: 0;
+  width: 1rem;
+}
+
+.selectManyOptionItem:hover .optionDragHandle,
+.optionGroupHeaderItem:hover .optionDragHandle,
+.optionDragging .optionDragHandle {
+  color: #64748b;
+  opacity: 1;
+}
+
+.optionDragging {
+  opacity: 0.45;
+}
+
+.optionDropTarget {
+  box-shadow: inset 0 2px 0 0 #1b87e6;
+}
+
+.selectManyOptionMenuWrap {
+  align-items: center;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 1.45rem;
+  justify-content: center;
+  width: 1.5rem;
+}
+
+.selectManyOptionMenuBtn {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.selectManyOptionItem:hover .selectManyOptionMenuBtn,
+.selectManyOptionItem:focus-within .selectManyOptionMenuBtn,
+.selectManyOptionMenuBtn[data-popup-open],
+.selectManyOptionMenuBtn[aria-expanded='true'] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .selectManyOptionCheckbox {

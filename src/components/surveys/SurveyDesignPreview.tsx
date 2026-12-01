@@ -5,6 +5,7 @@ import {
   SURVEY_DESIGN_PREVIEW,
   SURVEY_DESIGN_PREVIEW_RETRO,
   getSurveyDesignFontFamily,
+  getSurveyDesignFontWeight,
   getSurveyDesignTheme,
   getSurveyDesignThemeContrast,
   type SurveyDesignCustomizeSettings,
@@ -29,26 +30,32 @@ interface SurveyDesignPreviewProps {
   device: SurveyDesignPreviewDevice;
 }
 
-function getBackgroundStyle(
-  customize: SurveyDesignCustomizeSettings,
-  themeBackground: string,
-  accentColor: string
-): CSSProperties {
+function getBackgroundStyle(customize: SurveyDesignCustomizeSettings): CSSProperties {
+  if (customize.surveyBackgroundImage) {
+    return {
+      backgroundColor: customize.surveyBackground,
+      backgroundImage: `url(${customize.surveyBackgroundImage})`,
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
+      backgroundSize: '120px auto',
+    };
+  }
+
   if (customize.backgroundStyle === 'gradient') {
     return {
-      background: `linear-gradient(180deg, ${themeBackground} 0%, ${accentColor}12 100%)`,
+      background: `linear-gradient(180deg, ${customize.surveyBackground} 0%, ${customize.themeColor}12 100%)`,
     };
   }
 
   if (customize.backgroundStyle === 'pattern') {
     return {
-      backgroundColor: themeBackground,
-      backgroundImage: `radial-gradient(${accentColor}22 1px, transparent 1px)`,
+      backgroundColor: customize.surveyBackground,
+      backgroundImage: `radial-gradient(${customize.themeColor}22 1px, transparent 1px)`,
       backgroundSize: '12px 12px',
     };
   }
 
-  return { backgroundColor: themeBackground };
+  return { backgroundColor: customize.surveyBackground };
 }
 
 function RetroLayoutPreview({
@@ -64,17 +71,20 @@ function RetroLayoutPreview({
   const contrast = getSurveyDesignThemeContrast(theme);
   const preview = SURVEY_DESIGN_PREVIEW_RETRO;
   const cssVars = {
-    '--survey-design-bg': theme.backgroundColor,
-    '--survey-design-header': theme.headerColor,
-    '--survey-design-accent': theme.optionAccentColor,
-    '--survey-design-button': theme.buttonColor,
+    '--survey-design-bg': customize.surveyBackground || theme.backgroundColor,
+    '--survey-design-header': customize.themeColor || theme.headerColor,
+    '--survey-design-accent': customize.progressBar || theme.optionAccentColor,
+    '--survey-design-button': customize.submitButton || theme.buttonColor,
     '--survey-design-font': getSurveyDesignFontFamily(customize.fontFamily),
     '--retro-option-bg': contrast.optionRowBg,
-    '--retro-option-text': contrast.optionText,
-    '--retro-button-text': contrast.buttonText,
+    '--retro-option-text': customize.answer.color || contrast.optionText,
+    '--retro-button-text': customize.buttonText.color || contrast.buttonText,
     '--retro-progress-track': contrast.progressTrack,
     '--retro-progress-label': contrast.progressLabel,
     '--retro-check-mark': checkMarkDataUri(contrast.checkMark),
+    '--retro-question-color': customize.question.color,
+    '--retro-question-size': `${customize.question.sizePx}px`,
+    '--retro-question-weight': String(getSurveyDesignFontWeight(customize.question.weight)),
   } as CSSProperties;
 
   return (
@@ -153,14 +163,28 @@ export function SurveyDesignPreview({
   const contrast = getSurveyDesignThemeContrast(theme);
   const preview = SURVEY_DESIGN_PREVIEW;
   const cssVars = {
-    '--survey-design-bg': theme.backgroundColor,
-    '--survey-design-header': theme.headerColor,
-    '--survey-design-accent': theme.optionAccentColor,
-    '--survey-design-button': theme.buttonColor,
+    '--survey-design-bg': customize.surveyBackground || theme.backgroundColor,
+    '--survey-design-header': customize.themeColor || theme.headerColor,
+    '--survey-design-accent': customize.progressBar || theme.optionAccentColor,
+    '--survey-design-button': customize.submitButton || theme.buttonColor,
     '--survey-design-font': getSurveyDesignFontFamily(customize.fontFamily),
-    '--survey-design-text': contrast.pageText,
+    '--survey-design-text': customize.question.color || contrast.pageText,
     '--survey-design-muted': contrast.mutedText,
-    '--survey-design-button-text': contrast.buttonText,
+    '--survey-design-button-text': customize.buttonText.color || contrast.buttonText,
+    '--survey-design-content': customize.contentArea,
+    '--survey-design-title-bg': customize.titleBackground,
+    '--survey-design-logo-bg': customize.logoBackground,
+    '--survey-design-answer-hover': customize.answerHover,
+    '--survey-design-answer-color': customize.answer.color,
+    '--survey-design-answer-size': `${customize.answer.sizePx}px`,
+    '--survey-design-answer-weight': String(getSurveyDesignFontWeight(customize.answer.weight)),
+    '--survey-design-question-size': `${customize.question.sizePx}px`,
+    '--survey-design-question-weight': String(getSurveyDesignFontWeight(customize.question.weight)),
+    '--survey-design-button-size': `${customize.buttonText.sizePx}px`,
+    '--survey-design-button-weight': String(getSurveyDesignFontWeight(customize.buttonText.weight)),
+    '--survey-design-title-color': customize.title.color,
+    '--survey-design-title-size': `${customize.title.sizePx}px`,
+    '--survey-design-title-weight': String(getSurveyDesignFontWeight(customize.title.weight)),
   } as CSSProperties;
 
   const shellClass =
@@ -186,10 +210,13 @@ export function SurveyDesignPreview({
                 className={styles.surveyShell}
                 style={{
                   ...cssVars,
-                  ...getBackgroundStyle(customize, theme.backgroundColor, theme.accentColor),
+                  ...getBackgroundStyle(customize),
                 }}
               >
-                <header className={styles.surveyHeader}>
+                <header
+                  className={styles.surveyHeader}
+                  style={{ backgroundColor: customize.themeColor || theme.headerColor }}
+                >
                   <span className={styles.surveyHeaderTitle}>{preview.surveyTitle}</span>
                   <button
                     type="button"

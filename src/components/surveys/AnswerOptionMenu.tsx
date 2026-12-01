@@ -18,15 +18,26 @@ const WuMenuSeparatorItem = dynamic(
   { ssr: false }
 );
 
+const WuSubMenu = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSubMenu })),
+  { ssr: false }
+);
+
 export type AnswerOptionMenuAction =
   | 'rich-content-editor'
-  | 'dynamic-comment-box'
+  | 'dynamic-comment-box-enable'
+  | 'dynamic-comment-box-remove'
+  | 'open-group-editor'
+  | 'remove-group'
   | 'default-selected'
   | 'remove-option';
 
 interface AnswerOptionMenuProps {
-  onAction: (action: AnswerOptionMenuAction) => void;
+  onAction: (action: AnswerOptionMenuAction, payload?: { groupLabel?: string }) => void;
   defaultSelected?: boolean;
+  dynamicCommentEnabled?: boolean;
+  currentGroupLabel?: string;
+  availableGroups?: string[];
   triggerClassName?: string;
 }
 
@@ -55,8 +66,13 @@ function MenuItemWithIcon({
 export function AnswerOptionMenu({
   onAction,
   defaultSelected = false,
+  dynamicCommentEnabled = false,
+  currentGroupLabel,
+  availableGroups = [],
   triggerClassName,
 }: AnswerOptionMenuProps) {
+  const groups = availableGroups.filter((group) => group.trim().length > 0);
+
   return (
     <WuMenu
       Trigger={
@@ -80,15 +96,93 @@ export function AnswerOptionMenu({
           onAction('rich-content-editor');
         }}
       />
-      <MenuItemWithIcon
-        iconClass="wm-chat-bubble-outline"
-        label="Dynamic Comment Box"
-        trailing={<span className={`wm-chevron-right ${styles.menuItemChevron}`} aria-hidden />}
-        onSelect={(event) => {
-          event.preventDefault();
-          onAction('dynamic-comment-box');
-        }}
-      />
+      <WuSubMenu
+        Label={
+          <span className={styles.menuItemContent}>
+            <span className={`wm-chat-bubble-outline ${styles.menuItemIcon}`} aria-hidden />
+            <span className={styles.menuItemLabel}>Dynamic Comment Box</span>
+          </span>
+        }
+        position={{ side: 'right', align: 'start' }}
+      >
+        <WuMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            onAction('dynamic-comment-box-enable');
+          }}
+        >
+          <span className={styles.menuItemContent}>
+            <span className={`wm-chat ${styles.menuItemIcon}`} aria-hidden />
+            <span className={styles.menuItemLabel}>
+              {dynamicCommentEnabled ? 'Update Comment Box' : 'Add Comment Box'}
+            </span>
+          </span>
+        </WuMenuItem>
+        <WuMenuItem
+          disabled={!dynamicCommentEnabled}
+          onSelect={(event) => {
+            event.preventDefault();
+            onAction('dynamic-comment-box-remove');
+          }}
+        >
+          <span className={styles.menuItemContent}>
+            <span className={`wm-delete ${styles.menuItemIcon}`} aria-hidden />
+            <span className={styles.menuItemLabel}>Remove Comment Box</span>
+          </span>
+        </WuMenuItem>
+      </WuSubMenu>
+      <WuSubMenu
+        Label={
+          <span className={styles.menuItemContent}>
+            <span className={`wm-folder ${styles.menuItemIcon}`} aria-hidden />
+            <span className={styles.menuItemLabel}>Assign Group</span>
+          </span>
+        }
+        position={{ side: 'right', align: 'start' }}
+      >
+        {groups.map((group) => (
+          <WuMenuItem
+            key={group}
+            onSelect={(event) => {
+              event.preventDefault();
+              onAction('open-group-editor', { groupLabel: group });
+            }}
+          >
+            <span className={styles.menuItemContent}>
+              <span
+                className={`${
+                  currentGroupLabel === group ? 'wm-check' : 'wm-folder-open'
+                } ${styles.menuItemIcon}`}
+                aria-hidden
+              />
+              <span className={styles.menuItemLabel}>{group}</span>
+            </span>
+          </WuMenuItem>
+        ))}
+        <WuMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            onAction('open-group-editor');
+          }}
+        >
+          <span className={styles.menuItemContent}>
+            <span className={`wm-add ${styles.menuItemIcon}`} aria-hidden />
+            <span className={styles.menuItemLabel}>New group…</span>
+          </span>
+        </WuMenuItem>
+        <WuMenuItem
+          disabled={!currentGroupLabel}
+          onSelect={(event) => {
+            event.preventDefault();
+            onAction('remove-group');
+          }}
+        >
+          <span className={styles.menuItemContent}>
+            <span className={`wm-close ${styles.menuItemIcon}`} aria-hidden />
+            <span className={styles.menuItemLabel}>Remove from group</span>
+          </span>
+        </WuMenuItem>
+      </WuSubMenu>
       <MenuItemWithIcon
         iconClass={defaultSelected ? 'wm-check-box' : 'wm-check-box-outline-blank'}
         label="Default Selected"

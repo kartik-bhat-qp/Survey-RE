@@ -22,10 +22,39 @@ export interface SurveyDesignTheme {
   optionAccentColor: string;
 }
 
+export type SurveyDesignFontFamily = 'fira-sans' | 'inter' | 'roboto' | 'georgia';
+export type SurveyDesignFontWeight = 'regular' | 'medium' | 'semibold' | 'bold';
+export type SurveyDesignPresetId = 'survey-customized' | 'default' | 'brand';
+
+export interface SurveyDesignTypographyStyle {
+  color: string;
+  weight: SurveyDesignFontWeight;
+  sizePx: number;
+}
+
 export interface SurveyDesignCustomizeSettings {
+  /** @deprecated kept for older persisted drafts; ignored by Customize UI */
   backgroundStyle: 'solid' | 'gradient' | 'pattern';
-  fontFamily: 'fira-sans' | 'inter' | 'roboto' | 'georgia';
+  /** @deprecated use showProgressBarColor; progress visibility stays on */
   showProgressBar: boolean;
+  presetId: SurveyDesignPresetId;
+  customCssEnabled: boolean;
+  customCss: string;
+  themeColor: string;
+  logoBackground: string;
+  titleBackground: string;
+  surveyBackground: string;
+  surveyBackgroundImage?: string;
+  contentArea: string;
+  answerHover: string;
+  submitButton: string;
+  progressBar: string;
+  fontFamily: SurveyDesignFontFamily;
+  title: SurveyDesignTypographyStyle;
+  question: SurveyDesignTypographyStyle;
+  answer: SurveyDesignTypographyStyle;
+  buttonText: SurveyDesignTypographyStyle;
+  validationMessage: SurveyDesignTypographyStyle;
 }
 
 export interface SurveyDesignBehaviorSettings {
@@ -89,23 +118,18 @@ export const SURVEY_DESIGN_PREVIEW_RETRO = {
   progressPercent: 21,
 };
 
-/** Defaults applied when switching to the Retro layout. */
-export const RETRO_LAYOUT_DEFAULTS: Pick<
-  SurveyDesignSettings,
-  'selectedThemeId' | 'customize' | 'behavior'
-> = {
-  selectedThemeId: 'theme-opinium',
-  customize: {
-    backgroundStyle: 'solid',
-    fontFamily: 'inter',
-    showProgressBar: true,
-  },
-  behavior: {
-    showQuestionNumbers: false,
-    showRequiredIndicator: false,
-    allowBackNavigation: true,
-  },
-};
+export const SURVEY_DESIGN_PRESET_OPTIONS = [
+  { value: 'survey-customized', label: 'Survey Customized' },
+  { value: 'default', label: 'Default' },
+  { value: 'brand', label: 'Brand' },
+] as const;
+
+export const SURVEY_DESIGN_FONT_WEIGHT_OPTIONS = [
+  { value: 'regular', label: 'Regular' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'semibold', label: 'SemiBold' },
+  { value: 'bold', label: 'Bold' },
+] as const;
 
 export const SURVEY_LAYOUT_RETIRING_NOTICE = {
   title: 'Deprecating after 12/31/2026',
@@ -171,10 +195,61 @@ export const SURVEY_DESIGN_FONT_FAMILY_OPTIONS = [
   { value: 'georgia', label: 'Georgia' },
 ] as const;
 
+const DEFAULT_TYPOGRAPHY = {
+  title: { color: '#1b87e6', weight: 'regular' as const, sizePx: 32 },
+  question: { color: '#4b5563', weight: 'regular' as const, sizePx: 22 },
+  answer: { color: '#4b5563', weight: 'regular' as const, sizePx: 16 },
+  buttonText: { color: '#ffffff', weight: 'regular' as const, sizePx: 20 },
+  validationMessage: { color: '#ef4444', weight: 'regular' as const, sizePx: 16 },
+};
+
 export const DEFAULT_SURVEY_DESIGN_CUSTOMIZE: SurveyDesignCustomizeSettings = {
   backgroundStyle: 'solid',
+  showProgressBar: true,
+  presetId: 'survey-customized',
+  customCssEnabled: false,
+  customCss: '',
+  themeColor: '#1b87e6',
+  logoBackground: '#ffffff',
+  titleBackground: '#ffffff',
+  surveyBackground: '#ffffff',
+  contentArea: '#ffffff',
+  answerHover: '#e8f4fc',
+  submitButton: '#1b87e6',
+  progressBar: '#1b87e6',
   fontFamily: 'fira-sans',
-  showProgressBar: false,
+  ...DEFAULT_TYPOGRAPHY,
+};
+
+/** Defaults applied when switching to the Retro layout. */
+export const RETRO_LAYOUT_DEFAULTS: Pick<
+  SurveyDesignSettings,
+  'selectedThemeId' | 'customize' | 'behavior'
+> = {
+  selectedThemeId: 'theme-opinium',
+  customize: {
+    ...DEFAULT_SURVEY_DESIGN_CUSTOMIZE,
+    themeColor: '#093a4e',
+    logoBackground: '#ffffff',
+    titleBackground: '#ffffff',
+    surveyBackground: '#f6f6f6',
+    contentArea: '#ffffff',
+    answerHover: '#ededed',
+    submitButton: '#5b645f',
+    progressBar: '#fc6ac8',
+    fontFamily: 'inter',
+    title: { color: '#000000', weight: 'regular', sizePx: 18 },
+    question: { color: '#000000', weight: 'regular', sizePx: 18 },
+    answer: { color: '#000000', weight: 'regular', sizePx: 16 },
+    buttonText: { color: '#ffffff', weight: 'regular', sizePx: 16 },
+    validationMessage: { color: '#ef4444', weight: 'regular', sizePx: 14 },
+    showProgressBar: true,
+  },
+  behavior: {
+    showQuestionNumbers: false,
+    showRequiredIndicator: false,
+    allowBackNavigation: true,
+  },
 };
 
 export const DEFAULT_SURVEY_DESIGN_BEHAVIOR: SurveyDesignBehaviorSettings = {
@@ -295,15 +370,51 @@ export function getSurveyDesignThemeContrast(theme: SurveyDesignTheme): SurveyDe
   };
 }
 
+function normalizeTypographyStyle(
+  value: Partial<SurveyDesignTypographyStyle> | undefined,
+  fallback: SurveyDesignTypographyStyle
+): SurveyDesignTypographyStyle {
+  const weight = value?.weight;
+  return {
+    color: value?.color || fallback.color,
+    weight:
+      weight === 'medium' || weight === 'semibold' || weight === 'bold' || weight === 'regular'
+        ? weight
+        : fallback.weight,
+    sizePx:
+      typeof value?.sizePx === 'number' && Number.isFinite(value.sizePx)
+        ? Math.max(8, Math.min(96, Math.round(value.sizePx)))
+        : fallback.sizePx,
+  };
+}
+
 export function normalizeSurveyDesignSettings(
   partial: Partial<SurveyDesignSettings> | null | undefined
 ): SurveyDesignSettings {
+  const customizePartial: Partial<SurveyDesignCustomizeSettings> = partial?.customize ?? {};
   const merged = {
     ...DEFAULT_SURVEY_DESIGN_SETTINGS,
     ...partial,
     customize: {
       ...DEFAULT_SURVEY_DESIGN_CUSTOMIZE,
-      ...partial?.customize,
+      ...customizePartial,
+      title: normalizeTypographyStyle(customizePartial.title, DEFAULT_SURVEY_DESIGN_CUSTOMIZE.title),
+      question: normalizeTypographyStyle(
+        customizePartial.question,
+        DEFAULT_SURVEY_DESIGN_CUSTOMIZE.question
+      ),
+      answer: normalizeTypographyStyle(
+        customizePartial.answer,
+        DEFAULT_SURVEY_DESIGN_CUSTOMIZE.answer
+      ),
+      buttonText: normalizeTypographyStyle(
+        customizePartial.buttonText,
+        DEFAULT_SURVEY_DESIGN_CUSTOMIZE.buttonText
+      ),
+      validationMessage: normalizeTypographyStyle(
+        customizePartial.validationMessage,
+        DEFAULT_SURVEY_DESIGN_CUSTOMIZE.validationMessage
+      ),
     },
     behavior: {
       ...DEFAULT_SURVEY_DESIGN_BEHAVIOR,
@@ -319,10 +430,18 @@ export function normalizeSurveyDesignSettings(
     merged.layout = 'focus';
   }
 
+  if (
+    merged.customize.presetId !== 'survey-customized' &&
+    merged.customize.presetId !== 'default' &&
+    merged.customize.presetId !== 'brand'
+  ) {
+    merged.customize.presetId = 'survey-customized';
+  }
+
   return merged;
 }
 
-export function getSurveyDesignFontFamily(value: SurveyDesignCustomizeSettings['fontFamily']): string {
+export function getSurveyDesignFontFamily(value: SurveyDesignFontFamily): string {
   switch (value) {
     case 'inter':
       return 'Inter, "Segoe UI", Roboto, Arial, sans-serif';
@@ -333,5 +452,19 @@ export function getSurveyDesignFontFamily(value: SurveyDesignCustomizeSettings['
     case 'fira-sans':
     default:
       return '"Fira Sans", Arial, sans-serif';
+  }
+}
+
+export function getSurveyDesignFontWeight(value: SurveyDesignFontWeight): number {
+  switch (value) {
+    case 'medium':
+      return 500;
+    case 'semibold':
+      return 600;
+    case 'bold':
+      return 700;
+    case 'regular':
+    default:
+      return 400;
   }
 }

@@ -13,6 +13,7 @@ import {
   VIDEO_OPTIONS,
   type AnswerDisplayOrder,
   type AnswerType,
+  type ButtonType,
   type QuestionDisplayMode,
   type QuestionLayout,
   type QuestionSettings,
@@ -56,6 +57,11 @@ const ANSWER_TYPE_OPTIONS: { value: AnswerType; label: string }[] = [
 const LAYOUT_OPTIONS: { value: QuestionLayout; label: string }[] = [
   { value: 'horizontal', label: 'Horizontal' },
   { value: 'vertical', label: 'Vertical' },
+];
+
+const BUTTON_TYPE_OPTIONS: { value: ButtonType; label: string }[] = [
+  { value: 'default', label: 'Default' },
+  { value: 'padded', label: 'Padded' },
 ];
 
 function ToggleButtonGroup<T extends string>({
@@ -136,6 +142,9 @@ export function QuestionSettingsPanel({
   const videoValue = VIDEO_OPTIONS.find((o) => o.value === settings.video) ?? null;
   const isSelectOne = question.inputKind === 'radio';
   const isSelectMany = question.inputKind === 'checkbox';
+  const showButtonType =
+    (isSelectOne || isSelectMany) &&
+    (settings.answerType === 'radio' || settings.answerType === 'checkbox');
   const showAutoSelectOption = isSelectOne && settings.answerType !== 'dropdown';
   const communityMappingActive = isCommunityMappingActive(settings);
   const autoSelectDisabled = communityMappingActive;
@@ -194,6 +203,15 @@ export function QuestionSettingsPanel({
             })
           }
         />
+
+        {showButtonType ? (
+          <ToggleButtonGroup
+            label="Button type"
+            options={BUTTON_TYPE_OPTIONS}
+            value={settings.buttonType ?? 'default'}
+            onChange={(buttonType) => patch({ buttonType })}
+          />
+        ) : null}
 
         <ToggleButtonGroup
           label="Question Layout"

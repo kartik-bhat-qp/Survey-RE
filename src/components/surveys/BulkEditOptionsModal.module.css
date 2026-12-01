@@ -35,6 +35,22 @@
   margin: 0;
 }
 
+.groupHint {
+  color: #64748b;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  margin: -0.25rem 0 0;
+}
+
+.groupHint code {
+  background: #f1f5f9;
+  border-radius: 0.2rem;
+  color: #334155;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.3rem;
+}
+
 .scaleLibraryField {
   align-items: center;
   display: flex;

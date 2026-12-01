@@ -6,6 +6,9 @@ import {
 
 export type AnswerType = 'radio' | 'checkbox' | 'dropdown' | 'select-list';
 
+/** Respondent option chrome. Default is the current row list; Padded is a button grid. */
+export type ButtonType = 'default' | 'padded';
+
 export type QuestionLayout = 'horizontal' | 'vertical';
 
 export type AnswerDisplayOrder =
@@ -31,6 +34,7 @@ export type ScaleType =
 
 export interface QuestionSettings {
   answerType: AnswerType;
+  buttonType: ButtonType;
   questionLayout: QuestionLayout;
   columns: number;
   answerDisplayOrder: AnswerDisplayOrder;
@@ -50,6 +54,7 @@ export interface QuestionSettings {
 
 export const DEFAULT_QUESTION_SETTINGS: QuestionSettings = {
   answerType: 'checkbox',
+  buttonType: 'default',
   questionLayout: 'vertical',
   columns: 1,
   answerDisplayOrder: 'default',

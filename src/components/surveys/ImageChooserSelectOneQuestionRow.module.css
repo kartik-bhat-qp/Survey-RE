@@ -175,9 +175,18 @@
 }
 
 .optionLabel {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  justify-content: center;
   min-width: 0;
   text-align: center;
   width: 100%;
+}
+
+.optionLabel > :last-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .optionTools {

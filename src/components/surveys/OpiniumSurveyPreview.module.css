@@ -167,16 +167,28 @@
 }
 
 .textInput {
+  appearance: none;
+  background: #fff;
   box-sizing: border-box;
-  border: 1px solid #c9cecb;
+  border: 1px solid var(--slate, #5b645f);
+  border-radius: 0;
+  color: #000;
   font-family: var(--font-body, Arial, sans-serif);
   font-size: 16px;
   line-height: 1.4;
   margin: 0 10px;
   min-height: 96px;
+  outline: none;
   padding: 10px 12px;
   resize: vertical;
   width: calc(100% - 20px);
+}
+
+.textInput:focus,
+.textInput:focus-visible {
+  border-color: var(--slate, #5b645f);
+  box-shadow: none;
+  outline: none;
 }
 
 .fieldStack {
@@ -199,10 +211,21 @@
 }
 
 .textField {
+  appearance: none;
+  background: #fff;
   border: 1px solid #c9cecb;
+  border-radius: 0;
   font-family: inherit;
   font-size: 1rem;
+  outline: none;
   padding: 0.5rem 0.625rem;
+}
+
+.textField:focus,
+.textField:focus-visible {
+  border-color: var(--slate, #5b645f);
+  box-shadow: none;
+  outline: none;
 }
 
 .imageOptions {
@@ -275,7 +298,7 @@
 .imageOptionControl input[type='checkbox'] {
   appearance: none;
   -webkit-appearance: none;
-  background: #fff;
+  background: transparent;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
@@ -285,16 +308,17 @@
   width: 24px;
 }
 
-.imageOptionControl input[type='radio']::before,
-.imageOptionControl input[type='checkbox']::before {
-  background: #fff;
+.imageOptionControl input[type='radio']::before {
+  background-color: #fff;
   border: 2px solid var(--slate-dark, #4c534f);
   border-radius: 50%;
+  box-sizing: border-box;
   content: '';
-  height: 20px;
-  inset: 0;
+  height: 24px;
+  left: 0;
   position: absolute;
-  width: 20px;
+  top: 0;
+  width: 24px;
 }
 
 .imageOptionControl input[type='checkbox'] {
@@ -302,18 +326,38 @@
 }
 
 .imageOptionControl input[type='checkbox']::before {
+  background-color: #fff;
+  border: 2px solid var(--slate-dark, #4c534f);
   border-radius: 0;
-  height: 18px;
-  width: 18px;
+  box-sizing: border-box;
+  content: '';
+  height: 22px;
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 22px;
 }
 
-.imageOptionControl input[type='radio']:checked::before,
-.imageOptionControl input[type='checkbox']:checked::before {
-  background: var(--selected-navy, #093a4e)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' fill='none' stroke='%23fc6ac8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / 16px 16px no-repeat;
+.imageOptionControl input[type='radio']:checked::before {
+  background-color: var(--selected-navy, #093a4e);
   border: 0;
+}
+
+.imageOptionControl input[type='checkbox']:checked::before {
+  background-color: var(--selected-navy, #093a4e);
+  border-color: var(--selected-navy, #093a4e);
+}
+
+.imageOptionControl input[type='radio']:checked::after,
+.imageOptionControl input[type='checkbox']:checked::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6.75 12.4l3.9 3.85L17.6 7.8' stroke='%23fc6ac8' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 15px 15px no-repeat;
+  content: '';
   height: 24px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
   width: 24px;
 }
 
