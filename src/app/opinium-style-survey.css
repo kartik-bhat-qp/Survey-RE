@@ -349,6 +349,85 @@ body {
   color: #111;
 }
 
+/* ---------- Padded image answers ---------- */
+.image-option-buttons {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.image-option-button {
+  align-items: center;
+  appearance: none;
+  background: #ebebeb;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+  min-height: 92px;
+  outline: none;
+  padding: 14px 16px;
+  width: 100%;
+}
+
+.image-option-button:hover,
+.image-option-button:focus-visible {
+  background: #20336b;
+  outline: none;
+}
+
+.image-option-button.is-selected {
+  background: #20336b;
+}
+
+.image-option-button-img {
+  display: block;
+  height: auto;
+  max-height: 78px;
+  max-width: 100%;
+  object-fit: contain;
+  width: auto;
+}
+
+.image-option-button.has-label {
+  min-height: 118px;
+  padding-bottom: 12px;
+}
+
+.image-option-button.has-label .image-option-button-img {
+  max-height: 68px;
+}
+
+/* None of these / missing image — same pad with visible label */
+.image-option-button.is-text-only {
+  min-height: 106px;
+  padding: 18px 16px;
+}
+
+.image-option-button-label {
+  color: #222;
+  display: block;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: center;
+  width: 100%;
+}
+
+.image-option-button:hover .image-option-button-label,
+.image-option-button:focus-visible .image-option-button-label,
+.image-option-button.is-selected .image-option-button-label {
+  color: #fff;
+}
+
 /* ---------- Padded button answers ---------- */
 .option-buttons {
   display: grid;
@@ -386,15 +465,15 @@ body {
 }
 
 .option-button:hover,
-.option-button:focus,
 .option-button:focus-visible {
-  background: #e4e4e4;
+  background: #3e4c78;
+  color: #fff;
   outline: none;
 }
 
 .option-button.is-selected {
-  background: #e0e0e0;
-  box-shadow: inset 0 0 0 2px var(--selected-navy);
+  background: #3e4c78;
+  color: #fff;
 }
 
 /* ---------- Navigation buttons (sit just below the card) ---------- */
@@ -440,6 +519,9 @@ body {
 @media (max-width: 680px) {
   .survey-card { margin-top: 44px; }
   .btn-next { width: 140px; }
+  .image-option-buttons {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* ==========================================================================

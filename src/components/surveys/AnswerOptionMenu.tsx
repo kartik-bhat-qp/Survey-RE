@@ -29,12 +29,17 @@ export type AnswerOptionMenuAction =
   | 'dynamic-comment-box-remove'
   | 'open-group-editor'
   | 'remove-group'
+  | 'exclusive'
   | 'default-selected'
   | 'remove-option';
 
 interface AnswerOptionMenuProps {
   onAction: (action: AnswerOptionMenuAction, payload?: { groupLabel?: string }) => void;
   defaultSelected?: boolean;
+  /** Radio-style exclusive answer (multi-select only). */
+  exclusive?: boolean;
+  /** Show Exclusive toggle — typically only for Select Many / image select many. */
+  showExclusive?: boolean;
   dynamicCommentEnabled?: boolean;
   currentGroupLabel?: string;
   availableGroups?: string[];
@@ -66,6 +71,8 @@ function MenuItemWithIcon({
 export function AnswerOptionMenu({
   onAction,
   defaultSelected = false,
+  exclusive = false,
+  showExclusive = false,
   dynamicCommentEnabled = false,
   currentGroupLabel,
   availableGroups = [],
@@ -183,6 +190,18 @@ export function AnswerOptionMenu({
           </span>
         </WuMenuItem>
       </WuSubMenu>
+      {showExclusive ? (
+        <MenuItemWithIcon
+          iconClass={
+            exclusive ? 'wm-radio-button-checked' : 'wm-radio-button-unchecked'
+          }
+          label="Exclusive"
+          onSelect={(event) => {
+            event.preventDefault();
+            onAction('exclusive');
+          }}
+        />
+      ) : null}
       <MenuItemWithIcon
         iconClass={defaultSelected ? 'wm-check-box' : 'wm-check-box-outline-blank'}
         label="Default Selected"

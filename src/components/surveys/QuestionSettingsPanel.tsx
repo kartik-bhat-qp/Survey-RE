@@ -111,7 +111,7 @@ export function QuestionSettingsPanel({
   onClose,
 }: QuestionSettingsPanelProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('metadata');
-  const panelTitle = getQuestionTypeLabel(question.inputKind);
+  const panelTitle = getQuestionTypeLabel(question.inputKind, question.addQuestionTypeId);
 
   function patch(partial: Partial<QuestionSettings>): void {
     onChange({ ...settings, ...partial });
@@ -140,11 +140,28 @@ export function QuestionSettingsPanel({
     questionDisplayOptions[0] ??
     null;
   const videoValue = VIDEO_OPTIONS.find((o) => o.value === settings.video) ?? null;
-  const isSelectOne = question.inputKind === 'radio';
-  const isSelectMany = question.inputKind === 'checkbox';
+  const isImageChooser =
+    question.kind === 'image-chooser-select-one' ||
+    question.kind === 'image-chooser-select-many' ||
+    question.kind === 'image-chooser-rating' ||
+    question.addQuestionTypeId === 'image-select-one' ||
+    question.addQuestionTypeId === 'image-select-many' ||
+    question.addQuestionTypeId === 'image-rating';
+  const isSelectOne =
+    question.inputKind === 'radio' ||
+    question.kind === 'image-chooser-select-one' ||
+    question.addQuestionTypeId === 'image-select-one' ||
+    question.addQuestionTypeId === 'image-rating';
+  const isSelectMany =
+    question.inputKind === 'checkbox' ||
+    question.kind === 'image-chooser-select-many' ||
+    question.addQuestionTypeId === 'image-select-many';
   const showButtonType =
-    (isSelectOne || isSelectMany) &&
-    (settings.answerType === 'radio' || settings.answerType === 'checkbox');
+    (isSelectOne || isSelectMany || isImageChooser) &&
+    (settings.answerType === 'radio' ||
+      settings.answerType === 'checkbox' ||
+      isImageChooser);
+  const showAutoSubmitToggle = showButtonType || isSelectOne || isImageChooser;
   const showAutoSelectOption = isSelectOne && settings.answerType !== 'dropdown';
   const communityMappingActive = isCommunityMappingActive(settings);
   const autoSelectDisabled = communityMappingActive;
@@ -211,6 +228,19 @@ export function QuestionSettingsPanel({
             value={settings.buttonType ?? 'default'}
             onChange={(buttonType) => patch({ buttonType })}
           />
+        ) : null}
+
+        {showAutoSubmitToggle ? (
+          <div className={styles.field}>
+            <div className={styles.toggleRow}>
+              <WuToggle
+                Label="Automatically submit at selection"
+                labelPosition="right"
+                checked={Boolean(settings.autoSubmitOnSelection)}
+                onChange={(autoSubmitOnSelection) => patch({ autoSubmitOnSelection })}
+              />
+            </div>
+          </div>
         ) : null}
 
         <ToggleButtonGroup

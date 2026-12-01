@@ -16,6 +16,7 @@ export function ImageChooserSelectManyQuestionRow(
   return (
     <ImageChooserSelectOneQuestionRow
       {...props}
+      showExclusive
       cardClassName="imageChooserSelectManyCard"
       compactOptions={props.question.options.length > 2}
     />

@@ -125,9 +125,50 @@ function QuestionAnswerBody({
   const isCheckbox =
     question.inputKind === 'checkbox' || question.inputKind === 'image-checkbox';
 
+  if (question.buttonType === 'padded' && isImage) {
+    return (
+      <ul className="image-option-buttons">
+        {question.options.map((option) => {
+          const isChecked = isCheckbox
+            ? Array.isArray(selected) && selected.includes(option.id)
+            : selected === option.id;
+          const hasImage = Boolean(option.imageSrc);
+          const label = option.label?.trim() ?? '';
+          const showLabel = Boolean(label);
+          return (
+            <li key={option.id}>
+              <button
+                type="button"
+                className={`image-option-button${isChecked ? ' is-selected' : ''}${
+                  hasImage ? '' : ' is-text-only'
+                }${hasImage && showLabel ? ' has-label' : ''}`}
+                aria-pressed={isChecked}
+                aria-label={label || undefined}
+                onClick={() =>
+                  isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id)
+                }
+              >
+                {hasImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={option.imageSrc}
+                    alt={option.imageAlt ?? label}
+                    className="image-option-button-img"
+                  />
+                ) : null}
+                {showLabel ? (
+                  <span className="image-option-button-label">{label}</span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   if (
     question.buttonType === 'padded' &&
-    !isImage &&
     (question.inputKind === 'radio' || question.inputKind === 'checkbox')
   ) {
     return (
@@ -169,6 +210,9 @@ function QuestionAnswerBody({
           !isImage && groupLabel && groupLabel !== previousGroup
         );
         const inputId = `q-${question.id}-${option.id}`;
+        const isExclusive = Boolean(isCheckbox && option.exclusive);
+        const controlType: 'checkbox' | 'radio' =
+          isCheckbox && !isExclusive ? 'checkbox' : 'radio';
         const selectOption = () =>
           isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id);
 
@@ -184,8 +228,12 @@ function QuestionAnswerBody({
                 <span className="option-control">
                   <input
                     id={inputId}
-                    type={isCheckbox ? 'checkbox' : 'radio'}
-                    name={`q-${question.id}`}
+                    type={controlType}
+                    name={
+                      isExclusive
+                        ? `q-${question.id}-exclusive`
+                        : `q-${question.id}`
+                    }
                     checked={isChecked}
                     onChange={selectOption}
                   />
@@ -222,8 +270,12 @@ function QuestionAnswerBody({
               </button>
               <span className={styles.imageOptionControl}>
                 <input
-                  type={isCheckbox ? 'checkbox' : 'radio'}
-                  name={`q-${question.id}`}
+                  type={controlType}
+                  name={
+                    isExclusive
+                      ? `q-${question.id}-exclusive`
+                      : `q-${question.id}`
+                  }
                   checked={isChecked}
                   onChange={selectOption}
                 />
@@ -276,10 +328,23 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
     return typeof selected === 'string' && selected.length > 0;
   }, [question, selected]);
 
+  function advanceAfterAnswer(): void {
+    setValidationError(null);
+    if (index >= questions.length - 1) {
+      setDone(true);
+      return;
+    }
+    setIndex((prev) => prev + 1);
+  }
+
   function selectRadio(optionId: string): void {
     if (!question) return;
     setValidationError(null);
     setAnswers((prev) => ({ ...prev, [question.id]: optionId }));
+    if (question.autoSubmitOnSelection) {
+      // Let the selection paint before advancing.
+      window.setTimeout(() => advanceAfterAnswer(), 120);
+    }
   }
 
   function toggleCheckbox(optionId: string): void {
@@ -289,10 +354,27 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
       const current = Array.isArray(prev[question.id])
         ? [...(prev[question.id] as string[])]
         : [];
-      const next = current.includes(optionId)
-        ? current.filter((id) => id !== optionId)
-        : [...current, optionId];
-      return { ...prev, [question.id]: next };
+      const isSelected = current.includes(optionId);
+      if (isSelected) {
+        return {
+          ...prev,
+          [question.id]: current.filter((id) => id !== optionId),
+        };
+      }
+
+      const clicked = question.options.find((option) => option.id === optionId);
+      const exclusiveIds = new Set(
+        question.options.filter((option) => option.exclusive).map((option) => option.id)
+      );
+
+      // Exclusive option acts like a radio: selecting it clears everything else.
+      if (clicked?.exclusive) {
+        return { ...prev, [question.id]: [optionId] };
+      }
+
+      // Selecting a normal option clears any exclusive answers.
+      const withoutExclusive = current.filter((id) => !exclusiveIds.has(id));
+      return { ...prev, [question.id]: [...withoutExclusive, optionId] };
     });
   }
 

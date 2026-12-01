@@ -360,6 +360,11 @@ export interface SurveyQuestionOption {
   imageAlt?: string;
   /** When true, this option is pre-selected in the respondent view. */
   defaultSelected?: boolean;
+  /**
+   * When true on a multi-select question, choosing this option clears other
+   * selections (radio-style exclusive answer, e.g. "None of these").
+   */
+  exclusive?: boolean;
   /** Optional display group header (e.g. "Online") shown above contiguous options. */
   groupLabel?: string;
 }
@@ -424,6 +429,8 @@ export interface SurveyQuestion {
   inputKind?: SurveyQuestionInputKind;
   /** Respondent button chrome for choice questions. Default is the row list. */
   buttonType?: 'default' | 'padded';
+  /** Advance to the next question as soon as an answer is chosen. */
+  autoSubmitOnSelection?: boolean;
   options: SurveyQuestionOption[];
   /** Matrix grid for Basic Matrix multi-point scales. */
   matrix?: SurveyMatrix;
@@ -656,6 +663,7 @@ export function createDefaultImageChooserSelectOneOptions(): SurveyQuestionOptio
     {
       id: `img-opt-${ts}-none`,
       label: 'None of these',
+      exclusive: true,
     },
   ];
 }

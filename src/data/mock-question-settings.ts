@@ -35,6 +35,8 @@ export type ScaleType =
 export interface QuestionSettings {
   answerType: AnswerType;
   buttonType: ButtonType;
+  /** When true, selecting an answer advances/submits without clicking Next. */
+  autoSubmitOnSelection: boolean;
   questionLayout: QuestionLayout;
   columns: number;
   answerDisplayOrder: AnswerDisplayOrder;
@@ -55,6 +57,7 @@ export interface QuestionSettings {
 export const DEFAULT_QUESTION_SETTINGS: QuestionSettings = {
   answerType: 'checkbox',
   buttonType: 'default',
+  autoSubmitOnSelection: false,
   questionLayout: 'vertical',
   columns: 1,
   answerDisplayOrder: 'default',
@@ -156,13 +159,34 @@ export function getDefaultSettingsForQuestion(
       answerType: 'dropdown',
     };
   }
+  if (addQuestionTypeId === 'image-select-many') {
+    return {
+      ...DEFAULT_QUESTION_SETTINGS,
+      answerType: 'checkbox',
+    };
+  }
+  if (
+    addQuestionTypeId === 'image-select-one' ||
+    addQuestionTypeId === 'image-rating'
+  ) {
+    return {
+      ...DEFAULT_QUESTION_SETTINGS,
+      answerType: 'radio',
+    };
+  }
   return {
     ...DEFAULT_QUESTION_SETTINGS,
     answerType: inputKind === 'checkbox' ? 'checkbox' : 'radio',
   };
 }
 
-export function getQuestionTypeLabel(inputKind?: 'radio' | 'checkbox'): string {
+export function getQuestionTypeLabel(
+  inputKind?: 'radio' | 'checkbox',
+  addQuestionTypeId?: string
+): string {
+  if (addQuestionTypeId === 'image-select-one') return 'Image Chooser Select One';
+  if (addQuestionTypeId === 'image-select-many') return 'Image Chooser Select Many';
+  if (addQuestionTypeId === 'image-rating') return 'Image Chooser Rating';
   return inputKind === 'checkbox' ? 'Select Many' : 'Multiple Choice';
 }
 

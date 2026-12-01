@@ -29,6 +29,8 @@ export interface SurveyFullPreviewOption {
   label: string;
   imageSrc?: string;
   imageAlt?: string;
+  /** Radio-style exclusive answer within multi-select. */
+  exclusive?: boolean;
   /** Optional display group header (e.g. "Online"). */
   groupLabel?: string;
 }
@@ -41,6 +43,8 @@ export interface SurveyFullPreviewQuestion {
   inputKind: SurveyFullPreviewInputKind;
   /** Choice display. `padded` renders options as a button grid. */
   buttonType?: 'default' | 'padded';
+  /** Advance immediately when an option is chosen. */
+  autoSubmitOnSelection?: boolean;
   options: SurveyFullPreviewOption[];
 }
 
@@ -97,6 +101,7 @@ function mapQuestionOptions(question: SurveyQuestion): SurveyFullPreviewOption[]
     label: toPlainText(option.label) || option.label || 'Option',
     imageSrc: option.imageSrc,
     imageAlt: option.imageAlt,
+    exclusive: Boolean(option.exclusive),
     groupLabel: option.groupLabel?.trim() || undefined,
   }));
 }
@@ -123,6 +128,7 @@ export function toSurveyFullPreviewQuestion(
     text,
     required: question.required,
     buttonType,
+    autoSubmitOnSelection: Boolean(question.autoSubmitOnSelection),
   };
 
   const kind = question.kind;

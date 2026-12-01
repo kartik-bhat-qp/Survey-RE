@@ -34,6 +34,8 @@ export interface ImageChooserSelectOneQuestionRowProps {
   sectionId: string;
   cardClassName?: string;
   compactOptions?: boolean;
+  /** Show Exclusive on option menus (Select Many image chooser). */
+  showExclusive?: boolean;
   showHideOptionsApplied?: boolean;
   dynamicTextCommentsApplied?: boolean;
   dynamicTextEnabledByOptionId?: Record<string, boolean>;
@@ -70,6 +72,7 @@ export interface ImageChooserSelectOneQuestionRowProps {
 function ImageChooserOptionCard({
   option,
   compact = false,
+  showExclusive = false,
   dynamicCommentEnabled = false,
   availableGroups = [],
   onEditImage,
@@ -78,6 +81,7 @@ function ImageChooserOptionCard({
 }: {
   option: SurveyQuestionOption;
   compact?: boolean;
+  showExclusive?: boolean;
   dynamicCommentEnabled?: boolean;
   availableGroups?: string[];
   onEditImage: () => void;
@@ -92,6 +96,8 @@ function ImageChooserOptionCard({
       <div className={styles.optionMenuWrap}>
         <AnswerOptionMenu
           defaultSelected={Boolean(option.defaultSelected)}
+          exclusive={Boolean(option.exclusive)}
+          showExclusive={showExclusive}
           dynamicCommentEnabled={dynamicCommentEnabled}
           currentGroupLabel={option.groupLabel?.trim()}
           availableGroups={availableGroups}
@@ -144,6 +150,7 @@ export function ImageChooserSelectOneQuestionRow({
   sectionId,
   cardClassName = 'imageChooserSelectOneCard',
   compactOptions = false,
+  showExclusive = false,
   showHideOptionsApplied = false,
   dynamicTextCommentsApplied = false,
   dynamicTextEnabledByOptionId = {},
@@ -197,6 +204,7 @@ export function ImageChooserSelectOneQuestionRow({
                 key={option.id}
                 option={option}
                 compact={compactOptions}
+                showExclusive={showExclusive}
                 dynamicCommentEnabled={Boolean(dynamicTextEnabledByOptionId[option.id])}
                 availableGroups={availableGroups}
                 onEditImage={() => onEditImage(sectionId, question.id, option.id)}

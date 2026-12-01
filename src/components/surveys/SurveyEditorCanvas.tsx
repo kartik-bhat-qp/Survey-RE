@@ -1512,10 +1512,16 @@ function SelectManyQuestionRow({
                   />
                   <span className={styles.selectManyOptionCheckbox}>
                     <input
-                      type="checkbox"
+                      type={option.exclusive ? 'radio' : 'checkbox'}
                       disabled
-                      name={`${question.id}-${option.id}`}
-                      aria-label={`${plainTextFromRichValue(option.label)} checkbox`}
+                      name={
+                        option.exclusive
+                          ? `${question.id}-exclusive`
+                          : `${question.id}-${option.id}`
+                      }
+                      aria-label={`${plainTextFromRichValue(option.label)} ${
+                        option.exclusive ? 'radio' : 'checkbox'
+                      }`}
                     />
                   </span>
                   <div className={styles.selectManyOptionMain}>
@@ -1539,6 +1545,8 @@ function SelectManyQuestionRow({
                     >
                       <AnswerOptionMenu
                         defaultSelected={Boolean(option.defaultSelected)}
+                        exclusive={Boolean(option.exclusive)}
+                        showExclusive
                         dynamicCommentEnabled={dynamicCommentEnabled}
                         currentGroupLabel={groupLabel}
                         availableGroups={availableGroups}
@@ -2267,6 +2275,21 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                   options: q.options.filter((option) => option.id !== optionId),
                 };
               }
+              if (action === 'exclusive') {
+                const target = q.options.find((option) => option.id === optionId);
+                const nextExclusive = !target?.exclusive;
+                message = nextExclusive
+                  ? 'Exclusive applied'
+                  : 'Exclusive cleared';
+                return {
+                  ...q,
+                  options: q.options.map((option) =>
+                    option.id === optionId
+                      ? { ...option, exclusive: nextExclusive }
+                      : option
+                  ),
+                };
+              }
               if (action === 'default-selected') {
                 const target = q.options.find((option) => option.id === optionId);
                 const nextSelected = !target?.defaultSelected;
@@ -2823,7 +2846,13 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
           return {
             ...sec,
             questions: sec.questions.map((item) =>
-              item.id === questionId ? { ...item, buttonType: settings.buttonType } : item
+              item.id === questionId
+                ? {
+                    ...item,
+                    buttonType: settings.buttonType,
+                    autoSubmitOnSelection: settings.autoSubmitOnSelection,
+                  }
+                : item
             ),
           };
         })
@@ -2874,6 +2903,8 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
       return {
         ...settings,
         buttonType: settings.buttonType ?? question.buttonType ?? 'default',
+        autoSubmitOnSelection:
+          settings.autoSubmitOnSelection ?? question.autoSubmitOnSelection ?? false,
         answerDisplayOrder: normalizeAnswerDisplayOrder(settings.answerDisplayOrder),
         randomizeAnswerCount: normalizeRandomizeAnswerCount(
           settings.randomizeAnswerCount,
