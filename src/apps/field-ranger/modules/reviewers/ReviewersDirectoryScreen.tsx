@@ -20,7 +20,7 @@ import {
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import { agentInitials } from '@field-ranger/lib/agentDisplay';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
-import type { Agent, AgentStatus, Project } from '@field-ranger/types/models';
+import type { Agent, Project } from '@field-ranger/types/models';
 
 import styles from './ReviewersDirectoryScreen.module.css';
 
@@ -61,7 +61,7 @@ const WuModalClose = dynamic(
   { ssr: false },
 );
 
-type StatusFilter = 'ALL' | AgentStatus | 'UNASSIGNED';
+type StatusFilter = 'ALL' | 'ACTIVE' | 'INVITED' | 'UNASSIGNED';
 type ProjectFilterOption = { value: string; label: string };
 type AddModalPhase = 'form' | 'syncing' | 'sync_failed' | 'sync_done';
 
