@@ -41,6 +41,10 @@ import { deliverReviewRequestEmail } from '@/data/mock-survey-reviewer-inbox';
 import { getSurveyById } from '@/data/get-survey-by-id';
 import { isAiLensSurvey, MOCK_AI_LENS_FINDINGS, summarizeAiLensFindings } from '@/data/mock-ai-lens';
 import {
+  buildSurveyFullPreviewSession,
+  openSurveyFullPreview,
+} from '@/data/survey-full-preview-session';
+import {
   PHISHING_ACCOUNT_REVIEW_COPY,
   PHISHING_SCAN_TOOLTIP,
   runPublishRiskScan,
@@ -481,7 +485,15 @@ export function SurveyEditorWorkspaceToolbar({
         className={styles.previewBtn}
         aria-label="Preview survey"
         onClick={() => {
-          showToast({ message: 'Preview survey', variant: 'success' });
+          const surveyTitle = getSurveyById(surveyId)?.name ?? `Survey ${surveyId}`;
+          openSurveyFullPreview(
+            surveyId,
+            buildSurveyFullPreviewSession({
+              surveyId,
+              surveyTitle,
+              sections,
+            })
+          );
         }}
       >
         <span className="wm-visibility" aria-hidden />

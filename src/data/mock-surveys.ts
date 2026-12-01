@@ -38,6 +38,15 @@ export const MOCK_SURVEY_FOLDERS: SurveyFolder[] = [
 
 export const MOCK_SURVEYS: Survey[] = [
   {
+    id: 22,
+    name: 'Opinium',
+    folderId: 'all',
+    createdAt: '2026-12-01T07:20:00Z',
+    modifiedAt: '2026-12-01T07:20:00Z',
+    status: 'Active - Draft',
+    responses: 0,
+  },
+  {
     id: 20,
     name: 'Flex logic',
     folderId: 'all',
@@ -235,3 +244,4 @@ export const AUDIO_INPUT_SURVEY_ID_REF = 18;
 export const SURVEY_REVIEW_MODE_SURVEY_ID_REF = 19;
 export const FLEX_LOGIC_SURVEY_ID_REF = 20;
 export const QUESTIONPRO_AI_LENS_SURVEY_ID = 21;
+export const OPINIUM_SURVEY_ID = 22;

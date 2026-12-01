@@ -1,4 +1,5 @@
 import type { Survey } from '@/data/mock-surveys';
+import { OPINIUM_SURVEY_ID } from '@/data/mock-surveys';
 import { getSurveyEditorTitle } from '@/data/get-survey-by-id';
 import { NEW_AI_SURVEY_ID, readAiSurveyDraft } from '@/data/ai-survey-draft';
 import {
@@ -596,25 +597,66 @@ export function createDefaultNumericSliderMatrix(): SurveyMatrix {
   };
 }
 
+export const IMAGE_CHOOSER_SAMPLE_IMAGES = [
+  {
+    label: 'Happiness',
+    imageSrc: '/images/image-chooser/happiness.jpg',
+    imageAlt: 'Happy family outdoors',
+  },
+  {
+    label: 'Pride',
+    imageSrc: '/images/image-chooser/pride.jpg',
+    imageAlt: 'Graduation celebration',
+  },
+  {
+    label: 'Surprise',
+    imageSrc: '/images/image-chooser/surprise.jpg',
+    imageAlt: 'Surprised baby',
+  },
+  {
+    label: 'Comfort',
+    imageSrc: '/images/image-chooser/comfort.png',
+    imageAlt: 'Feet by the fireplace',
+  },
+  {
+    label: 'Hope',
+    imageSrc: '/images/image-chooser/hope.png',
+    imageAlt: 'Person with fingers crossed',
+  },
+  {
+    label: 'Independence',
+    imageSrc: '/images/image-chooser/independence.png',
+    imageAlt: 'Traveler with backpack',
+  },
+  {
+    label: 'Security',
+    imageSrc: '/images/image-chooser/security.png',
+    imageAlt: 'Newborn holding an adult finger',
+  },
+] as const;
+
 export const DEFAULT_IMAGE_CHOOSER_SELECT_ONE_QUESTION_TEXT =
-  'Please select the flav of icecream you like';
+  'Which of these images best represents how you feel?';
 
 export function createDefaultImageChooserSelectOneOptions(): SurveyQuestionOption[] {
   const ts = Date.now();
-  return [
-    { id: `img-opt-${ts}-1`, label: 'Option 1' },
-    { id: `img-opt-${ts}-2`, label: 'Option 2' },
-  ];
+  return IMAGE_CHOOSER_SAMPLE_IMAGES.map((image, index) => ({
+    id: `img-opt-${ts}-${index + 1}`,
+    label: image.label,
+    imageSrc: image.imageSrc,
+    imageAlt: image.imageAlt,
+  }));
 }
 
 export const DEFAULT_IMAGE_CHOOSER_SELECT_MANY_QUESTION_TEXT =
-  'Please select the flavors of ice cream you like - (Select all that apply)';
+  'Which of these images represent how you feel? (Select all that apply)';
 
 export function createDefaultImageChooserSelectManyOptions(): SurveyQuestionOption[] {
   return createDefaultImageChooserSelectOneOptions();
 }
 
-export const DEFAULT_IMAGE_CHOOSER_RATING_QUESTION_TEXT = 'Rate the following flavors';
+export const DEFAULT_IMAGE_CHOOSER_RATING_QUESTION_TEXT =
+  'How strongly do you associate with each of these images?';
 
 export function createDefaultImageChooserRatingMatrix(): SurveyMatrix {
   const ts = Date.now();
@@ -622,10 +664,12 @@ export function createDefaultImageChooserRatingMatrix(): SurveyMatrix {
     leftAnchor: '',
     rightAnchor: '',
     columns: [{ id: `img-rating-col-${ts}-1`, label: 'Column 1' }],
-    rows: [
-      { id: `img-rating-row-${ts}-1`, label: 'Row 1' },
-      { id: `img-rating-row-${ts}-2`, label: 'Row 2' },
-    ],
+    rows: IMAGE_CHOOSER_SAMPLE_IMAGES.map((image, index) => ({
+      id: `img-rating-row-${ts}-${index + 1}`,
+      label: image.label,
+      imageSrc: image.imageSrc,
+      imageAlt: image.imageAlt,
+    })),
   };
 }
 
@@ -919,6 +963,20 @@ export function getSurveyDetail(survey: Survey): SurveyDetail {
       sections: [
         {
           id: 'section-blank-1',
+          title: 'Block 1',
+          questions: [],
+        },
+      ],
+    };
+  }
+
+  if (survey.id === OPINIUM_SURVEY_ID) {
+    return {
+      survey,
+      editorTitle: getSurveyEditorTitle(survey),
+      sections: [
+        {
+          id: 'section-opinium-1',
           title: 'Block 1',
           questions: [],
         },

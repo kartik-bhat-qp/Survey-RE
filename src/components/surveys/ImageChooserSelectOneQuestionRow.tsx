@@ -3,11 +3,20 @@
 import Image from 'next/image';
 import type { SyntheticEvent } from 'react';
 import type { SurveyQuestion, SurveyQuestionOption } from '@/data/mock-survey-detail';
+import { AddOptionHoverControl } from '@/components/surveys/AddOptionHoverControl';
 import { QuestionRichTextField } from '@/components/surveys/QuestionRichTextField';
 import { QuestionWorkspaceActions } from '@/components/surveys/QuestionWorkspaceActions';
 import { QuestionWorkspaceFooter } from '@/components/surveys/QuestionWorkspaceFooter';
 import type { QuestionMenuAction } from '@/components/surveys/QuestionOptionsMenu';
 import styles from './ImageChooserSelectOneQuestionRow.module.css';
+
+function isOtherOptionLabel(label: string): boolean {
+  return /^other$/i.test(label.trim());
+}
+
+function isNotApplicableOptionLabel(label: string): boolean {
+  return /^(na|n\/a|not applicable)$/i.test(label.trim());
+}
 
 function stopQuestionEvent(event: SyntheticEvent): void {
   event.stopPropagation();
@@ -35,7 +44,11 @@ export interface ImageChooserSelectOneQuestionRowProps {
     label: string
   ) => void;
   onEditImage: (sectionId: string, questionId: string, optionId: string) => void;
-  onAddOption: (sectionId: string, questionId: string) => void;
+  onAddOption: (
+    sectionId: string,
+    questionId: string,
+    kind?: 'option' | 'other' | 'na'
+  ) => void;
   onBulkEdit: (sectionId: string, questionId: string) => void;
 }
 
@@ -157,14 +170,17 @@ export function ImageChooserSelectOneQuestionRow({
             onClick={stopQuestionEvent}
             onKeyDown={stopQuestionEvent}
           >
-            <button
-              type="button"
-              className={styles.addOptionBtn}
-              aria-label="Add option"
-              onClick={() => onAddOption(sectionId, question.id)}
-            >
-              <span className="wm-add" aria-hidden />
-            </button>
+            <AddOptionHoverControl
+              onAddOption={() => onAddOption(sectionId, question.id, 'option')}
+              onAddOther={() => onAddOption(sectionId, question.id, 'other')}
+              onAddNa={() => onAddOption(sectionId, question.id, 'na')}
+              hasOther={question.options.some((option) =>
+                isOtherOptionLabel(option.label)
+              )}
+              hasNa={question.options.some((option) =>
+                isNotApplicableOptionLabel(option.label)
+              )}
+            />
             <span className={styles.optionToolsSpacer} aria-hidden />
             <button
               type="button"

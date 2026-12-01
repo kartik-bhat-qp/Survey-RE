@@ -8,6 +8,7 @@ import { LeavingSoonBadge } from '@/components/surveys/LeavingSoonBadge';
 import { SurveyDesignPreview, SurveyDesignPreviewToolbar } from '@/components/surveys/SurveyDesignPreview';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import {
+  RETRO_LAYOUT_DEFAULTS,
   SURVEY_DESIGN_BACKGROUND_STYLE_OPTIONS,
   SURVEY_DESIGN_FONT_FAMILY_OPTIONS,
   SURVEY_DESIGN_THEMES,
@@ -253,32 +254,47 @@ export function SurveyDesignDashboard({ surveyId }: SurveyDesignDashboardProps) 
             <h2 id="survey-layout-label" className={styles.sectionTitle}>
               Survey Layout
             </h2>
-            <div className={styles.layoutGrid}>
+            <div className={styles.layoutGrid} role="listbox" aria-label="Survey layout">
               {SURVEY_LAYOUT_OPTIONS.map((layout) => {
                 const selected = draftSettings.layout === layout.id;
                 return (
                   <button
                     key={layout.id}
                     type="button"
+                    role="option"
                     className={selected ? styles.layoutCardActive : styles.layoutCard}
-                    aria-pressed={selected}
-                    onClick={() => patchDraft({ layout: layout.id as SurveyLayoutId })}
+                    aria-selected={selected}
+                    title={layout.description}
+                    onClick={() => {
+                      if (layout.id === 'retro') {
+                        patchDraft({
+                          layout: 'retro',
+                          selectedThemeId: RETRO_LAYOUT_DEFAULTS.selectedThemeId,
+                          customize: RETRO_LAYOUT_DEFAULTS.customize,
+                          behavior: RETRO_LAYOUT_DEFAULTS.behavior,
+                        });
+                        return;
+                      }
+                      patchDraft({ layout: layout.id as SurveyLayoutId });
+                    }}
                   >
-                    {selected ? (
-                      <span className={styles.layoutCheck} aria-hidden>
-                        <span className="wm-check" />
-                      </span>
-                    ) : null}
                     {layout.sunsetting ? (
                       <LeavingSoonBadge icon={layout.sunsetIcon} />
                     ) : null}
                     <span className={`${layout.icon} ${styles.layoutCardIcon}`} aria-hidden />
                     <span className={styles.layoutCardLabel}>{layout.label}</span>
-                    <span className={styles.layoutCardDescription}>{layout.description}</span>
                   </button>
                 );
               })}
             </div>
+            <p className={styles.layoutHint}>
+              {
+                (
+                  SURVEY_LAYOUT_OPTIONS.find((layout) => layout.id === draftSettings.layout) ??
+                  SURVEY_LAYOUT_OPTIONS[0]
+                ).description
+              }
+            </p>
           </section>
 
           <section className={styles.panelTabs} aria-label="Design panel tabs">

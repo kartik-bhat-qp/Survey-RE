@@ -1,4 +1,4 @@
-export type SurveyLayoutId = 'classic' | 'focus' | 'visual' | 'accessible';
+export type SurveyLayoutId = 'classic' | 'focus' | 'visual' | 'accessible' | 'retro';
 export type SurveyDesignPanelTabId = 'themes' | 'customize' | 'settings';
 export type SurveyDesignPreviewDevice = 'desktop' | 'tablet' | 'mobile';
 
@@ -75,7 +75,37 @@ export const SURVEY_LAYOUT_OPTIONS: SurveyLayoutOption[] = [
     description: 'High-contrast layout optimized for accessibility',
     icon: 'wm-accessibility-new',
   },
+  {
+    id: 'retro',
+    label: 'Retro',
+    description: 'Opinium-style card with progress and option rows',
+    icon: 'wm-history',
+  },
 ];
+
+export const SURVEY_DESIGN_PREVIEW_RETRO = {
+  questionText: 'Are you ...',
+  options: ['Male', 'Female', 'Other', 'Prefer not to say'] as const,
+  progressPercent: 21,
+};
+
+/** Defaults applied when switching to the Retro layout. */
+export const RETRO_LAYOUT_DEFAULTS: Pick<
+  SurveyDesignSettings,
+  'selectedThemeId' | 'customize' | 'behavior'
+> = {
+  selectedThemeId: 'theme-opinium',
+  customize: {
+    backgroundStyle: 'solid',
+    fontFamily: 'inter',
+    showProgressBar: true,
+  },
+  behavior: {
+    showQuestionNumbers: false,
+    showRequiredIndicator: false,
+    allowBackNavigation: true,
+  },
+};
 
 export const SURVEY_LAYOUT_RETIRING_NOTICE = {
   title: 'Deprecating after 12/31/2026',
@@ -101,6 +131,15 @@ export const SURVEY_DESIGN_PANEL_TABS: { id: SurveyDesignPanelTabId; label: stri
 ];
 
 export const SURVEY_DESIGN_THEMES: SurveyDesignTheme[] = [
+  {
+    id: 'theme-opinium',
+    label: 'Opinium',
+    backgroundColor: '#f6f6f6',
+    accentColor: '#fc6ac8',
+    headerColor: '#093a4e',
+    buttonColor: '#5b645f',
+    optionAccentColor: '#fc6ac8',
+  },
   { id: 'theme-01', label: 'Ocean Blue', backgroundColor: '#ffffff', accentColor: '#1b87e6', headerColor: '#1b87e6', buttonColor: '#1b87e6', optionAccentColor: '#1b87e6' },
   { id: 'theme-02', label: 'Midnight', backgroundColor: '#0f172a', accentColor: '#38bdf8', headerColor: '#0f172a', buttonColor: '#0284c7', optionAccentColor: '#38bdf8' },
   { id: 'theme-03', label: 'Forest', backgroundColor: '#f8fafc', accentColor: '#059669', headerColor: '#047857', buttonColor: '#059669', optionAccentColor: '#10b981' },
@@ -160,6 +199,100 @@ export function getSurveyDesignTheme(themeId: string): SurveyDesignTheme {
   return (
     SURVEY_DESIGN_THEMES.find((theme) => theme.id === themeId) ?? SURVEY_DESIGN_THEMES[0]
   );
+}
+
+function parseHexColor(hex: string): { r: number; g: number; b: number } | null {
+  const normalized = hex.trim().replace('#', '');
+  const full =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((char) => `${char}${char}`)
+          .join('')
+      : normalized;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return {
+    r: Number.parseInt(full.slice(0, 2), 16),
+    g: Number.parseInt(full.slice(2, 4), 16),
+    b: Number.parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function channelLuminance(channel: number): number {
+  const value = channel / 255;
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+export function getRelativeLuminance(hex: string): number {
+  const rgb = parseHexColor(hex);
+  if (!rgb) return 1;
+  return (
+    0.2126 * channelLuminance(rgb.r) +
+    0.7152 * channelLuminance(rgb.g) +
+    0.0722 * channelLuminance(rgb.b)
+  );
+}
+
+export function getContrastRatio(foreground: string, background: string): number {
+  const lighter = Math.max(getRelativeLuminance(foreground), getRelativeLuminance(background));
+  const darker = Math.min(getRelativeLuminance(foreground), getRelativeLuminance(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function pickContrastingColor(
+  background: string,
+  light = '#ffffff',
+  dark = '#111827'
+): string {
+  return getContrastRatio(light, background) >= getContrastRatio(dark, background) ? light : dark;
+}
+
+export interface SurveyDesignThemeContrast {
+  isDarkBackground: boolean;
+  pageText: string;
+  mutedText: string;
+  optionRowBg: string;
+  optionText: string;
+  buttonText: string;
+  checkMark: string;
+  progressTrack: string;
+  progressLabel: string;
+}
+
+/** Contrast-safe surface/text colors derived from a theme. */
+export function getSurveyDesignThemeContrast(theme: SurveyDesignTheme): SurveyDesignThemeContrast {
+  const isDarkBackground = getRelativeLuminance(theme.backgroundColor) < 0.45;
+  const pageText = pickContrastingColor(theme.backgroundColor);
+  const mutedText = isDarkBackground ? '#cbd5e1' : '#64748b';
+  const optionRowBg = isDarkBackground ? '#f6f6f6' : theme.backgroundColor === '#ffffff' ? '#f6f6f6' : theme.backgroundColor;
+  const optionText = pickContrastingColor(optionRowBg, '#ffffff', '#000000');
+  const buttonText = pickContrastingColor(theme.buttonColor);
+  const selectedFill = theme.headerColor;
+  const preferredCheck = theme.optionAccentColor;
+  const checkMark =
+    getContrastRatio(preferredCheck, selectedFill) >= 3
+      ? preferredCheck
+      : pickContrastingColor(selectedFill);
+  const progressTrack = isDarkBackground
+    ? pickContrastingColor(theme.backgroundColor, '#94a3b8', '#5b645f')
+    : theme.buttonColor;
+  const progressLabel = pickContrastingColor(
+    isDarkBackground ? theme.backgroundColor : '#ffffff',
+    '#e2e8f0',
+    '#4c534f'
+  );
+
+  return {
+    isDarkBackground,
+    pageText,
+    mutedText,
+    optionRowBg,
+    optionText,
+    buttonText,
+    checkMark,
+    progressTrack,
+    progressLabel,
+  };
 }
 
 export function normalizeSurveyDesignSettings(

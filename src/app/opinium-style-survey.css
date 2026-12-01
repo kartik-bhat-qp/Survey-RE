@@ -1,0 +1,285 @@
+/* ==========================================================================
+   Opinium-style survey theme
+   Values taken from the computed styles of the live Opinium test survey
+   (built in Walr Survey Builder). Map the class names below onto your
+   survey tool's markup — a reference HTML skeleton is at the bottom.
+   ========================================================================== */
+
+/* Gilroy is a commercial font (Opinium self-hosts it). Load your licensed
+   copy here, or the fallbacks below take over. */
+/*
+@font-face { font-family: "Gilroy-Medium"; src: url("fonts/Gilroy-Medium.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Gilroy-Bold";   src: url("fonts/Gilroy-Bold.woff2")   format("woff2"); font-display: swap; }
+*/
+
+:root {
+  --font-body: "Gilroy-Medium", "Gilroy", "Outfit", "Poppins", "Helvetica Neue", Arial, sans-serif;
+  --font-bold: "Gilroy-Bold", "Gilroy", "Outfit", "Poppins", "Helvetica Neue", Arial, sans-serif;
+
+  --page-bg:        #f6f6f6;  /* page background + option rows */
+  --card-bg:        #ffffff;  /* survey card */
+  --text:           #000000;
+  --slate:          #5b645f;  /* buttons, progress track */
+  --slate-dark:     #4c534f;  /* progress %, radio outline */
+  --accent-pink:    #fc6ac8;  /* progress fill, check mark */
+  --selected-navy:  #093a4e;  /* selected radio fill */
+  --control-cell:   #ededed;  /* cell behind the radio */
+
+  --notice-bg:      #fff7e1;
+  --notice-border:  #e7d7b0;
+  --notice-text:    #837542;
+}
+
+/* ---------- Page ---------- */
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 19px;
+}
+
+/* ---------- "This is a test interview" notice ---------- */
+.msg-bar {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-border);
+  color: var(--notice-text);
+  font-size: 14px;
+  line-height: 19px;
+}
+
+/* ---------- Survey card ---------- */
+.survey-card {
+  box-sizing: content-box;
+  width: 650px;
+  max-width: calc(100% - 16px);
+  margin: 50px auto 16px;
+  padding: 0 8px 15px;
+  background: var(--card-bg);
+}
+
+.survey-content {
+  padding: 10px 2px 30px;
+}
+
+/* ---------- Logo ---------- */
+.survey-logo {
+  height: 75px;
+}
+.survey-logo img {
+  height: 68px;
+  width: auto;
+  display: block;
+}
+
+/* ---------- Progress bar ---------- */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 15px;
+}
+.progress-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--slate);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent-pink);
+  transition: width 0.3s ease;
+}
+.progress-text {
+  min-width: 34px;
+  font-family: var(--font-bold);
+  font-size: 16px;
+  color: var(--slate-dark);
+}
+
+/* ---------- Question ---------- */
+.question {
+  padding-top: 20px;
+}
+.question-text {
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 400;
+}
+
+/* ---------- Answer options (single choice) ---------- */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;                      /* matches border-spacing: 0 3px */
+  margin: 0;
+  padding: 0 10px;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: row-reverse;   /* radio sits on the right */
+  align-items: stretch;
+  min-height: 35px;
+  background: var(--page-bg);
+  cursor: pointer;
+}
+
+.option-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  font-size: 16px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.option-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 4px 1px 4px 0;
+  background: var(--control-cell);
+}
+
+/* Custom radio */
+.option input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 24px;
+  height: 24px;
+  margin: 0 3px 0 5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+.option input[type="radio"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--slate-dark);
+  border-radius: 50%;
+  background: #fff;
+}
+/* Selected: solid navy circle with a pink tick */
+.option input[type="radio"]:checked::before {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: var(--selected-navy)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' fill='none' stroke='%23fc6ac8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 16px 16px no-repeat;
+}
+.option input[type="radio"]:focus-visible {
+  outline: 2px solid var(--accent-pink);
+  outline-offset: 2px;
+}
+
+/* Multi-select variant: same look, square box */
+.option input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 3px 0 5px;
+  border: 2px solid var(--slate-dark);
+  background: #fff;
+  cursor: pointer;
+}
+.option input[type="checkbox"]:checked {
+  border-color: var(--selected-navy);
+  background: var(--selected-navy)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.5 3.5 7.5-8' fill='none' stroke='%23fc6ac8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 16px 16px no-repeat;
+}
+
+/* ---------- Navigation buttons (sit just below the card) ---------- */
+.nav-buttons {
+  display: flex;
+  justify-content: space-between;
+  width: 650px;
+  max-width: calc(100% - 16px);
+  margin: -16px auto 0;          /* tucks up against the card edge */
+  padding: 0 7px;
+  box-sizing: border-box;
+}
+
+.btn-page {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 1px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--slate);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 16px;
+  cursor: pointer;
+}
+.btn-page:hover { background: var(--slate-dark); }
+
+.btn-prev {
+  width: 100px;
+  justify-content: center;
+}
+.btn-prev::before { content: "\2190"; font-size: 20px; }      /* ← */
+
+.btn-next {
+  width: 176px;
+  justify-content: flex-end;
+  gap: 24px;
+}
+.btn-next::after { content: "\2192"; font-size: 20px; }       /* → */
+
+/* ---------- Mobile ---------- */
+@media (max-width: 680px) {
+  .survey-card { margin-top: 44px; }
+  .btn-next { width: 140px; }
+}
+
+/* ==========================================================================
+   Reference markup
+   --------------------------------------------------------------------------
+   <div class="msg-bar">This is a test interview</div>
+   <div class="survey-card">
+     <div class="survey-content">
+       <div class="survey-logo"><img src="logo.png" alt="Opinium"></div>
+       <div class="progress">
+         <div class="progress-track"><div class="progress-fill" style="width:23%"></div></div>
+         <span class="progress-text">23%</span>
+       </div>
+       <div class="question">
+         <p class="question-text">Which one of these do you use most often…?</p>
+         <ul class="options">
+           <li class="option">
+             <span class="option-control"><input type="radio" name="q1" id="q1a"></span>
+             <label class="option-label" for="q1a">Website</label>
+           </li>
+           …
+         </ul>
+       </div>
+     </div>
+   </div>
+   <div class="nav-buttons">
+     <button class="btn-page btn-prev" aria-label="Back"></button>
+     <button class="btn-page btn-next">Next</button>
+   </div>
+   ========================================================================== */

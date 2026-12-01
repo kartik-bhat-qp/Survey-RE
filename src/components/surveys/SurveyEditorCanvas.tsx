@@ -115,6 +115,7 @@ import { NumericSliderQuestionRow } from '@/components/surveys/NumericSliderQues
 import { ImageChooserSelectOneQuestionRow } from '@/components/surveys/ImageChooserSelectOneQuestionRow';
 import { ImageChooserSelectManyQuestionRow } from '@/components/surveys/ImageChooserSelectManyQuestionRow';
 import { ImageChooserRatingQuestionRow } from '@/components/surveys/ImageChooserRatingQuestionRow';
+import { AddOptionHoverControl } from '@/components/surveys/AddOptionHoverControl';
 import { RankOrderQuestionRow } from '@/components/surveys/RankOrderQuestionRow';
 import { ConstantSumQuestionRow } from '@/components/surveys/ConstantSumQuestionRow';
 import { DragDropQuestionRow } from '@/components/surveys/DragDropQuestionRow';
@@ -229,6 +230,10 @@ import {
   writeSelectOneQuestionPreviewSession,
   type OpenEndedQuestionType,
 } from '@/data/survey-question-preview-session';
+import {
+  buildSurveyFullPreviewSession,
+  openSurveyFullPreview,
+} from '@/data/survey-full-preview-session';
 import { toShowHideOptionsPreviewConfig } from '@/data/show-hide-options-preview';
 import { QuotaControlOptionTag } from '@/components/surveys/QuotaControlOptionTag';
 import { DynamicTextCommentsOptionIcon } from '@/components/surveys/DynamicTextCommentsOptionIcon';
@@ -1074,7 +1079,11 @@ function SelectOneQuestionRow({
   onOpenLogic: () => void;
   onOpenSettings: () => void;
   onOpenValidation: () => void;
-  onAddOption: (sectionId: string, questionId: string) => void;
+  onAddOption: (
+    sectionId: string,
+    questionId: string,
+    kind?: 'option' | 'other' | 'na'
+  ) => void;
   onBulkEdit: (sectionId: string, questionId: string) => void;
   onQuestionTextChange: (sectionId: string, questionId: string, text: string) => void;
   onOptionLabelChange: (
@@ -1168,14 +1177,13 @@ function SelectOneQuestionRow({
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >
-            <button
-              type="button"
-              className={styles.addOptionBtn}
-              aria-label="Add option"
-              onClick={() => onAddOption(sectionId, question.id)}
-            >
-              <span className="wm-add" aria-hidden />
-            </button>
+            <AddOptionHoverControl
+              onAddOption={() => onAddOption(sectionId, question.id, 'option')}
+              onAddOther={() => onAddOption(sectionId, question.id, 'other')}
+              onAddNa={() => onAddOption(sectionId, question.id, 'na')}
+              hasOther={questionHasOtherOption(question)}
+              hasNa={questionHasNotApplicableOption(question)}
+            />
             <span className={styles.selectManyOptionToolsSpacer} aria-hidden />
             <button
               type="button"
@@ -1241,7 +1249,11 @@ function SelectManyQuestionRow({
   onMenuAction: (action: QuestionMenuAction) => void;
   onOpenLogic: () => void;
   onOpenSettings: () => void;
-  onAddOption: (sectionId: string, questionId: string) => void;
+  onAddOption: (
+    sectionId: string,
+    questionId: string,
+    kind?: 'option' | 'other' | 'na'
+  ) => void;
   onBulkEdit: (sectionId: string, questionId: string) => void;
   onQuestionTextChange: (sectionId: string, questionId: string, text: string) => void;
   onOptionLabelChange: (
@@ -1333,14 +1345,13 @@ function SelectManyQuestionRow({
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >
-            <button
-              type="button"
-              className={styles.addOptionBtn}
-              aria-label="Add option"
-              onClick={() => onAddOption(sectionId, question.id)}
-            >
-              <span className="wm-add" aria-hidden />
-            </button>
+            <AddOptionHoverControl
+              onAddOption={() => onAddOption(sectionId, question.id, 'option')}
+              onAddOther={() => onAddOption(sectionId, question.id, 'other')}
+              onAddNa={() => onAddOption(sectionId, question.id, 'na')}
+              hasOther={questionHasOtherOption(question)}
+              hasNa={questionHasNotApplicableOption(question)}
+            />
             <span className={styles.selectManyOptionToolsSpacer} aria-hidden />
             <button
               type="button"
@@ -1885,7 +1896,12 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
   );
 
   const handleAddOption = useCallback(
-    (sectionId: string, questionId: string) => {
+    (
+      sectionId: string,
+      questionId: string,
+      kind: 'option' | 'other' | 'na' = 'option'
+    ) => {
+      let message = 'Option added';
       setSections((prev) =>
         prev.map((sec) => {
           if (sec.id !== sectionId) return sec;
@@ -1893,19 +1909,38 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
             ...sec,
             questions: sec.questions.map((q) => {
               if (q.id !== questionId) return q;
-              const nextIndex = q.options.length + 1;
+              if (kind === 'other' && questionHasOtherOption(q)) {
+                message = 'Other is already added';
+                return q;
+              }
+              if (kind === 'na' && questionHasNotApplicableOption(q)) {
+                message = 'N/A is already added';
+                return q;
+              }
+              const label =
+                kind === 'other'
+                  ? 'Other'
+                  : kind === 'na'
+                    ? 'N/A'
+                    : `Option ${q.options.length + 1}`;
+              message =
+                kind === 'other'
+                  ? 'Other option added'
+                  : kind === 'na'
+                    ? 'N/A option added'
+                    : 'Option added';
               return {
                 ...q,
                 options: [
                   ...q.options,
-                  { id: `opt-${Date.now()}`, label: `Option ${nextIndex}` },
+                  { id: `opt-${Date.now()}`, label },
                 ],
               };
             }),
           };
         })
       );
-      toast('Option added');
+      toast(message);
     },
     [toast]
   );
@@ -2769,445 +2804,16 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
       if (!section) return;
 
       switch (action) {
-        case 'preview':
-          showToast({ message: `Preview ${section.title}`, variant: 'success' });
-          return;
-        case 'copy':
-          showToast({ message: `${section.title} copied`, variant: 'success' });
-          return;
-        case 'reorder':
-          showToast({ message: `Reorder ${section.title}`, variant: 'info' });
-          return;
-        case 'randomize-questions':
-          showToast({ message: `Randomize questions in ${section.title}`, variant: 'success' });
-          return;
-        case 'looping':
-          setLoopingSectionId(section.id);
-          return;
-        case 'block-flow':
-          setBlockFlowOpen(true);
-          return;
-        case 'delete': {
-          if (sections.length <= 1) {
-            showToast({
-              message: 'A survey must have at least one block',
-              variant: 'error',
-            });
-            return;
-          }
-          setSections((prev) => prev.filter((item) => item.id !== sectionId));
-          setLoopingBySectionId((prev) => {
-            const { [sectionId]: _removed, ...rest } = prev;
-            return rest;
-          });
-          showToast({ message: `${section.title} deleted`, variant: 'success' });
-          return;
-        }
-      }
-    },
-    [sections, setBlockFlowOpen, setLoopingSectionId, setSections, showToast]
-  );
-
-  const handleQuestionMenuAction = useCallback(
-    (sectionId: string, questionId: string, action: QuestionMenuAction) => {
-      const section = sections.find((sec) => sec.id === sectionId);
-      const question = section?.questions.find((q) => q.id === questionId);
-      if (!question) return;
-
-      const questionLabel = plainTextFromRichValue(question.text) || question.code;
-
-      switch (action) {
         case 'preview': {
-          const questionKey = `${sectionId}:${questionId}`;
-          const questionSettings = getQuestionSettings(question, questionKey);
-          const questionLogic = getQuestionLogic(questionKey, question);
-          const optionIds = (question.options ?? []).map((option) => option.id);
-          const showHideOptions = toShowHideOptionsPreviewConfig(questionLogic, optionIds);
-          const { samePageFollowUps, nextPages } = collectPreviewPagesAfterQuestion(
-            sections,
-            sectionId,
-            questionId,
-            pageBreakBySlotKey,
-            buildPreviewFollowUp
+          openSurveyFullPreview(
+            detail.survey.id,
+            buildSurveyFullPreviewSession({
+              surveyId: detail.survey.id,
+              surveyTitle: detail.editorTitle,
+              sections,
+              startQuestionId: questionId,
+            })
           );
-          const previewBaseUrl = `${window.location.origin}/surveys/preview/${detail.survey.id}`;
-          const previewSignature = `${detail.survey.id}:${questionKey}`;
-
-          if (isConjointQuestion(question)) {
-            writeConjointQuestionPreviewSession({
-              surveyId: detail.survey.id,
-              surveyTitle: detail.editorTitle,
-              questionCode: question.code,
-              questionNumber: question.number,
-              questionText: question.text,
-              required: question.required,
-              conjoint: question.conjoint ?? createDefaultConjointData(),
-            });
-            openQuestionPreviewTab(
-              `${previewSignature}:conjoint`,
-              `${previewBaseUrl}?kind=conjoint`
-            );
-            return;
-          }
-
-          if (isMultiPointScalesQuestion(question) && question.matrix) {
-            const mpSettings = getMultiPointSettings(questionKey);
-            if (isCardsCarouselPreview(mpSettings)) {
-              writeMultiPointQuestionPreviewSession({
-                surveyId: detail.survey.id,
-                surveyTitle: detail.editorTitle,
-                questionText: question.text,
-                required: question.required,
-                matrix: question.matrix,
-                settings: mpSettings,
-                samePageFollowUps,
-                nextPages,
-              });
-              openQuestionPreviewTab(previewSignature, previewBaseUrl);
-              return;
-            }
-            showToast({
-              message: 'Preview requires Cards carousel layout',
-              variant: 'info',
-            });
-            return;
-          }
-
-          if (isSelectManyPreviewQuestion(question, questionSettings)) {
-            const deepDiveSettings = getDeepDiveFollowUpSettings(sectionId, questionId);
-            writeSelectManyQuestionPreviewSession({
-              surveyId: detail.survey.id,
-              surveyTitle: detail.editorTitle,
-              questionCode: question.code,
-              questionText: question.text,
-              required: question.required,
-              options: question.options.map((option) => ({
-                id: option.id,
-                label: option.label,
-              })),
-              answerDisplayOrder: questionSettings.answerDisplayOrder,
-              randomizeAnswerCount: questionSettings.randomizeAnswerCount,
-              alternateFlipReversed:
-                questionSettings.answerDisplayOrder === 'alternate-flip'
-                  ? getAndAdvanceAlternateFlipState(detail.survey.id, question.code)
-                  : undefined,
-              showHideOptions,
-              deepDiveFollowUpSettings: toPreviewDeepDiveSettings(deepDiveSettings),
-              samePageFollowUps,
-              nextPages,
-            });
-            openQuestionPreviewTab(
-              `${previewSignature}:select-many`,
-              `${previewBaseUrl}?kind=select-many`
-            );
-            return;
-          }
-
-          if (isSelectOnePreviewQuestion(question, questionSettings)) {
-            const deepDiveSettings = getDeepDiveFollowUpSettings(sectionId, questionId);
-            writeSelectOneQuestionPreviewSession({
-              surveyId: detail.survey.id,
-              surveyTitle: detail.editorTitle,
-              questionCode: question.code,
-              questionText: question.text,
-              required: question.required,
-              options: question.options.map((option) => ({
-                id: option.id,
-                label: option.label,
-              })),
-              answerDisplayOrder: questionSettings.answerDisplayOrder,
-              randomizeAnswerCount: questionSettings.randomizeAnswerCount,
-              alternateFlipReversed:
-                questionSettings.answerDisplayOrder === 'alternate-flip'
-                  ? getAndAdvanceAlternateFlipState(detail.survey.id, question.code)
-                  : undefined,
-              showHideOptions,
-              deepDiveFollowUpSettings: toPreviewDeepDiveSettings(deepDiveSettings),
-              isFirstQuestion: isFirstSurveyQuestion(sections, sectionId, questionId),
-              samePageFollowUps,
-              nextPages,
-            });
-            openQuestionPreviewTab(
-              `${previewSignature}:select-one`,
-              `${previewBaseUrl}?kind=select-one`
-            );
-            return;
-          }
-
-          if (isCaptchaQuestion(question)) {
-            const captchaSettings = getCaptchaSettings(questionKey);
-            writeCaptchaQuestionPreviewSession({
-              surveyId: detail.survey.id,
-              surveyTitle: detail.editorTitle,
-              questionCode: question.code,
-              questionText: question.text,
-              required: question.required,
-              captchaSettings,
-              isFirstQuestion: isFirstSurveyQuestion(sections, sectionId, questionId),
-              samePageFollowUps,
-              nextPages,
-            });
-            openQuestionPreviewTab(
-              `${previewSignature}:captcha`,
-              `${previewBaseUrl}?kind=captcha`
-            );
-            return;
-          }
-
-          if (isDeepDiveConfigQuestion(question)) {
-            const deepDiveConfig = readDeepDiveFollowUpQuestionConfig(question);
-            if (!deepDiveConfig || !isDeepDiveTargetSelected(deepDiveConfig)) {
-              showToast({
-                message: 'Select a target question before previewing DeepDive',
-                variant: 'info',
-              });
-              return;
-            }
-            const targetQuestion = findSurveyQuestionById(
-              sections,
-              deepDiveConfig.targetSectionId,
-              deepDiveConfig.targetQuestionId
-            );
-            if (!targetQuestion) {
-              showToast({
-                message: 'Select a target question before previewing DeepDive',
-                variant: 'info',
-              });
-              return;
-            }
-            const previewSettings = toPreviewDeepDiveSettings(deepDiveConfig);
-            if (!previewSettings) {
-              showToast({
-                message: 'Enable DeepDive before previewing',
-                variant: 'info',
-              });
-              return;
-            }
-
-            // Preview DeepDive through the standard QuestionPro target-question
-            // shell (same UX as previewing the attached target).
-            const targetKey = `${deepDiveConfig.targetSectionId}:${deepDiveConfig.targetQuestionId}`;
-            const targetSettings = getQuestionSettings(targetQuestion, targetKey);
-            const targetLogic = getQuestionLogic(targetKey, targetQuestion);
-            const targetOptionIds = targetQuestion.options.map((option) => option.id);
-            const targetShowHide = toShowHideOptionsPreviewConfig(
-              targetLogic,
-              targetOptionIds
-            );
-            const targetPages = collectPreviewPagesAfterQuestion(
-              sections,
-              deepDiveConfig.targetSectionId,
-              deepDiveConfig.targetQuestionId,
-              pageBreakBySlotKey,
-              buildPreviewFollowUp
-            );
-            const targetOptions = targetQuestion.options.map((option) => ({
-              id: option.id,
-              label: option.label,
-            }));
-
-            if (isSelectManyPreviewQuestion(targetQuestion, targetSettings)) {
-              writeSelectManyQuestionPreviewSession({
-                surveyId: detail.survey.id,
-                surveyTitle: detail.editorTitle,
-                questionCode: targetQuestion.code,
-                questionText: targetQuestion.text,
-                required: targetQuestion.required,
-                options: targetOptions,
-                answerDisplayOrder: targetSettings.answerDisplayOrder,
-                randomizeAnswerCount: targetSettings.randomizeAnswerCount,
-                alternateFlipReversed:
-                  targetSettings.answerDisplayOrder === 'alternate-flip'
-                    ? getAndAdvanceAlternateFlipState(
-                        detail.survey.id,
-                        targetQuestion.code
-                      )
-                    : undefined,
-                showHideOptions: targetShowHide,
-                deepDiveFollowUpSettings: previewSettings,
-                samePageFollowUps: targetPages.samePageFollowUps,
-                nextPages: targetPages.nextPages,
-              });
-              openQuestionPreviewTab(
-                `${previewSignature}:select-many`,
-                `${previewBaseUrl}?kind=select-many`
-              );
-              return;
-            }
-
-            writeSelectOneQuestionPreviewSession({
-              surveyId: detail.survey.id,
-              surveyTitle: detail.editorTitle,
-              questionCode: targetQuestion.code,
-              questionText: targetQuestion.text,
-              required: targetQuestion.required,
-              options: targetOptions,
-              answerDisplayOrder: targetSettings.answerDisplayOrder,
-              randomizeAnswerCount: targetSettings.randomizeAnswerCount,
-              alternateFlipReversed:
-                targetSettings.answerDisplayOrder === 'alternate-flip'
-                  ? getAndAdvanceAlternateFlipState(detail.survey.id, targetQuestion.code)
-                  : undefined,
-              showHideOptions: targetShowHide,
-              deepDiveFollowUpSettings: previewSettings,
-              isFirstQuestion: isFirstSurveyQuestion(
-                sections,
-                deepDiveConfig.targetSectionId,
-                deepDiveConfig.targetQuestionId
-              ),
-              samePageFollowUps: targetPages.samePageFollowUps,
-              nextPages: targetPages.nextPages,
-            });
-            openQuestionPreviewTab(
-              `${previewSignature}:select-one`,
-              `${previewBaseUrl}?kind=select-one`
-            );
-            return;
-          }
-
-          if (isListenAiConfigQuestion(question)) {
-            const listenAiConfig = readListenAiConfig(question);
-            if (!isListenAiStudySelected(listenAiConfig)) {
-              showToast({
-                message: 'Connect a Conversation study before previewing',
-                variant: 'info',
-              });
-              return;
-            }
-
-            const sourceEntry =
-              !isListenAiIndependentConversation(listenAiConfig.study) &&
-              listenAiConfig.study.sourceQuestionId
-                ? findSurveyQuestionAcrossSections(sections, listenAiConfig.study.sourceQuestionId)
-                : null;
-
-            if (sourceEntry) {
-              const sourceKey = `${sourceEntry.sectionId}:${sourceEntry.question.id}`;
-              const sourceSettings = getQuestionSettings(sourceEntry.question, sourceKey);
-              const sourcePages = collectPreviewPagesAfterQuestion(
-                sections,
-                sourceEntry.sectionId,
-                sourceEntry.question.id,
-                pageBreakBySlotKey,
-                buildPreviewFollowUp
-              );
-              const sourceOptions = (sourceEntry.question.options ?? []).map((option) => ({
-                id: option.id,
-                label: option.label,
-              }));
-
-              if (isSelectManyPreviewQuestion(sourceEntry.question, sourceSettings)) {
-                writeSelectManyQuestionPreviewSession({
-                  surveyId: detail.survey.id,
-                  surveyTitle: detail.editorTitle,
-                  questionCode: sourceEntry.question.code,
-                  questionText: sourceEntry.question.text,
-                  required: sourceEntry.question.required,
-                  options: sourceOptions,
-                  answerDisplayOrder: sourceSettings.answerDisplayOrder,
-                  randomizeAnswerCount: sourceSettings.randomizeAnswerCount,
-                  alternateFlipReversed:
-                    sourceSettings.answerDisplayOrder === 'alternate-flip'
-                      ? getAndAdvanceAlternateFlipState(
-                          detail.survey.id,
-                          sourceEntry.question.code
-                        )
-                      : undefined,
-                  samePageFollowUps: sourcePages.samePageFollowUps,
-                  nextPages: sourcePages.nextPages,
-                });
-                openQuestionPreviewTab(
-                  `${previewSignature}:select-many`,
-                  `${previewBaseUrl}?kind=select-many`
-                );
-                return;
-              }
-
-              writeSelectOneQuestionPreviewSession({
-                surveyId: detail.survey.id,
-                surveyTitle: detail.editorTitle,
-                questionCode: sourceEntry.question.code,
-                questionText: sourceEntry.question.text,
-                required: sourceEntry.question.required,
-                options: sourceOptions,
-                answerDisplayOrder: sourceSettings.answerDisplayOrder,
-                randomizeAnswerCount: sourceSettings.randomizeAnswerCount,
-                alternateFlipReversed:
-                  sourceSettings.answerDisplayOrder === 'alternate-flip'
-                    ? getAndAdvanceAlternateFlipState(detail.survey.id, sourceEntry.question.code)
-                    : undefined,
-                isFirstQuestion: isFirstSurveyQuestion(
-                  sections,
-                  sourceEntry.sectionId,
-                  sourceEntry.question.id
-                ),
-                samePageFollowUps: sourcePages.samePageFollowUps,
-                nextPages: sourcePages.nextPages,
-              });
-              openQuestionPreviewTab(
-                `${previewSignature}:select-one`,
-                `${previewBaseUrl}?kind=select-one`
-              );
-              return;
-            }
-
-            const launchPayload = toListenAiPreviewPayload(question);
-            writeSelectOneQuestionPreviewSession({
-              surveyId: detail.survey.id,
-              surveyTitle: detail.editorTitle,
-              questionCode: question.code,
-              questionText: listenAiConfig.study.title,
-              required: question.required,
-              options: [],
-              listenAiLaunch: launchPayload,
-              isFirstQuestion: false,
-              samePageFollowUps: [],
-              nextPages,
-            });
-            openQuestionPreviewTab(
-              `${previewSignature}:listenai`,
-              `${previewBaseUrl}?kind=select-one`
-            );
-            return;
-          }
-
-          {
-            const openEndedTypeMap: Record<string, OpenEndedQuestionType> = {
-              'comment-box': 'comment-box',
-              'single-row': 'single-row',
-              email: 'email',
-              contact: 'contact',
-            };
-            const openEndedType =
-              question.addQuestionTypeId != null
-                ? openEndedTypeMap[question.addQuestionTypeId]
-                : undefined;
-
-            if (openEndedType) {
-              writeOpenEndedQuestionPreviewSession({
-                surveyId: detail.survey.id,
-                surveyTitle: detail.editorTitle,
-                questionCode: question.code,
-                questionText: question.text,
-                required: question.required,
-                questionType: openEndedType,
-                contactFields:
-                  openEndedType === 'contact'
-                    ? question.options.map((opt) => ({ id: opt.id, label: opt.label }))
-                    : undefined,
-              });
-              openQuestionPreviewTab(
-                `${previewSignature}:open-ended`,
-                `${previewBaseUrl}?kind=open-ended`
-              );
-              return;
-            }
-          }
-
-          showToast({
-            message: `Preview is not available for ${questionLabel}`,
-            variant: 'info',
-          });
           return;
         }
         case 'copy': {

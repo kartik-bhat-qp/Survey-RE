@@ -172,6 +172,8 @@ export const SURVEY_LAYOUT_OPTIONS: CompanySettingsOption[] = [
   { value: 'focus', label: 'Focus' },
   { value: 'classic', label: 'Classic' },
   { value: 'visual', label: 'Visual' },
+  { value: 'accessible', label: 'Accessible' },
+  { value: 'retro', label: 'Retro' },
 ];
 
 export const REPORT_SORT_OPTIONS: CompanySettingsOption[] = [
