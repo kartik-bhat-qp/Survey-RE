@@ -1,6 +1,5 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { IWuTableColumnDef } from '@npm-questionpro/wick-ui-lib';
@@ -11,6 +10,7 @@ import { ConfirmModal } from '@field-ranger/components/shared/ConfirmModal';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { PageContainer } from '@field-ranger/components/shared/PageContainer';
 import { SkeletonBar } from '@field-ranger/components/shared/SkeletonBar';
+import { useWickUILib } from '@/components/ui/useWickUILib';
 import {
   addAgent,
   deactivateAgent,
@@ -24,43 +24,6 @@ import type { Agent, AgentOrgRole, AgentStatus } from '@field-ranger/types/model
 
 import styles from './AgentsDirectoryScreen.module.css';
 
-const WuButton = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
-  { ssr: false },
-);
-const WuInput = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuInput })),
-  { ssr: false },
-);
-const WuSelect = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSelect })),
-  { ssr: false },
-);
-const WuTable = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuTable })),
-  { ssr: false },
-);
-const WuModal = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModal })),
-  { ssr: false },
-);
-const WuModalHeader = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalHeader })),
-  { ssr: false },
-);
-const WuModalContent = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalContent })),
-  { ssr: false },
-);
-const WuModalFooter = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalFooter })),
-  { ssr: false },
-);
-const WuModalClose = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalClose })),
-  { ssr: false },
-);
-
 type StatusFilter = 'ALL' | AgentStatus;
 type ProjectFilterOption = { value: string; label: string };
 
@@ -73,9 +36,25 @@ const STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
 
 type AddModalPhase = 'form' | 'syncing' | 'sync_failed' | 'sync_done';
 
+function roleChipClass(role: AgentOrgRole): string {
+  if (role === 'QC_REVIEWER') return `${styles.roleChip} ${styles.roleChipQc}`;
+  return `${styles.roleChip} ${styles.roleChipField}`;
+}
+
+function formatProjectNames(names: string[]): { label: string; title: string } {
+  if (names.length === 0) return { label: '—', title: '' };
+  if (names.length === 1) return { label: names[0], title: names[0] };
+  if (names.length === 2) return { label: names.join(', '), title: names.join(', ') };
+  return {
+    label: `${names[0]} +${names.length - 1}`,
+    title: names.join(', '),
+  };
+}
+
 export function AgentsDirectoryScreen() {
   const navigate = useNavigate();
   const { showToast } = useWuShowToast();
+  const wick = useWickUILib();
   const { agents, projects } = useMockStore();
 
   const [loading, setLoading] = useState(true);
@@ -187,7 +166,10 @@ export function AgentsDirectoryScreen() {
       [
         {
           id: 'agent',
+          accessorKey: 'name',
           header: 'Agent',
+          size: 240,
+          minSize: 180,
           cell: ({ row }) => {
             const agent = row.original;
             return (
@@ -203,7 +185,7 @@ export function AgentsDirectoryScreen() {
                 <span className={styles.avatar} style={{ backgroundColor: agent.color }}>
                   {agentInitials(agent.name)}
                 </span>
-                <div>
+                <div className={styles.agentText}>
                   <div className={styles.agentName}>{agent.name}</div>
                   <div className={styles.agentEmail}>{agent.email}</div>
                 </div>
@@ -213,17 +195,26 @@ export function AgentsDirectoryScreen() {
         },
         {
           id: 'status',
+          accessorKey: 'status',
           header: 'Status',
+          size: 130,
+          minSize: 110,
           cell: ({ row }) => {
             const agent = row.original;
+            const inviteFailed = agent.inviteStatus === 'FAILED';
+            const inviteNotSent = agent.inviteStatus === 'NOT_SENT';
             return (
               <div className={styles.statusCell}>
                 <AgentStatusBadge status={agent.status} />
-                {agent.inviteStatus === 'NOT_SENT' ? (
-                  <span className={styles.inviteHint}>Invite not sent</span>
+                {inviteNotSent ? (
+                  <span className={`${styles.inviteHint} ${styles.inviteHintMuted}`}>
+                    Invite not sent
+                  </span>
                 ) : null}
-                {agent.inviteStatus === 'FAILED' ? (
-                  <span className={styles.inviteHint}>Invite failed</span>
+                {inviteFailed ? (
+                  <span className={`${styles.inviteHint} ${styles.inviteHintError}`}>
+                    Invite failed
+                  </span>
                 ) : null}
               </div>
             );
@@ -231,11 +222,14 @@ export function AgentsDirectoryScreen() {
         },
         {
           id: 'roles',
+          accessorKey: 'roles',
           header: 'Role',
+          size: 160,
+          minSize: 130,
           cell: ({ row }) => (
             <div className={styles.roleChips}>
               {row.original.roles.map((role) => (
-                <span key={role} className={styles.roleChip}>
+                <span key={role} className={roleChipClass(role)}>
                   {AGENT_ROLE_LABEL[role]}
                 </span>
               ))}
@@ -244,21 +238,28 @@ export function AgentsDirectoryScreen() {
         },
         {
           id: 'projects',
+          accessorKey: 'projectIds',
           header: 'Projects',
+          size: 190,
+          minSize: 140,
           cell: ({ row }) => {
             const names = row.original.projectIds
               .map((id) => projectNameMap.get(id))
-              .filter(Boolean);
+              .filter((name): name is string => Boolean(name));
+            const { label, title } = formatProjectNames(names);
             return (
-              <span className={styles.projectsCell}>
-                {names.length > 0 ? names.join(', ') : '—'}
+              <span className={styles.projectsCell} title={title || undefined}>
+                {label}
               </span>
             );
           },
         },
         {
           id: 'lastSync',
+          accessorKey: 'lastActiveAt',
           header: 'Last sync',
+          size: 120,
+          minSize: 100,
           cell: ({ row }) => {
             const at =
               row.original.device?.lastSignInAt ?? row.original.lastActiveAt ?? null;
@@ -269,13 +270,25 @@ export function AgentsDirectoryScreen() {
         },
         {
           id: 'actions',
-          header: '',
+          accessorKey: 'id',
+          header: 'Actions',
+          size: 150,
+          minSize: 140,
+          maxSize: 160,
+          enableSorting: false,
+          sticky: 'right' as const,
+          cellAlign: 'right' as const,
+          headerAlign: 'right' as const,
           cell: ({ row }) => {
             const agent = row.original;
-            if (agent.status === 'DEACTIVATED') return null;
+            if (agent.status === 'DEACTIVATED') {
+              return <span className={styles.actionsEmpty}>—</span>;
+            }
+            const canResend =
+              agent.status === 'INVITED' || agent.inviteStatus === 'FAILED';
             return (
               <div className={styles.rowActions}>
-                {(agent.status === 'INVITED' || agent.inviteStatus === 'FAILED') && (
+                {canResend ? (
                   <button
                     type="button"
                     className={styles.rowActionBtn}
@@ -285,9 +298,9 @@ export function AgentsDirectoryScreen() {
                       showToast({ message: 'Invitation resent', variant: 'success' });
                     }}
                   >
-                    Resend invitation
+                    Resend
                   </button>
-                )}
+                ) : null}
                 <button
                   type="button"
                   className={`${styles.rowActionBtn} ${styles.rowActionDanger}`}
@@ -306,7 +319,7 @@ export function AgentsDirectoryScreen() {
     [openProfile, projectNameMap, showToast],
   );
 
-  if (loading) {
+  if (loading || !wick) {
     return (
       <PageContainer>
         <div className={styles.skeletonHeader}>
@@ -319,13 +332,25 @@ export function AgentsDirectoryScreen() {
     );
   }
 
+  const {
+    WuButton,
+    WuInput,
+    WuSelect,
+    WuTable,
+    WuModal,
+    WuModalHeader,
+    WuModalContent,
+    WuModalFooter,
+    WuModalClose,
+  } = wick;
+
   return (
     <PageContainer>
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.pageTitle}>Agents</h1>
           <p className={styles.pageSubtitle}>
-            Organisation directory. Click a card to filter. Click a row to open the agent.
+            Organisation directory. Filter by status, then open an agent for details.
           </p>
         </div>
         <WuButton
@@ -390,6 +415,8 @@ export function AgentsDirectoryScreen() {
           data={filteredAgents as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
           variant="bordered"
+          size="compact"
+          tableLayout="fixed"
           sort={{ enabled: true }}
           NoDataContent={
             <EmptyState title="No agents match these filters." />

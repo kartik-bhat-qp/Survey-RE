@@ -7,7 +7,6 @@ import type { IWuTableColumnDef, IWuTableRowSelection } from '@npm-questionpro/w
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
-import { ManualQcCallPanel } from '@field-ranger/components/shared/ManualQcCallPanel';
 import { MetricCard } from '@field-ranger/components/shared/MetricCard';
 import { SegmentedTabs } from '@field-ranger/components/shared/SegmentedTabs';
 import {
@@ -19,7 +18,6 @@ import {
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import type { ProjectOutletContext } from '@field-ranger/modules/projects/ProjectLayout';
 import type {
-  ManualQcCallOutcome,
   RejectionReason,
   ReviewQueueItem,
   ReviewStatus,
@@ -101,19 +99,6 @@ function agentInitials(name: string): string {
     .join('');
 }
 
-function callOutcomeShort(outcome: ManualQcCallOutcome): string {
-  switch (outcome) {
-    case 'REACHED_CONFIRMED':
-      return 'Confirmed';
-    case 'NO_ANSWER':
-      return 'No answer';
-    case 'WRONG_NUMBER':
-      return 'Wrong #';
-    case 'REFUSED':
-      return 'Refused';
-  }
-}
-
 export function ProjectReviewTab() {
   const { project } = useOutletContext<ProjectOutletContext>();
   const { reviewItems, agents } = useMockStore();
@@ -122,7 +107,7 @@ export function ProjectReviewTab() {
   const [statusTab, setStatusTab] = useState('UNVERIFIED');
   const [selected, setSelected] = useState<ReviewQueueItem[]>([]);
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
-  const [detailTab, setDetailTab] = useState<'answers' | 'evidence' | 'call'>('answers');
+  const [detailTab, setDetailTab] = useState<'answers' | 'evidence'>('answers');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState<RejectionReason>('OTHER');
   const [rejectNote, setRejectNote] = useState('');
@@ -142,19 +127,19 @@ export function ProjectReviewTab() {
   }, [detailItemId, detailItem]);
 
   const metrics = useMemo(() => {
-    const collected = project.completedSubmissionCount || projectItems.length;
+    const collected = projectItems.length;
     const approved = projectItems.filter((r) => r.reviewStatus === 'APPROVED').length;
     const pending = projectItems.filter((r) => r.reviewStatus === 'UNVERIFIED').length;
     const replacements = projectItems.filter((r) => r.reviewStatus === 'REJECTED').length;
     return { collected, approved, pending, replacements };
-  }, [project.completedSubmissionCount, projectItems]);
+  }, [projectItems]);
 
   const filtered = useMemo(() => {
     if (statusTab === 'ALL') return projectItems;
     return projectItems.filter((r) => r.reviewStatus === statusTab);
   }, [projectItems, statusTab]);
 
-  const openDetail = useCallback((item: ReviewQueueItem, tab: 'answers' | 'evidence' | 'call' = 'answers') => {
+  const openDetail = useCallback((item: ReviewQueueItem, tab: 'answers' | 'evidence' = 'answers') => {
     setDetailItemId(item.id);
     setDetailTab(tab);
     setRejectOpen(false);
@@ -213,34 +198,6 @@ export function ProjectReviewTab() {
         },
       },
       {
-        id: 'call',
-        header: 'Call',
-        cell: ({ row }) => {
-          const record = row.original.callRecord;
-          if (!record) {
-            return (
-              <button
-                type="button"
-                className={styles.callLink}
-                onClick={() => openDetail(row.original, 'call')}
-              >
-                Call
-              </button>
-            );
-          }
-          return (
-            <button
-              type="button"
-              className={styles.callDone}
-              onClick={() => openDetail(row.original, 'call')}
-              title={record.note ?? undefined}
-            >
-              {callOutcomeShort(record.outcome)}
-            </button>
-          );
-        },
-      },
-      {
         id: 'status',
         header: 'Status',
         cell: ({ row }) => statusLabel(row.original.reviewStatus),
@@ -252,9 +209,6 @@ export function ProjectReviewTab() {
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             <WuButton variant="link" onClick={() => openDetail(row.original)}>
               View details
-            </WuButton>
-            <WuButton variant="link" onClick={() => openDetail(row.original, 'call')}>
-              Call
             </WuButton>
             <WuButton
               variant="link"
@@ -378,7 +332,7 @@ export function ProjectReviewTab() {
       {filtered.length === 0 ? (
         <EmptyState
           title="Nothing to review"
-          description="Responses appear here once agents collect them and the sync picks them up. Open a response’s Call tab to verify by phone."
+          description="Responses appear here once agents collect them and the sync picks them up."
         />
       ) : (
         <WuTable
@@ -402,12 +356,6 @@ export function ProjectReviewTab() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>
                 {detailItem.respondentName} · {statusLabel(detailItem.reviewStatus)}
-                {detailItem.callRecord ? (
-                  <span className={styles.headerCallHint}>
-                    {' '}
-                    · Call: {callOutcomeShort(detailItem.callRecord.outcome)}
-                  </span>
-                ) : null}
               </span>
               <div style={{ display: 'flex', gap: 8 }}>
                 <WuButton variant="outline" size="sm" onClick={() => siblingNav(-1)}>
@@ -424,10 +372,9 @@ export function ProjectReviewTab() {
               items={[
                 { id: 'answers', label: 'Answers' },
                 { id: 'evidence', label: 'Evidence' },
-                { id: 'call', label: 'Call' },
               ]}
               activeId={detailTab}
-              onChange={(id) => setDetailTab(id as 'answers' | 'evidence' | 'call')}
+              onChange={(id) => setDetailTab(id as 'answers' | 'evidence')}
             />
             {detailTab === 'answers' ? (
               <div className={styles.drawerSection}>
@@ -455,7 +402,6 @@ export function ProjectReviewTab() {
                 </p>
               </div>
             ) : null}
-            {detailTab === 'call' ? <ManualQcCallPanel item={detailItem} /> : null}
 
             {rejectOpen ? (
               <div style={{ marginTop: 20, borderTop: '1px solid var(--fr-gray-200)', paddingTop: 16 }}>
@@ -498,11 +444,6 @@ export function ProjectReviewTab() {
               </>
             ) : (
               <>
-                {detailTab !== 'call' ? (
-                  <WuButton variant="outline" onClick={() => setDetailTab('call')}>
-                    Call the respondent yourself
-                  </WuButton>
-                ) : null}
                 <WuButton variant="outline" color="error" onClick={() => setRejectOpen(true)}>
                   Reject
                 </WuButton>

@@ -1,6 +1,5 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { IWuTableColumnDef, IWuTableRowSelection } from '@npm-questionpro/wick-ui-lib';
@@ -12,25 +11,13 @@ import { PageContainer } from '@field-ranger/components/shared/PageContainer';
 import { SkeletonBar } from '@field-ranger/components/shared/SkeletonBar';
 import { StatusBadge } from '@field-ranger/components/shared/StatusBadge';
 import { TypeChip } from '@field-ranger/components/shared/TypeChip';
+import { useWickUILib } from '@/components/ui/useWickUILib';
 import { delay, mutate } from '@field-ranger/data/mock-store';
 import { useFrPageClass } from '@field-ranger/hooks/useFrBodyClass';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import type { Agent, Project, StudyType } from '@field-ranger/types/models';
 
 import styles from './ProjectsScreen.module.css';
-
-const WuButton = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
-  { ssr: false },
-);
-const WuInput = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuInput })),
-  { ssr: false },
-);
-const WuTable = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuTable })),
-  { ssr: false },
-);
 
 function resolveAgentIdForUser(agents: Agent[], email: string): string | null {
   return agents.find((agent) => agent.email === email)?.id ?? null;
@@ -67,6 +54,7 @@ export function ProjectsScreen() {
   useFrPageClass('fr-projects-page');
   const navigate = useNavigate();
   const { showToast } = useWuShowToast();
+  const wick = useWickUILib();
   const { projects, contacts, agents, currentUser } = useMockStore();
 
   const [loading, setLoading] = useState(true);
@@ -136,16 +124,22 @@ export function ProjectsScreen() {
     [showToast],
   );
 
-  const rowSelection: IWuTableRowSelection<Project> | undefined = isManager
-    ? {
-        isEnabled: true,
-        selectedRows,
-        onRowSelect: (next) => {
-          setSelectedRows((prev) => (typeof next === 'function' ? next(prev) : next));
-        },
-        rowUniqueKey: 'id',
-      }
-    : undefined;
+  const onRowSelect = useCallback(
+    (next: Project[] | ((prev: Project[]) => Project[])) => {
+      setSelectedRows((prev) => (typeof next === 'function' ? next(prev) : next));
+    },
+    [],
+  );
+
+  const rowSelection = useMemo<IWuTableRowSelection<Project> | undefined>(() => {
+    if (!isManager) return undefined;
+    return {
+      isEnabled: true,
+      selectedRows,
+      onRowSelect,
+      rowUniqueKey: 'id',
+    };
+  }, [isManager, onRowSelect, selectedRows]);
 
   const columns = useMemo(
     () =>
@@ -308,36 +302,6 @@ export function ProjectsScreen() {
     [contacts, isManager, openProject],
   );
 
-  const emptyState = useMemo(() => {
-    if (search.trim() && filteredProjects.length === 0) {
-      return (
-        <EmptyState
-          title="No projects match your search"
-          description="Try a different search term."
-        />
-      );
-    }
-    if (isQc) {
-      return (
-        <EmptyState
-          title="No projects to review"
-          description="Projects appear here once a manager adds you as their QC reviewer."
-        />
-      );
-    }
-    return (
-      <EmptyState
-        title="No projects yet"
-        description="Create your first project to get started."
-        action={
-          <WuButton variant="primary" onClick={() => navigate('/projects/create')}>
-            Create Project
-          </WuButton>
-        }
-      />
-    );
-  }, [filteredProjects.length, isQc, navigate, search]);
-
   const deleteDescription = useMemo(() => {
     if (!deleteTarget) return '';
     const names =
@@ -347,7 +311,7 @@ export function ProjectsScreen() {
     return `${names}\nThis cannot be undone.`;
   }, [deleteTarget]);
 
-  if (loading) {
+  if (loading || !wick) {
     return (
       <PageContainer>
         <div className={styles.skeletonHeader}>
@@ -363,6 +327,31 @@ export function ProjectsScreen() {
       </PageContainer>
     );
   }
+
+  const { WuButton, WuInput, WuTable } = wick;
+
+  const emptyState =
+    search.trim() && filteredProjects.length === 0 ? (
+      <EmptyState
+        title="No projects match your search"
+        description="Try a different search term."
+      />
+    ) : isQc ? (
+      <EmptyState
+        title="No projects to review"
+        description="Projects appear here once a manager adds you as their QC reviewer."
+      />
+    ) : (
+      <EmptyState
+        title="No projects yet"
+        description="Create your first project to get started."
+        action={
+          <WuButton variant="primary" onClick={() => navigate('/projects/create')}>
+            Create Project
+          </WuButton>
+        }
+      />
+    );
 
   return (
     <PageContainer>

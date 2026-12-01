@@ -24,7 +24,6 @@ import type {
   QcStage,
   QcVerdict,
   QuotaSet,
-  ManualQcCallRecord,
   ReviewQueueItem,
   RejectionReason,
   User,
@@ -549,106 +548,9 @@ function buildContacts(): Contact[] {
   return contacts;
 }
 
-const REVIEW_STATUSES: ReviewQueueItem['reviewStatus'][] = [
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'UNVERIFIED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'APPROVED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-  'REJECTED',
-];
-
-const REJECTION_REASONS: ReviewQueueItem['rejectionReason'][] = [
-  'GPS_OUTSIDE_AREA',
-  'GPS_MISSING',
-  'AUDIO_MISSING',
-  'TOO_FAST',
-  'DUPLICATE_RESPONDENT',
-  'NOT_ASSIGNED_CONTACT',
-  'ANSWERS_IMPLAUSIBLE',
-  'OTHER',
-];
-
-/** Projects that should show a populated Quality Control queue in the prototype. */
-const REVIEW_PROJECT_IDS = ['prj-1', 'prj-2', 'prj-3', 'prj-4', 'prj-5'] as const;
-
+/** Quality Control starts empty — responses appear after collection/sync in the product. */
 function buildReviewItems(): ReviewQueueItem[] {
-  const contacts = buildContacts();
-  const items: ReviewQueueItem[] = [];
-
-  REVIEW_PROJECT_IDS.forEach((projectId, projectIndex) => {
-    REVIEW_STATUSES.forEach((reviewStatus, statusIndex) => {
-      const index = projectIndex * REVIEW_STATUSES.length + statusIndex;
-      const agent = AGENTS[index % AGENTS.length];
-      const contact = contacts[index % contacts.length];
-      items.push({
-        id: `rev-${projectId}-${statusIndex + 1}`,
-        projectId,
-        assignmentId: `asg-${1000 + index}`,
-        questionproResponseId: `QP-${88400 + index}`,
-        respondentName: contact.name,
-        respondentPhone: contact.phone,
-        agentId: agent.id,
-        agentName: agent.name,
-        collectedAt: isoDaysAgo(index % 10, index % 6),
-        reviewStatus,
-        rejectionReason:
-          reviewStatus === 'REJECTED'
-            ? REJECTION_REASONS[index % REJECTION_REASONS.length]
-            : null,
-        rejectionNote:
-          reviewStatus === 'REJECTED' ? 'Flagged during human QC review.' : null,
-        evidence: {
-          deviceType: index % 2 === 0 ? 'Android' : 'iOS',
-          imageCount: index % 4,
-          audioCount: index % 3 === 0 ? 0 : 1,
-          locationCount: index % 5 === 0 ? 0 : 1,
-        },
-        callRecord:
-          statusIndex === 1
-            ? {
-                outcome: 'REACHED_CONFIRMED',
-                note: 'Confirmed interview with the respondent.',
-                calledAt: isoDaysAgo(0, 2),
-                durationSeconds: 94,
-              }
-            : statusIndex === 2
-              ? {
-                  outcome: 'NO_ANSWER',
-                  note: null,
-                  calledAt: isoDaysAgo(1, 4),
-                  durationSeconds: 18,
-                }
-              : null,
-      });
-    });
-  });
-
-  return items;
+  return [];
 }
 
 const QC_STAGES: QcStage[] = [
@@ -1416,14 +1318,6 @@ export function updateReviewItem(
     const item = draft.reviewItems.find((r) => r.id === itemId);
     if (!item) return;
     Object.assign(item, patch);
-  });
-}
-
-export function saveManualQcCallRecord(itemId: string, record: ManualQcCallRecord): void {
-  mutate((draft) => {
-    const item = draft.reviewItems.find((r) => r.id === itemId);
-    if (!item) return;
-    item.callRecord = record;
   });
 }
 

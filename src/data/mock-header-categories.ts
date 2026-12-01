@@ -34,6 +34,14 @@ export const MOCK_HEADER_CATEGORIES: IWuAppHeaderMenuItem[] = [
         logo: `${APP_NAV}/audience-product.png`,
         order: 3,
       },
+      {
+        name: 'Field',
+        icon: 'e352',
+        link: '/field-ranger',
+        active: true,
+        logo: `${APP_NAV}/research-suite.svg`,
+        order: 4,
+      },
     ],
   },
   {
@@ -152,22 +160,6 @@ export const MOCK_HEADER_CATEGORIES: IWuAppHeaderMenuItem[] = [
         link: '/transcripts',
         active: true,
         logo: `${APP_NAV}/transcripts.svg`,
-        order: 1,
-      },
-    ],
-  },
-  {
-    name: 'Field',
-    active: true,
-    logo: `${APP_NAV}/research-suite.svg`,
-    order: 7,
-    products: [
-      {
-        name: 'Field',
-        icon: 'e314',
-        link: '/field-ranger',
-        active: true,
-        logo: `${APP_NAV}/research-suite.svg`,
         order: 1,
       },
     ],

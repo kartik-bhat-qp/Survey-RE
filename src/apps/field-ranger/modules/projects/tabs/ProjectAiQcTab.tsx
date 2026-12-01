@@ -195,27 +195,20 @@ export function ProjectAiQcTab() {
 
   return (
     <div>
-      <div className={styles.adminBanner} role="status">
-        <strong>Admin demo only — not launched.</strong> AI QC call-backs need real respondent
-        numbers from Contacts and assigned projects. Until then, use{' '}
-        <strong>Quality Control</strong> → Call to verify respondents yourself in the browser.
-      </div>
       <div className={styles.header}>
         <div className={styles.headerRow}>
           <div>
             <h2 className={styles.title}>AI Quality Control</h2>
             <p className={styles.subtitle}>
-              Prototype of an AI agent that checks responses and can call respondents back. Kept
-              admin-only until contacts and assigned projects supply real numbers.
+              An AI agent that checks responses and can call respondents back when something looks
+              off.
             </p>
-            <p className={styles.statusLine}>Demo data only · not watching live production.</p>
           </div>
           <div className={styles.headerActions}>
             <span className={styles.badge}>{AUTONOMY_LABEL[project.qcConfig.autonomy]}</span>
             <WuButton variant="secondary" disabled={syncing} onClick={startSync}>
               {syncing ? 'Starting…' : 'Start live sync'}
             </WuButton>
-            <span className={styles.statusLine}>Admin demo · rules editable here</span>
           </div>
         </div>
       </div>
@@ -338,7 +331,7 @@ export function ProjectAiQcTab() {
             <p style={{ fontSize: 14 }}>
               {drawerCheck.stage === 'CALLING'
                 ? 'Demo: the AI agent would be calling the respondent (needs a real contact number).'
-                : 'AI call-backs are demo-only until Contacts supply respondent numbers. For live verification, use Quality Control → Call the respondent yourself.'}
+                : 'AI call-backs are demo-only until Contacts supply respondent numbers. For live verification, review responses in Quality Control.'}
             </p>
             <WuButton
               variant="outline"

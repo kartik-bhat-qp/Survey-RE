@@ -65,14 +65,13 @@ const MANAGER_TABS: UnderlineTabItem[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'agents', label: 'Agents' },
   { id: 'review', label: 'Quality Control' },
-  /** Admin/demo only — not launched for QC reviewers until contacts + numbers exist. */
-  { id: 'ai-qc', label: 'AI QC (Admin demo)' },
+  { id: 'ai-qc', label: 'AI QC' },
   { id: 'disputes', label: 'Disputes' },
   { id: 'contacts', label: 'Contacts' },
   { id: 'settings', label: 'Settings' },
 ];
 
-/** QC reviewers: manual Quality Control only. AI QC stays admin/demo. */
+/** QC reviewers: manual Quality Control only. */
 const QC_TABS: UnderlineTabItem[] = [
   { id: 'review', label: 'Quality Control' },
   { id: 'disputes', label: 'Disputes' },
@@ -132,7 +131,7 @@ export function ProjectLayout() {
   const isQc = currentUser.role === 'QC_REVIEWER';
 
   const tabs = useMemo((): UnderlineTabItem[] => {
-    // AI QC is admin/demo only — QC reviewers never see it. Launch waits on contacts + numbers.
+    // QC reviewers only get manual Quality Control + Disputes.
     if (isQc) return QC_TABS;
     const managerTabs =
       currentUser.isAdmin || isManager

@@ -57,3 +57,8 @@ next-env.d.ts
 
 # Local preview caches, helper scripts and verification logs
 /.runtime/
+
+# Local scratch / accidental nested clones (submodule gitlink may still exist)
+/temp.txt
+/Survey-RE/node_modules/
+/Survey-RE/.next/

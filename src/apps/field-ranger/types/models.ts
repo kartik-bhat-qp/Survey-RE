@@ -213,28 +213,12 @@ export interface ReviewEvidence {
   locationCount: number;
 }
 
-/** Manual QC verification call outcome (human reviewer). */
-export type ManualQcCallOutcome =
-  | 'REACHED_CONFIRMED'
-  | 'NO_ANSWER'
-  | 'WRONG_NUMBER'
-  | 'REFUSED';
-
-export interface ManualQcCallRecord {
-  outcome: ManualQcCallOutcome;
-  note: string | null;
-  calledAt: string;
-  durationSeconds: number;
-}
-
 export interface ReviewQueueItem {
   id: string;
   projectId: string;
   assignmentId: string;
   questionproResponseId: string;
   respondentName: string;
-  /** Phone used for manual QC call-back. */
-  respondentPhone: string | null;
   agentId: string;
   agentName: string;
   collectedAt: string;
@@ -242,8 +226,6 @@ export interface ReviewQueueItem {
   rejectionReason: RejectionReason | null;
   rejectionNote: string | null;
   evidence: ReviewEvidence | null;
-  /** Last manual verification call logged by a QC reviewer. */
-  callRecord: ManualQcCallRecord | null;
 }
 
 export type QcAutonomy = 'SHADOW' | 'ASSIST' | 'AUTOPILOT';

@@ -38,12 +38,6 @@ const ANALYTICS_NAV: NavItem[] = [
   { label: 'Dashboards', href: '/dashboards', icon: <span className="wm-dashboard" /> },
   { label: 'TextAI', href: '/text-ai', icon: <span className="wc-ai" /> },
   { label: 'Reports', href: '/reports', icon: <span className="wc-report" /> },
-  {
-    label: 'Field',
-    href: '/field-ranger',
-    icon: <span className="wm-location-on" />,
-    absolute: true,
-  },
 ];
 
 const DATA_NAV: NavItem[] = [
