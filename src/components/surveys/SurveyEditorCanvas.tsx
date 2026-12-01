@@ -116,6 +116,7 @@ import { ImageChooserSelectOneQuestionRow } from '@/components/surveys/ImageChoo
 import { ImageChooserSelectManyQuestionRow } from '@/components/surveys/ImageChooserSelectManyQuestionRow';
 import { ImageChooserRatingQuestionRow } from '@/components/surveys/ImageChooserRatingQuestionRow';
 import { AddOptionHoverControl } from '@/components/surveys/AddOptionHoverControl';
+import type { AnswerOptionMenuAction } from '@/components/surveys/AnswerOptionMenu';
 import { RankOrderQuestionRow } from '@/components/surveys/RankOrderQuestionRow';
 import { ConstantSumQuestionRow } from '@/components/surveys/ConstantSumQuestionRow';
 import { DragDropQuestionRow } from '@/components/surveys/DragDropQuestionRow';
@@ -1945,6 +1946,65 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
     [toast]
   );
 
+  const handleAnswerOptionMenuAction = useCallback(
+    (
+      sectionId: string,
+      questionId: string,
+      optionId: string,
+      action: AnswerOptionMenuAction
+    ) => {
+      if (action === 'rich-content-editor') {
+        toast('Rich Content Editor');
+        return;
+      }
+      if (action === 'dynamic-comment-box') {
+        toast('Dynamic Comment Box');
+        return;
+      }
+
+      let message: string | null = null;
+      setSections((prev) =>
+        prev.map((sec) => {
+          if (sec.id !== sectionId) return sec;
+          return {
+            ...sec,
+            questions: sec.questions.map((q) => {
+              if (q.id !== questionId) return q;
+              if (action === 'remove-option') {
+                if (q.options.length <= 1) {
+                  message = 'A question must have at least one option';
+                  return q;
+                }
+                message = 'Option removed';
+                return {
+                  ...q,
+                  options: q.options.filter((option) => option.id !== optionId),
+                };
+              }
+              if (action === 'default-selected') {
+                const target = q.options.find((option) => option.id === optionId);
+                const nextSelected = !target?.defaultSelected;
+                message = nextSelected
+                  ? 'Default selected applied'
+                  : 'Default selected cleared';
+                return {
+                  ...q,
+                  options: q.options.map((option) => ({
+                    ...option,
+                    defaultSelected: option.id === optionId ? nextSelected : false,
+                  })),
+                };
+              }
+              return q;
+            }),
+          };
+        })
+      );
+      if (message) toast(message);
+    },
+    [toast]
+  );
+
   const handleBulkEdit = useCallback((sectionId: string, questionId: string) => {
     setBulkEditTarget({ sectionId, questionId });
   }, []);
@@ -2811,6 +2871,61 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
               surveyId: detail.survey.id,
               surveyTitle: detail.editorTitle,
               sections,
+              sectionId: section.id,
+            })
+          );
+          return;
+        }
+        case 'copy':
+          showToast({ message: `${section.title} copied`, variant: 'success' });
+          return;
+        case 'reorder':
+          showToast({ message: `Reorder ${section.title}`, variant: 'info' });
+          return;
+        case 'randomize-questions':
+          showToast({ message: `Randomize questions in ${section.title}`, variant: 'success' });
+          return;
+        case 'looping':
+          setLoopingSectionId(section.id);
+          return;
+        case 'block-flow':
+          setBlockFlowOpen(true);
+          return;
+        case 'delete': {
+          if (sections.length <= 1) {
+            showToast({
+              message: 'A survey must have at least one block',
+              variant: 'error',
+            });
+            return;
+          }
+          setSections((prev) => prev.filter((item) => item.id !== sectionId));
+          setLoopingBySectionId((prev) => {
+            const { [sectionId]: _removed, ...rest } = prev;
+            return rest;
+          });
+          showToast({ message: `${section.title} deleted`, variant: 'success' });
+          return;
+        }
+      }
+    },
+    [detail.editorTitle, detail.survey.id, sections, setBlockFlowOpen, setLoopingSectionId, setSections, showToast]
+  );
+
+  const handleQuestionMenuAction = useCallback(
+    (sectionId: string, questionId: string, action: QuestionMenuAction) => {
+      const section = sections.find((sec) => sec.id === sectionId);
+      const question = section?.questions.find((q) => q.id === questionId);
+      if (!question) return;
+
+      switch (action) {
+        case 'preview': {
+          openSurveyFullPreview(
+            detail.survey.id,
+            buildSurveyFullPreviewSession({
+              surveyId: detail.survey.id,
+              surveyTitle: detail.editorTitle,
+              sections,
               startQuestionId: questionId,
             })
           );
@@ -2861,20 +2976,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
           return;
       }
     },
-    [
-      detail.editorTitle,
-      detail.survey.id,
-      pageBreakBySlotKey,
-      sections,
-      showToast,
-      getMultiPointSettings,
-      getQuestionSettings,
-      getQuestionLogic,
-      buildPreviewFollowUp,
-      openQuestionPreviewTab,
-      getDeepDiveFollowUpSettings,
-      getCaptchaSettings,
-    ]
+    [detail.editorTitle, detail.survey.id, getMultiPointSettings, sections, toast]
   );
 
   const handleConfirmDeleteQuestion = useCallback(() => {
@@ -4774,6 +4876,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                                 onOptionLabelChange={handleOptionLabelChange}
                                 onEditImage={() => toast('Edit image')}
                                 onAddOption={handleAddOption}
+                                onOptionMenuAction={handleAnswerOptionMenuAction}
                                 onBulkEdit={handleBulkEdit}
                               />
                             ) : isImageChooserSelectOne ? (
@@ -4801,6 +4904,7 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
                                 onOptionLabelChange={handleOptionLabelChange}
                                 onEditImage={() => toast('Edit image')}
                                 onAddOption={handleAddOption}
+                                onOptionMenuAction={handleAnswerOptionMenuAction}
                                 onBulkEdit={handleBulkEdit}
                               />
                             ) : isNumericSlider && question.matrix ? (

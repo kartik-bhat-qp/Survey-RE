@@ -85,17 +85,45 @@ function QuestionAnswerBody({
     question.inputKind === 'checkbox' || question.inputKind === 'image-checkbox';
 
   return (
-    <ul className={isImage ? `${styles.imageOptions} options` : 'options'}>
+    <ul className={isImage ? styles.imageOptions : 'options'}>
       {question.options.map((option) => {
         const isChecked = isCheckbox
           ? Array.isArray(selected) && selected.includes(option.id)
           : selected === option.id;
+        const hasImage = Boolean(option.imageSrc);
         return (
           <li
             key={option.id}
-            className={isImage ? `${styles.imageOption} option` : 'option'}
+            className={
+              isImage
+                ? hasImage
+                  ? styles.imageOption
+                  : styles.imageOptionTextOnly
+                : 'option'
+            }
           >
-            <span className="option-control">
+            <button
+              type="button"
+              className={hasImage ? styles.imageOptionMain : styles.imageOptionMainText}
+              onClick={() =>
+                isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id)
+              }
+            >
+              {hasImage ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={option.imageSrc}
+                    alt={option.imageAlt ?? option.label}
+                    className={styles.optionImage}
+                  />
+                  <span className={styles.imageOptionCaption}>{option.label}</span>
+                </>
+              ) : (
+                <span className={styles.imageOptionCaption}>{option.label}</span>
+              )}
+            </button>
+            <span className={styles.imageOptionControl}>
               <input
                 type={isCheckbox ? 'checkbox' : 'radio'}
                 name={`q-${question.id}`}
@@ -105,22 +133,6 @@ function QuestionAnswerBody({
                 }
               />
             </span>
-            <label
-              className={isImage ? styles.imageOptionLabel : 'option-label'}
-              onClick={() =>
-                isCheckbox ? onToggleCheckbox(option.id) : onSelectRadio(option.id)
-              }
-            >
-              {option.imageSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={option.imageSrc}
-                  alt={option.imageAlt ?? option.label}
-                  className={styles.optionImage}
-                />
-              ) : null}
-              <span>{option.label}</span>
-            </label>
           </li>
         );
       })}

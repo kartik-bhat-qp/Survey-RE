@@ -79,7 +79,21 @@
   gap: 0.5rem;
   max-width: 9.5rem;
   min-width: 7rem;
+  position: relative;
   width: 7.5rem;
+}
+
+.optionMenuWrap {
+  position: absolute;
+  right: -0.35rem;
+  top: -0.35rem;
+  z-index: 2;
+}
+
+.option:hover .optionMenuBtn,
+.option:focus-within .optionMenuBtn {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .optionsCompact {

@@ -358,6 +358,8 @@ export interface SurveyQuestionOption {
   /** Image URL for Image Chooser answer options. */
   imageSrc?: string;
   imageAlt?: string;
+  /** When true, this option is pre-selected in the respondent view. */
+  defaultSelected?: boolean;
 }
 
 export type FlexMatrixCellType =
@@ -636,20 +638,26 @@ export const IMAGE_CHOOSER_SAMPLE_IMAGES = [
 ] as const;
 
 export const DEFAULT_IMAGE_CHOOSER_SELECT_ONE_QUESTION_TEXT =
-  'Which of these images best represents how you feel?';
+  'Which one of these images best reflects how you feel about the products and services you use day to day?';
 
 export function createDefaultImageChooserSelectOneOptions(): SurveyQuestionOption[] {
   const ts = Date.now();
-  return IMAGE_CHOOSER_SAMPLE_IMAGES.map((image, index) => ({
-    id: `img-opt-${ts}-${index + 1}`,
-    label: image.label,
-    imageSrc: image.imageSrc,
-    imageAlt: image.imageAlt,
-  }));
+  return [
+    ...IMAGE_CHOOSER_SAMPLE_IMAGES.map((image, index) => ({
+      id: `img-opt-${ts}-${index + 1}`,
+      label: image.label,
+      imageSrc: image.imageSrc,
+      imageAlt: image.imageAlt,
+    })),
+    {
+      id: `img-opt-${ts}-none`,
+      label: 'None of these',
+    },
+  ];
 }
 
 export const DEFAULT_IMAGE_CHOOSER_SELECT_MANY_QUESTION_TEXT =
-  'Which of these images represent how you feel? (Select all that apply)';
+  'Which of these images best reflect how you feel about the products and services you use day to day? (Select all that apply)';
 
 export function createDefaultImageChooserSelectManyOptions(): SurveyQuestionOption[] {
   return createDefaultImageChooserSelectOneOptions();

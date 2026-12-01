@@ -561,7 +561,8 @@ const PREVIEWS: Partial<Record<string, QuestionTypePreviewContent>> = {
     variant: 'image-chooser-select-one',
     headerIcon: 'wm-panorama',
     headerLabel: 'Image Chooser (Select One)',
-    question: 'Which of these images best represents how you feel?',
+    question:
+      'Which one of these images best reflects how you feel about the products and services you use day to day?',
     imageChooserSelectOne: {
       options: [
         {

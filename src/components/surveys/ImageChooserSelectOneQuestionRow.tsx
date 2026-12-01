@@ -4,11 +4,16 @@ import Image from 'next/image';
 import type { SyntheticEvent } from 'react';
 import type { SurveyQuestion, SurveyQuestionOption } from '@/data/mock-survey-detail';
 import { AddOptionHoverControl } from '@/components/surveys/AddOptionHoverControl';
+import {
+  AnswerOptionMenu,
+  type AnswerOptionMenuAction,
+} from '@/components/surveys/AnswerOptionMenu';
 import { QuestionRichTextField } from '@/components/surveys/QuestionRichTextField';
 import { QuestionWorkspaceActions } from '@/components/surveys/QuestionWorkspaceActions';
 import { QuestionWorkspaceFooter } from '@/components/surveys/QuestionWorkspaceFooter';
 import type { QuestionMenuAction } from '@/components/surveys/QuestionOptionsMenu';
 import styles from './ImageChooserSelectOneQuestionRow.module.css';
+import answerMenuStyles from './AnswerOptionMenu.module.css';
 
 function isOtherOptionLabel(label: string): boolean {
   return /^other$/i.test(label.trim());
@@ -49,6 +54,12 @@ export interface ImageChooserSelectOneQuestionRowProps {
     questionId: string,
     kind?: 'option' | 'other' | 'na'
   ) => void;
+  onOptionMenuAction: (
+    sectionId: string,
+    questionId: string,
+    optionId: string,
+    action: AnswerOptionMenuAction
+  ) => void;
   onBulkEdit: (sectionId: string, questionId: string) => void;
 }
 
@@ -57,14 +68,23 @@ function ImageChooserOptionCard({
   compact = false,
   onEditImage,
   onOptionLabelChange,
+  onOptionMenuAction,
 }: {
   option: SurveyQuestionOption;
   compact?: boolean;
   onEditImage: () => void;
   onOptionLabelChange: (label: string) => void;
+  onOptionMenuAction: (action: AnswerOptionMenuAction) => void;
 }) {
   return (
     <li className={`${styles.option} ${compact ? styles.optionCompact : ''}`}>
+      <div className={styles.optionMenuWrap}>
+        <AnswerOptionMenu
+          defaultSelected={Boolean(option.defaultSelected)}
+          onAction={onOptionMenuAction}
+          triggerClassName={`${answerMenuStyles.menuBtn} ${styles.optionMenuBtn}`}
+        />
+      </div>
       <button
         type="button"
         className={styles.imageButton}
@@ -122,6 +142,7 @@ export function ImageChooserSelectOneQuestionRow({
   onOptionLabelChange,
   onEditImage,
   onAddOption,
+  onOptionMenuAction,
   onBulkEdit,
 }: ImageChooserSelectOneQuestionRowProps) {
   return (
@@ -161,6 +182,9 @@ export function ImageChooserSelectOneQuestionRow({
                 onEditImage={() => onEditImage(sectionId, question.id, option.id)}
                 onOptionLabelChange={(label) =>
                   onOptionLabelChange(sectionId, question.id, option.id, label)
+                }
+                onOptionMenuAction={(action) =>
+                  onOptionMenuAction(sectionId, question.id, option.id, action)
                 }
               />
             ))}
