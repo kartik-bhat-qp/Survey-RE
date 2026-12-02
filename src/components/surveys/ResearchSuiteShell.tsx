@@ -7,6 +7,7 @@ import { GlobalFooter } from '@/components/GlobalFooter';
 import { AppHeaderContent } from '@/components/header/AppHeaderContent';
 import { HeaderDataCenter } from '@/components/header/HeaderDataCenter';
 import { SurveyFooterBrandSync } from '@/components/surveys/SurveyFooterBrandSync';
+import { ClientHeaderLogo } from '@/components/surveys/ClientHeaderLogo';
 import { SurveysAppHeaderContent } from '@/components/surveys/SurveysAppHeaderContent';
 import { EssentialsAccountUnderReviewBanner } from '@/components/surveys/EssentialsAccountUnderReviewBanner';
 import { SuspendedAccountGate } from '@/components/surveys/SuspendedAccountGate';
@@ -46,18 +47,21 @@ export function ResearchSuiteShell({ children }: { children: React.ReactNode }) 
         {mounted ? <WuToast /> : null}
         <header className={styles.header}>
           {mounted ? (
-            <WuAppHeader
-              productName="Surveys"
-              categories={MOCK_HEADER_CATEGORIES}
-              brandColor={HEADER_BRAND_COLOR}
-              user={MOCK_HEADER_USER}
-              DataCenter={<HeaderDataCenter />}
-              onLogout={() => showToast({ message: 'Logged out', variant: 'success' })}
-            >
-              <AppHeaderContent>
-                <SurveysAppHeaderContent />
-              </AppHeaderContent>
-            </WuAppHeader>
+            <>
+              <ClientHeaderLogo />
+              <WuAppHeader
+                productName="Surveys"
+                categories={MOCK_HEADER_CATEGORIES}
+                brandColor={HEADER_BRAND_COLOR}
+                user={MOCK_HEADER_USER}
+                DataCenter={<HeaderDataCenter />}
+                onLogout={() => showToast({ message: 'Logged out', variant: 'success' })}
+              >
+                <AppHeaderContent>
+                  <SurveysAppHeaderContent />
+                </AppHeaderContent>
+              </WuAppHeader>
+            </>
           ) : (
             <div className={styles.headerPlaceholder} aria-hidden />
           )}

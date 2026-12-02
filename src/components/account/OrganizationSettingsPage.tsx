@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { AdminSettingsModal } from '@/components/account/AdminSettingsModal';
 import { UpdateCompanySettingsModal } from '@/components/account/UpdateCompanySettingsModal';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import {
+  ADMIN_SETTINGS_STORAGE_KEY,
+  DEFAULT_ADMIN_SETTINGS,
   DEFAULT_COMPANY_SETTINGS,
   GLOBAL_THEME_OPTIONS,
   ORGANIZATION_ID,
@@ -14,7 +17,10 @@ import {
   ORGANIZATION_SETTINGS_ACTIONS,
   WELCOME_EMAIL_TOOLTIP,
   companySettingsOption,
+  normalizeAdminSettings,
   normalizeCompanySettings,
+  publishAdminSettings,
+  type AdminSettingsDraft,
   type CompanySettingsDraft,
   type OrganizationSettingField,
   type OrganizationSettingsSection,
@@ -52,6 +58,12 @@ export function OrganizationSettingsPage() {
   const { showToast } = useWuShowToast();
   const [section, setSection] = useState<OrganizationSettingsSection>('settings');
   const [companySettingsOpen, setCompanySettingsOpen] = useState(false);
+  const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
+  const [adminSettingsRaw, setAdminSettings] = usePersistedState<AdminSettingsDraft>(
+    ADMIN_SETTINGS_STORAGE_KEY,
+    DEFAULT_ADMIN_SETTINGS
+  );
+  const adminSettings = normalizeAdminSettings(adminSettingsRaw);
   const [companySettingsRaw, setCompanySettings] = usePersistedState<CompanySettingsDraft>(
     'organization-company-settings',
     DEFAULT_COMPANY_SETTINGS
@@ -94,6 +106,14 @@ export function OrganizationSettingsPage() {
     showToast({ message: 'Company settings updated', variant: 'success' });
   }
 
+  function handleSaveAdminSettings(next: AdminSettingsDraft): void {
+    const normalized = normalizeAdminSettings(next);
+    setAdminSettings(normalized);
+    publishAdminSettings(normalized);
+    setAdminSettingsOpen(false);
+    showToast({ message: 'Admin settings updated', variant: 'success' });
+  }
+
   return (
     <div className={styles.page}>
       <div className={styles.toolbar}>
@@ -103,7 +123,8 @@ export function OrganizationSettingsPage() {
         </p>
         <div className={styles.actions}>
           {ORGANIZATION_SETTINGS_ACTIONS.map((action) => {
-            const active = action.id === section;
+            const active =
+              action.id === 'admin-settings' ? adminSettingsOpen : action.id === section;
             return (
               <WuButton
                 key={action.id}
@@ -112,6 +133,10 @@ export function OrganizationSettingsPage() {
                 color={active ? 'primary' : undefined}
                 selected={active}
                 onClick={() => {
+                  if (action.id === 'admin-settings') {
+                    setAdminSettingsOpen(true);
+                    return;
+                  }
                   setSection(action.id);
                   if (action.id === 'settings') setCompanySettingsOpen(true);
                 }}
@@ -163,6 +188,12 @@ export function OrganizationSettingsPage() {
           </p>
         </section>
       )}
+      <AdminSettingsModal
+        open={adminSettingsOpen}
+        draft={adminSettings}
+        onOpenChange={setAdminSettingsOpen}
+        onSave={handleSaveAdminSettings}
+      />
       <UpdateCompanySettingsModal
         open={companySettingsOpen}
         draft={companySettings}

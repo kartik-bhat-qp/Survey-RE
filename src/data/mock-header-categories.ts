@@ -85,7 +85,7 @@ export const MOCK_HEADER_CATEGORIES: IWuAppHeaderMenuItem[] = [
       {
         name: 'Employee Experience',
         icon: 'e315',
-        link: 'https://www.questionpro.com/a/listMyFlashletSurveys.do',
+        link: '/employee-experience',
         active: true,
         logo: `${APP_NAV}/workforce-product.png`,
         order: 1,

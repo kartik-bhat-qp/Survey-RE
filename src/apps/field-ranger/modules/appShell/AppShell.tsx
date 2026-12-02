@@ -13,6 +13,7 @@ import {
   MOCK_HEADER_CATEGORIES,
 } from '@/data/mock-header-categories';
 import { MOCK_HEADER_USER } from '@/data/mock-header-user';
+import { ClientHeaderLogo } from '@/components/surveys/ClientHeaderLogo';
 import { HeaderDataCenter } from '@/components/header/HeaderDataCenter';
 import { useMounted } from '@/hooks/useMounted';
 import { SERVICE_NAME } from '@field-ranger/constants/appConstants';
@@ -122,6 +123,8 @@ export function AppShell() {
       {mounted ? <WuToast /> : null}
       <header className={styles.header}>
         {mounted ? (
+          <>
+          <ClientHeaderLogo />
           <WuAppHeader
             productName={SERVICE_NAME}
             categories={MOCK_HEADER_CATEGORIES}
@@ -130,6 +133,7 @@ export function AppShell() {
             DataCenter={<HeaderDataCenter />}
             onLogout={() => showToast({ message: 'Logged out', variant: 'success' })}
           />
+          </>
         ) : (
           <div className={styles.headerPlaceholder} aria-hidden />
         )}

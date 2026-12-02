@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { ClientHeaderLogo } from '@/components/surveys/ClientHeaderLogo';
 import { AppHeaderBreadcrumb } from '@/components/header/AppHeaderBreadcrumb';
 import { AppHeaderContent } from '@/components/header/AppHeaderContent';
 import { HeaderDataCenter } from '@/components/header/HeaderDataCenter';
@@ -44,6 +45,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       {mounted ? <WuToast /> : null}
       <header className={styles.header}>
         {mounted ? (
+          <>
+          <ClientHeaderLogo />
           <WuAppHeader
             productName={productName}
             categories={MOCK_HEADER_CATEGORIES}
@@ -56,6 +59,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <AppHeaderBreadcrumb />
             </AppHeaderContent>
           </WuAppHeader>
+          </>
         ) : (
           <div className={styles.headerPlaceholder} aria-hidden />
         )}

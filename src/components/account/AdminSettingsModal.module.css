@@ -1,0 +1,173 @@
+.dialog {
+  font-family: 'Fira Sans', sans-serif;
+  max-width: min(56rem, calc(100vw - 1.5rem)) !important;
+  width: 100%;
+}
+
+.appUrl {
+  background: #f4f6f8;
+  max-width: 22rem;
+  width: 100%;
+}
+
+.medium {
+  max-width: 16.5rem;
+  width: 100%;
+}
+
+.pairRow,
+.tripleRow {
+  align-items: center;
+  display: grid;
+  gap: 1.25rem 1.5rem;
+}
+
+.pairRow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0.15rem 0 0.15rem 4.5rem;
+}
+
+.tripleRow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.toggleItem {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.toggleItem span {
+  color: #2c333a;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.banner {
+  align-items: center;
+  background: #e7f3fb;
+  border-left: 4px solid #1b87e6;
+  color: #2c333a;
+  display: flex;
+  font-size: 0.8125rem;
+  font-style: italic;
+  gap: 0.75rem;
+  margin: 0.15rem 0;
+  padding: 0.7rem 0.9rem;
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner strong {
+  font-style: italic;
+  font-weight: 700;
+}
+
+.bannerIcon {
+  color: #1b87e6;
+  font-size: 1.25rem;
+}
+
+.logoPreview {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  height: 32px;
+  object-fit: contain;
+  width: 72px;
+}
+
+.fileName {
+  color: #334155;
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove {
+  background: none;
+  border: none;
+  color: #d32f2f;
+  cursor: pointer;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.8125rem;
+  padding: 0;
+}
+
+.remove:hover,
+.remove:focus-visible {
+  outline: none;
+  text-decoration: underline;
+}
+
+.colorField {
+  align-items: center;
+  display: flex;
+  gap: 0.55rem;
+}
+
+.swatch {
+  background: #fff;
+  border: 1px solid #c5ccd3;
+  height: 2rem;
+  padding: 0.15rem;
+  width: 2.25rem;
+}
+
+.hex {
+  border: 1px solid #c5ccd3;
+  border-radius: 2px;
+  color: #2c333a;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.875rem;
+  padding: 0.4rem 0.55rem;
+  width: 6.5rem;
+}
+
+.hex:focus {
+  border-color: #1b87e6;
+  outline: none;
+}
+
+.rule {
+  border: 0;
+  border-top: 2px solid #e10600;
+  margin: 0.35rem 0 0.15rem;
+}
+
+.walletRow {
+  align-items: center;
+  display: flex;
+  gap: 0.85rem;
+}
+
+.walletLabel {
+  color: #2c333a;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.walletNote {
+  color: #f26b1d;
+  font-size: 0.8125rem;
+  font-style: italic;
+  font-weight: 600;
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .pairRow,
+  .tripleRow {
+    grid-template-columns: 1fr;
+    padding-left: 0;
+  }
+
+  .toggleItem {
+    justify-content: space-between;
+  }
+}

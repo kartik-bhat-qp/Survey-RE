@@ -135,6 +135,113 @@ export const WORKSPACE_URL_SUFFIX = '.questionpro.com';
 export const COBRANDED_LOGO_NOTE =
   'Note: The size of the Co-branded Logo should be 320x72';
 
+export interface OrganizationClientLogo {
+  fileName: string;
+  dataUrl: string;
+}
+
+export const CLIENT_LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+export const CLIENT_LOGO_ACCEPT = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/svg+xml',
+] as const;
+
+export const CLIENT_LOGO_HINT =
+  'PNG, JPG, WEBP, or SVG. Recommended 320 × 72 px. Maximum 2 MB.';
+
+export const ADMIN_SETTINGS_STORAGE_KEY = 'organization-admin-settings';
+
+export const ADMIN_SETTINGS_EVENT = 'survey-re:admin-settings';
+
+export const ADMIN_SETTINGS_ADMINISTRATOR = 'kartik.bhat@questionpro.com';
+
+export const APP_URL_SUFFIX = '.questionpro.com';
+
+export const ADMIN_SETTINGS_REQUIREMENT_NOTE =
+  'Both APP URL and Branding Type must be set to save changes';
+
+export const BACKGROUND_IMAGE_NOTE =
+  'Note: The size of the background image should be less than 1920x900';
+
+export const WALLET_INFRASTRUCTURE_NOTE =
+  "Note: You won't be able to switch to single wallet infrastructure after this and credits balance will have to be migrated manually.";
+
+export interface AdminSettingsDraft {
+  brandingType: string;
+  appUrl: string;
+  loginPortal: boolean;
+  signupsFromPortal: boolean;
+  emailDomain: string;
+  subAccountLicense: string;
+  signUpButtonText: string;
+  signUpWelcomeMessage: string;
+  disableQuestionProHeader: boolean;
+  disableQuestionProFooter: boolean;
+  disableQuestionProLogo: boolean;
+  backgroundImage: string;
+  backgroundFileName: string;
+  themeColor: string;
+  welcomeHtml: string;
+  disableElasticsearch: boolean;
+  disableScripts: boolean;
+  legacyReports: boolean;
+  multipleWalletInfrastructure: boolean;
+}
+
+export const DEFAULT_ADMIN_SETTINGS: AdminSettingsDraft = {
+  brandingType: 'co-branding',
+  appUrl: 'https://productteam26',
+  loginPortal: true,
+  signupsFromPortal: false,
+  emailDomain: 'kartikbhat.com',
+  subAccountLicense: 'essentials-200',
+  signUpButtonText: '',
+  signUpWelcomeMessage: '',
+  disableQuestionProHeader: false,
+  disableQuestionProFooter: false,
+  disableQuestionProLogo: false,
+  backgroundImage: '',
+  backgroundFileName: '',
+  themeColor: '#0095dc',
+  welcomeHtml: '',
+  disableElasticsearch: false,
+  disableScripts: false,
+  legacyReports: false,
+  multipleWalletInfrastructure: true,
+};
+
+export const BRANDING_TYPE_OPTIONS: CompanySettingsOption[] = [
+  { value: 'co-branding', label: 'Co-Branding' },
+  { value: 'questionpro', label: 'QuestionPro' },
+  { value: 'custom', label: 'Custom' },
+];
+
+export const SUB_ACCOUNT_LICENSE_OPTIONS: CompanySettingsOption[] = [
+  { value: 'essentials-200', label: 'Essentials - 200' },
+  { value: 'advanced-500', label: 'Advanced - 500' },
+  { value: 'team-1000', label: 'Team - 1,000' },
+];
+
+export const BACKGROUND_IMAGE_OPTIONS: CompanySettingsOption[] = [
+  { value: '', label: '-- Select --' },
+  { value: 'default', label: 'Default' },
+  { value: 'workspace', label: 'Workspace' },
+];
+
+export function normalizeAdminSettings(
+  value: Partial<AdminSettingsDraft> | null | undefined
+): AdminSettingsDraft {
+  return { ...DEFAULT_ADMIN_SETTINGS, ...value };
+}
+
+export function publishAdminSettings(next: AdminSettingsDraft): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(ADMIN_SETTINGS_EVENT, { detail: next }));
+}
+
 export const UPDATE_COMPANY_SETTINGS_TOOLTIP =
   'Organization defaults used for branding, new surveys, and reports.';
 

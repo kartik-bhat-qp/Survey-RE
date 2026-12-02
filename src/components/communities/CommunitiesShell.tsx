@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { ClientHeaderLogo } from '@/components/surveys/ClientHeaderLogo';
 import { CommunityHeaderBreadcrumb } from '@/components/communities/CommunityHeaderBreadcrumb';
 import { AppHeaderContent } from '@/components/header/AppHeaderContent';
 import { GlobalFooter } from '@/components/GlobalFooter';
@@ -37,6 +38,8 @@ export function CommunitiesShell({ children }: { children: React.ReactNode }) {
       {mounted ? <WuToast /> : null}
       <header className={styles.header}>
         {mounted ? (
+          <>
+          <ClientHeaderLogo />
           <WuAppHeader
             productName="Communities"
             categories={MOCK_HEADER_CATEGORIES}
@@ -51,6 +54,7 @@ export function CommunitiesShell({ children }: { children: React.ReactNode }) {
               </AppHeaderContent>
             ) : null}
           </WuAppHeader>
+          </>
         ) : (
           <div className={styles.headerPlaceholder} aria-hidden />
         )}

@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { ClientHeaderLogo } from '@/components/surveys/ClientHeaderLogo';
 import { AppHeaderContent } from '@/components/header/AppHeaderContent';
 import { HeaderDataCenter } from '@/components/header/HeaderDataCenter';
 import { GlobalFooter } from '@/components/GlobalFooter';
@@ -38,6 +39,8 @@ export function IntegrityShell({ children }: { children: React.ReactNode }) {
       {mounted ? <WuToast /> : null}
       <header className={styles.header}>
         {mounted ? (
+          <>
+          <ClientHeaderLogo />
           <WuAppHeader
             productName="Integrity"
             categories={MOCK_HEADER_CATEGORIES}
@@ -50,6 +53,7 @@ export function IntegrityShell({ children }: { children: React.ReactNode }) {
               <IntegrityBreadcrumb />
             </AppHeaderContent>
           </WuAppHeader>
+          </>
         ) : (
           <div className={styles.headerPlaceholder} aria-hidden />
         )}
