@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { format } from 'date-fns';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import {
   EMPLOYEE_EXPERIENCE_WORKFORCE,
@@ -41,7 +40,13 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ];
 
 function formatStudyDate(value: string): string {
-  return format(new Date(`${value}T00:00:00`), 'MMM dd yyyy');
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+  })
+    .format(new Date(`${value}T00:00:00`))
+    .replace(',', '');
 }
 
 export function EmployeeExperienceStudies() {
