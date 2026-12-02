@@ -307,10 +307,8 @@ export function ProjectLayout() {
               <MetaPill>{dateRange}</MetaPill>
             ) : null}
             {endMeta ? (
-              <MetaPill>
-                <span className={endMeta.overdue ? styles.dateMetaOverdue : undefined}>
-                  {endMeta.text}
-                </span>
+              <MetaPill color={endMeta.overdue ? 'danger' : undefined}>
+                {endMeta.text}
               </MetaPill>
             ) : null}
           </div>
@@ -333,15 +331,9 @@ export function ProjectLayout() {
         {isManager ? (
           <div className={styles.headerRight}>
             <div className={styles.actionRow}>
-              <div className={styles.syncBlock}>
-                <WuButton variant="link" disabled={syncing} onClick={handleSync}>
-                  {syncing ? 'Syncing...' : 'Sync Responses'}
-                </WuButton>
-                <div className={styles.syncMeta}>
-                  Last synced:{' '}
-                  {project.lastSyncedAt ? formatRelativeTime(project.lastSyncedAt) : 'Never'}
-                </div>
-              </div>
+              <WuButton variant="outlined" disabled={syncing} onClick={handleSync}>
+                {syncing ? 'Syncing...' : 'Sync Responses'}
+              </WuButton>
               <WuButton variant="outlined" onClick={() => setEditOpen(true)}>
                 Edit Project
               </WuButton>
@@ -350,6 +342,12 @@ export function ProjectLayout() {
                   Resume
                 </WuButton>
               ) : null}
+            </div>
+            <div className={styles.syncMeta} aria-live="polite">
+              Last synced{' '}
+              <span className={styles.syncMetaValue}>
+                {project.lastSyncedAt ? formatRelativeTime(project.lastSyncedAt) : 'Never'}
+              </span>
             </div>
           </div>
         ) : null}
@@ -364,61 +362,84 @@ export function ProjectLayout() {
       </div>
 
       {editOpen ? (
-        <WuModal open={editOpen} onOpenChange={setEditOpen} variant="action" size="md">
+        <WuModal
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          color="primary"
+          size="lg"
+          maxWidth={720}
+        >
           <WuModalHeader>Edit Project</WuModalHeader>
           <WuModalContent>
-            <WuFormGroup
-              Label={<WuLabel>Project Name</WuLabel>}
-              Input={
-                <WuInput
-                  variant="outlined"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+            <div className={styles.editForm}>
+              <WuFormGroup
+                Label={<WuLabel>Project Name</WuLabel>}
+                Input={
+                  <WuInput
+                    variant="outlined"
+                    value={editForm.name}
+                    onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                  />
+                }
+              />
+              <WuFormGroup
+                Label={<WuLabel>Description</WuLabel>}
+                Input={
+                  <WuTextarea
+                    value={editForm.description}
+                    onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                    rows={3}
+                  />
+                }
+              />
+              <div className={styles.editFormRow}>
+                <WuFormGroup
+                  Label={<WuLabel>Start Date</WuLabel>}
+                  Input={
+                    <WuInput
+                      type="date"
+                      variant="outlined"
+                      value={editForm.startDate}
+                      onChange={(e) => setEditForm((f) => ({ ...f, startDate: e.target.value }))}
+                    />
+                  }
                 />
-              }
-            />
-            <WuFormGroup
-              Label={<WuLabel>Description</WuLabel>}
-              Input={
-                <WuTextarea
-                  value={editForm.description}
-                  onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-                  rows={4}
+                <WuFormGroup
+                  Label={<WuLabel>End Date</WuLabel>}
+                  Input={
+                    <WuInput
+                      type="date"
+                      variant="outlined"
+                      value={editForm.endDate}
+                      min={editForm.startDate || undefined}
+                      onChange={(e) => setEditForm((f) => ({ ...f, endDate: e.target.value }))}
+                    />
+                  }
                 />
-              }
-            />
-            <WuFormGroup
-              Label={<WuLabel>Start Date</WuLabel>}
-              Input={
-                <WuInput
-                  type="date"
-                  variant="outlined"
-                  value={editForm.startDate}
-                  onChange={(e) => setEditForm((f) => ({ ...f, startDate: e.target.value }))}
-                />
-              }
-            />
-            <WuFormGroup
-              Label={<WuLabel>End Date</WuLabel>}
-              Input={
-                <WuInput
-                  type="date"
-                  variant="outlined"
-                  value={editForm.endDate}
-                  min={editForm.startDate || undefined}
-                  onChange={(e) => setEditForm((f) => ({ ...f, endDate: e.target.value }))}
-                />
-              }
-            />
-            <div className={styles.lockedBlock}>
-              <p className={styles.lockedTitle}>Locked settings</p>
-              <div className={styles.lockedRow}>
-                <span>Study type</span>
-                <span>{studyTypeLabel(project.studyType)}</span>
               </div>
-              <div className={styles.lockedRow}>
-                <span>Collection mode</span>
-                <span>{collectionModeLabel(project.collectionMode)}</span>
+              <div className={styles.editFormRow}>
+                <WuFormGroup
+                  Label={<WuLabel>Study type</WuLabel>}
+                  Input={
+                    <WuInput
+                      variant="outlined"
+                      value={studyTypeLabel(project.studyType)}
+                      readonly
+                      aria-readonly="true"
+                    />
+                  }
+                />
+                <WuFormGroup
+                  Label={<WuLabel>Collection mode</WuLabel>}
+                  Input={
+                    <WuInput
+                      variant="outlined"
+                      value={collectionModeLabel(project.collectionMode)}
+                      readonly
+                      aria-readonly="true"
+                    />
+                  }
+                />
               </div>
             </div>
           </WuModalContent>

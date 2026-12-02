@@ -9,6 +9,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: start;
 }
 
 .actionsCard {
@@ -53,6 +54,7 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 24px;
+  align-items: start;
 }
 
 @media (max-width: 1200px) {
@@ -167,9 +169,14 @@
 }
 
 .tableWrap {
-  border: 1px solid var(--fr-gray-200);
-  border-radius: var(--fr-card-radius);
-  overflow: hidden;
+  background: #fff;
+  overflow: auto;
+  width: 100%;
+}
+
+.tableWrap :global(table) {
+  width: 100%;
+  table-layout: fixed;
 }
 
 .agentCell {

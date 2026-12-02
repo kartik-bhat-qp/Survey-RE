@@ -9,13 +9,11 @@ import { ConfirmModal } from '@field-ranger/components/shared/ConfirmModal';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { PageContainer } from '@field-ranger/components/shared/PageContainer';
 import { SkeletonBar } from '@field-ranger/components/shared/SkeletonBar';
-import { StatusBadge } from '@field-ranger/components/shared/StatusBadge';
-import { TypeChip } from '@field-ranger/components/shared/TypeChip';
 import { useWickUILib } from '@/components/ui/useWickUILib';
 import { delay, mutate } from '@field-ranger/data/mock-store';
 import { useFrPageClass } from '@field-ranger/hooks/useFrBodyClass';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
-import type { Agent, Project, StudyType } from '@field-ranger/types/models';
+import type { Agent, Project, ProjectStatus } from '@field-ranger/types/models';
 
 import styles from './ProjectsScreen.module.css';
 
@@ -27,23 +25,52 @@ function contactCountForProject(projectId: string, contacts: { projectId: string
   return contacts.filter((c) => c.projectId === projectId).length;
 }
 
-function studyTypeSubLabel(type: StudyType): string {
-  return type === 'SINGLE' ? 'Single survey' : 'Longitudinal';
+function dashIfEmpty(value: number): string {
+  return value > 0 ? String(value) : '—';
 }
 
+/** Matches Surveys list date rhythm: "May 29 2026" */
 function formatLastUpdated(value: string): string {
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  }).format(new Date(value));
+  })
+    .format(new Date(value))
+    .replace(',', '');
 }
 
-function dashIfEmpty(value: number): string {
-  return value > 0 ? String(value) : '—';
+function statusLabel(status: ProjectStatus): string {
+  switch (status) {
+    case 'ACTIVE':
+      return 'Active';
+    case 'DRAFT':
+      return 'Draft';
+    case 'PAUSED':
+      return 'Paused';
+    case 'COMPLETED':
+      return 'Completed';
+    default:
+      return status;
+  }
+}
+
+/** WickUI WuChip color tokens: success | warning | danger */
+function statusChipColor(
+  status: ProjectStatus,
+): 'success' | 'warning' | 'danger' | undefined {
+  switch (status) {
+    case 'ACTIVE':
+      return 'success';
+    case 'DRAFT':
+      return 'warning';
+    case 'PAUSED':
+      return 'danger';
+    case 'COMPLETED':
+      return undefined;
+    default:
+      return 'warning';
+  }
 }
 
 type DeleteTarget =
@@ -92,7 +119,9 @@ export function ProjectsScreen() {
     const term = search.trim().toLowerCase();
     if (!term) return roleScopedProjects;
     return roleScopedProjects.filter((p) => {
-      const haystack = [p.name, p.description, p.questionproSurveyName ?? ''].join(' ').toLowerCase();
+      const haystack = [p.name, p.description, p.questionproSurveyName ?? '']
+        .join(' ')
+        .toLowerCase();
       return haystack.includes(term);
     });
   }, [roleScopedProjects, search]);
@@ -103,8 +132,7 @@ export function ProjectsScreen() {
         navigate(`/projects/create?draft=${project.id}`);
         return;
       }
-      const tab = isQc ? 'review' : 'overview';
-      navigate(`/projects/${project.id}/${tab}`);
+      navigate(`/projects/${project.id}/${isQc ? 'review' : 'overview'}`);
     },
     [navigate, isQc],
   );
@@ -141,166 +169,166 @@ export function ProjectsScreen() {
     };
   }, [isManager, onRowSelect, selectedRows]);
 
-  const columns = useMemo(
-    () =>
-      [
+  const columns = useMemo(() => {
+    if (!wick) return [] as IWuTableColumnDef<Project>[];
+    const { WuChip } = wick;
+
+    return [
       {
         accessorKey: 'name',
-        header: 'Project Name',
-        size: 260,
-        minSize: 180,
+        header: 'Project',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 360,
+        minSize: 240,
         cell: ({ row }) => {
           const project = row.original;
           const muted = project.status === 'DRAFT' || project.status === 'PAUSED';
           return (
-            <div
-              role="button"
-              tabIndex={0}
-              className={styles.projectNameCell}
+            <button
+              type="button"
+              className={`${styles.projectName} ${muted ? styles.projectNameMuted : ''}`}
               onClick={() => openProject(project)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') openProject(project);
-              }}
             >
-              <div className={`${styles.projectName} ${muted ? styles.projectNameMuted : ''}`}>
-                {project.name}
-              </div>
-              <div className={styles.projectSub}>{studyTypeSubLabel(project.studyType)}</div>
-            </div>
+              {project.name}
+            </button>
           );
         },
       },
       {
-        id: 'type',
-        header: 'Type',
-        size: 96,
-        minSize: 80,
+        accessorKey: 'updatedAt',
+        header: 'Last Updated',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 130,
+        minSize: 120,
+        maxSize: 140,
         cell: ({ row }) => (
-          <div
-            role="presentation"
-            className={`${styles.rowCell} ${styles.chipCell}`}
-            onClick={() => openProject(row.original)}
-          >
-            <TypeChip mode={row.original.collectionMode} />
-          </div>
+          <span className={styles.lastUpdated}>
+            {formatLastUpdated(row.original.updatedAt)}
+          </span>
         ),
       },
       {
-        id: 'contacts',
-        header: () => <span className={styles.centerHeader}>Contacts</span>,
-        size: 88,
-        minSize: 72,
-        cellAlign: 'center' as const,
-        headerAlign: 'center' as const,
+        id: 'type',
+        accessorKey: 'collectionMode',
+        header: 'Type',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 100,
+        minSize: 90,
+        maxSize: 110,
         cell: ({ row }) => (
-          <div
-            role="presentation"
-            className={styles.numericCell}
-            onClick={() => openProject(row.original)}
-          >
+          <span className={styles.typeText}>
+            {row.original.collectionMode === 'OPEN' ? 'Open' : 'Assigned'}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 120,
+        minSize: 110,
+        maxSize: 130,
+        cell: ({ row }) => {
+          const color = statusChipColor(row.original.status);
+          return (
+            <WuChip
+              size="md"
+              color={color}
+              variant={color ? 'primary' : 'secondary'}
+              title={statusLabel(row.original.status)}
+            >
+              {statusLabel(row.original.status)}
+            </WuChip>
+          );
+        },
+      },
+      {
+        id: 'contacts',
+        accessorFn: (row: Project) =>
+          row.collectionMode === 'ASSIGNED'
+            ? contactCountForProject(row.id, contacts)
+            : -1,
+        header: 'Contacts',
+        enableSorting: true,
+        cellAlign: 'right' as const,
+        headerAlign: 'right' as const,
+        size: 100,
+        minSize: 90,
+        maxSize: 110,
+        cell: ({ row }) => (
+          <span className={styles.metricValue}>
             {row.original.collectionMode === 'ASSIGNED'
               ? dashIfEmpty(contactCountForProject(row.original.id, contacts))
               : '—'}
-          </div>
+          </span>
         ),
       },
       {
         accessorKey: 'agentCount',
-        header: () => <span className={styles.centerHeader}>Agents</span>,
-        size: 80,
-        minSize: 64,
-        cellAlign: 'center' as const,
-        headerAlign: 'center' as const,
+        header: 'Agents',
+        enableSorting: true,
+        cellAlign: 'right' as const,
+        headerAlign: 'right' as const,
+        size: 90,
+        minSize: 80,
+        maxSize: 100,
         cell: ({ row }) => (
-          <div
-            role="presentation"
-            className={styles.numericCell}
-            onClick={() => openProject(row.original)}
-          >
-            {dashIfEmpty(row.original.agentCount)}
-          </div>
+          <span className={styles.metricValue}>{dashIfEmpty(row.original.agentCount)}</span>
         ),
       },
       {
         accessorKey: 'completedSubmissionCount',
-        header: () => <span className={styles.centerHeader}>Submissions</span>,
-        size: 104,
-        minSize: 88,
-        cellAlign: 'center' as const,
-        headerAlign: 'center' as const,
+        header: 'Submissions',
+        enableSorting: true,
+        cellAlign: 'right' as const,
+        headerAlign: 'right' as const,
+        size: 110,
+        minSize: 100,
+        maxSize: 120,
         cell: ({ row }) => (
-          <div
-            role="presentation"
-            className={styles.numericCell}
-            onClick={() => openProject(row.original)}
-          >
+          <span className={styles.metricValue}>
             {dashIfEmpty(row.original.completedSubmissionCount)}
-          </div>
-        ),
-      },
-      {
-        id: 'status',
-        header: 'Status',
-        size: 100,
-        minSize: 84,
-        cell: ({ row }) => (
-          <div
-            role="presentation"
-            className={`${styles.rowCell} ${styles.chipCell}`}
-            onClick={() => openProject(row.original)}
-          >
-            <StatusBadge status={row.original.status} />
-          </div>
-        ),
-      },
-      {
-        id: 'updated',
-        header: 'Last Updated',
-        size: 168,
-        minSize: 140,
-        cell: ({ row }) => (
-          <div
-            role="presentation"
-            className={styles.rowCell}
-            onClick={() => openProject(row.original)}
-          >
-            <span className={styles.lastUpdated}>
-              {formatLastUpdated(row.original.updatedAt)}
-            </span>
-          </div>
+          </span>
         ),
       },
       ...(isManager
         ? [
             {
-              id: 'delete',
-              header: '',
-              size: 52,
-              minSize: 52,
-              maxSize: 52,
+              id: 'actions',
+              accessorKey: 'id',
+              header: 'Actions',
               enableSorting: false,
-              enableResizing: false,
+              cellAlign: 'center' as const,
+              headerAlign: 'center' as const,
+              size: 64,
+              minSize: 56,
+              maxSize: 72,
               cell: ({ row }: { row: { original: Project } }) => (
-                <div className={styles.deleteCell}>
-                  <button
-                    type="button"
-                    className={styles.deleteBtn}
-                    aria-label={`Delete ${row.original.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget({ mode: 'single', project: row.original });
-                    }}
-                  >
-                    <span className="wm-delete" aria-hidden />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className={styles.deleteBtn}
+                  aria-label={`Delete ${row.original.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteTarget({ mode: 'single', project: row.original });
+                  }}
+                >
+                  <span className="wm-delete" aria-hidden />
+                </button>
               ),
             },
           ]
         : []),
-      ] as IWuTableColumnDef<Project>[],
-    [contacts, isManager, openProject],
-  );
+    ] as IWuTableColumnDef<Project>[];
+  }, [contacts, isManager, openProject, wick]);
 
   const deleteDescription = useMemo(() => {
     if (!deleteTarget) return '';
@@ -356,38 +384,39 @@ export function ProjectsScreen() {
   return (
     <PageContainer>
       <div className={styles.pageHeader}>
-        <h1 className={styles.pageTitle}>Projects</h1>
-        <p className={styles.pageSubtitle}>
-          Create and manage offline data collection projects.
-        </p>
-      </div>
-
-      <div className={styles.toolbar}>
-        <div className={styles.toolbarLeft}>
-          <WuInput
-            className={styles.searchInput}
-            variant="outlined"
-            placeholder="Search projects..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            Icon={<span className="wm-search" aria-hidden />}
-            iconPosition="left"
-          />
-          {search.trim() ? (
-            <button type="button" className={styles.clearSearch} onClick={() => setSearch('')}>
-              Clear search
-            </button>
-          ) : null}
+        <div className={styles.pageHeaderText}>
+          <h1 className={styles.pageTitle}>Projects</h1>
+          <p className={styles.pageSubtitle}>
+            Create and manage offline data collection projects.
+          </p>
         </div>
         {isManager ? (
           <WuButton
             variant="primary"
-            Icon={<span aria-hidden>+</span>}
+            Icon={<span className="wm-add" aria-hidden />}
             onClick={() => navigate('/projects/create')}
           >
             Create Project
           </WuButton>
         ) : null}
+      </div>
+
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarStart}>
+          <h2 className={styles.sectionTitle}>Your projects</h2>
+        </div>
+        <div className={styles.toolbarEnd}>
+          <div className={styles.searchWrap}>
+            <WuInput
+              variant="outlined"
+              placeholder="Search projects"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              Icon={<span className="wm-search" aria-hidden />}
+              iconPosition="left"
+            />
+          </div>
+        </div>
       </div>
 
       {isManager && selectedRows.length > 0 ? (
@@ -407,8 +436,9 @@ export function ProjectsScreen() {
         <WuTable
           data={filteredProjects as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="bordered"
-          size="compact"
+          variant="unstyled"
+          size="default"
+          tableLayout="fixed"
           sort={{ enabled: true }}
           rowSelection={
             rowSelection

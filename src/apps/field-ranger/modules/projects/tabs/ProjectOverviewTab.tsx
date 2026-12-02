@@ -256,18 +256,6 @@ export function ProjectOverviewTab() {
             accent="purple"
           />
         </div>
-        {isManager ? (
-          <div className={styles.actionsCard}>
-            <h2 className={styles.actionsTitle}>Actions</h2>
-            <button
-              type="button"
-              className={styles.actionLink}
-              onClick={() => navigate(`/projects/${project.id}/agents`)}
-            >
-              Add Agents
-            </button>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -340,13 +328,6 @@ export function ProjectOverviewTab() {
             <button
               type="button"
               className={styles.actionLink}
-              onClick={() => navigate(`/projects/${project.id}/agents`)}
-            >
-              Add Agents
-            </button>
-            <button
-              type="button"
-              className={styles.actionLink}
               onClick={() => navigate(`/projects/${project.id}/contacts`)}
             >
               Add Contacts
@@ -371,7 +352,9 @@ export function ProjectOverviewTab() {
           <WuTable
             data={agentPerformance as unknown[]}
             columns={agentColumns as unknown as IWuTableColumnDef<unknown>[]}
-            variant="bordered"
+            variant="unstyled"
+            size="default"
+            tableLayout="fixed"
             sort={{ enabled: true }}
             NoDataContent={
               <EmptyState title="No agent assignments yet." description="Add agents to this project." />
@@ -420,7 +403,10 @@ export function ProjectOverviewTab() {
             <WuTable
               data={pagedRespondents as unknown[]}
               columns={respondentColumns as unknown as IWuTableColumnDef<unknown>[]}
-              variant="bordered"
+              variant="unstyled"
+              size="default"
+              tableLayout="fixed"
+              sort={{ enabled: true }}
               NoDataContent={
                 <EmptyState
                   title="No contacts yet"

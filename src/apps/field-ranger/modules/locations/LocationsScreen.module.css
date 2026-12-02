@@ -14,9 +14,14 @@
 }
 
 .tableWrap {
-  border: 1px solid var(--fr-gray-200);
-  border-radius: var(--fr-card-radius);
-  overflow: hidden;
+  background: #fff;
+  overflow: auto;
+  width: 100%;
+}
+
+.tableWrap :global(table) {
+  width: 100%;
+  table-layout: fixed;
 }
 
 .coordsLink {

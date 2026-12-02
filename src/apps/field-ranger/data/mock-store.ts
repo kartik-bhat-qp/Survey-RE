@@ -2,6 +2,7 @@ import {
   CREATE_PROJECT_STORAGE_KEY,
   DEV_ROLE_STORAGE_KEY,
 } from '@field-ranger/constants/appConstants';
+import { AGENT_AVATAR_COLOR } from '@field-ranger/lib/agentDisplay';
 import type {
   Agent,
   AgentActivity,
@@ -39,17 +40,6 @@ function isoDaysAgo(days: number, hours = 0): string {
   d.setUTCHours(d.getUTCHours() - hours);
   return d.toISOString();
 }
-
-const AGENT_COLORS = [
-  '#6366f1',
-  '#0ea5e9',
-  '#22c55e',
-  '#f59e0b',
-  '#ec4899',
-  '#8b5cf6',
-  '#14b8a6',
-  '#ef4444',
-];
 
 const PUNE_LOCATIONS: Location[] = [
   {
@@ -116,7 +106,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(120),
     organization: 'Maharashtra Field Research',
-    color: AGENT_COLORS[0],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-2', 'prj-3', 'prj-5'],
     device: {
       model: 'Samsung Galaxy A54',
@@ -138,7 +128,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(200),
     organization: 'Maharashtra Field Research',
-    color: AGENT_COLORS[1],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-3', 'prj-4'],
     device: {
       model: 'iPhone 14',
@@ -160,7 +150,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(90),
     organization: 'Pune Insight Collectors',
-    color: AGENT_COLORS[2],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-2', 'prj-5'],
   },
   {
@@ -174,7 +164,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(150),
     organization: 'Pune Insight Collectors',
-    color: AGENT_COLORS[3],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-3', 'prj-4'],
   },
   {
@@ -188,7 +178,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: null,
     organization: 'Western Fields Agency',
-    color: AGENT_COLORS[4],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-1'],
   },
   {
@@ -202,7 +192,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'FAILED',
     joinedAt: null,
     organization: 'Western Fields Agency',
-    color: AGENT_COLORS[5],
+    color: AGENT_AVATAR_COLOR,
     projectIds: [],
   },
   {
@@ -216,7 +206,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(300),
     organization: 'Maharashtra Field Research',
-    color: AGENT_COLORS[6],
+    color: AGENT_AVATAR_COLOR,
     projectIds: [],
   },
   {
@@ -230,7 +220,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(80),
     organization: 'Deccan Survey Partners',
-    color: AGENT_COLORS[7],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-3'],
   },
   {
@@ -244,7 +234,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(60),
     organization: 'Pune Insight Collectors',
-    color: AGENT_COLORS[0],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-3', 'prj-4'],
   },
   {
@@ -258,7 +248,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'NOT_SENT',
     joinedAt: null,
     organization: 'Deccan Survey Partners',
-    color: AGENT_COLORS[1],
+    color: AGENT_AVATAR_COLOR,
     projectIds: [],
   },
   {
@@ -272,7 +262,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(30),
     organization: 'Western Fields Agency',
-    color: AGENT_COLORS[2],
+    color: AGENT_AVATAR_COLOR,
     projectIds: ['prj-4', 'prj-5'],
   },
   {
@@ -286,7 +276,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: isoDaysAgo(400),
     organization: 'Maharashtra Field Research',
-    color: AGENT_COLORS[3],
+    color: AGENT_AVATAR_COLOR,
     projectIds: [],
   },
   {
@@ -300,7 +290,7 @@ const AGENTS: Agent[] = [
     inviteStatus: 'SENT',
     joinedAt: null,
     organization: 'Deccan Survey Partners',
-    color: AGENT_COLORS[4],
+    color: AGENT_AVATAR_COLOR,
     projectIds: [],
   },
 ]
@@ -925,7 +915,7 @@ export function mutate(recipe: (draft: FieldRangerMockState) => void): void {
 
 export function addAgent(input: NewAgentInput, qpSyncFailed = false): Agent {
   const id = nextAgentId(state.agents);
-  const color = AGENT_COLORS[state.agents.length % AGENT_COLORS.length];
+  const color = AGENT_AVATAR_COLOR;
   const agent: Agent = {
     id,
     name: input.name.trim(),

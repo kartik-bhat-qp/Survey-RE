@@ -230,7 +230,10 @@ export function MyProjectScreen() {
         <WuTable
           data={responses as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="bordered"
+          variant="unstyled"
+          size="default"
+          tableLayout="fixed"
+          sort={{ enabled: true }}
           NoDataContent={
             <EmptyState title="No responses yet. They appear here once the app syncs them." />
           }

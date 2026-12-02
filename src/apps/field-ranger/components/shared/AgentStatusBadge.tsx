@@ -1,8 +1,7 @@
 'use client';
 
+import { useWickUILib } from '@/components/ui/useWickUILib';
 import type { AgentStatus } from '@field-ranger/types/models';
-
-import styles from './AgentStatusBadge.module.css';
 
 const LABELS: Record<AgentStatus, string> = {
   ACTIVE: 'Active',
@@ -10,17 +9,39 @@ const LABELS: Record<AgentStatus, string> = {
   DEACTIVATED: 'Deactivated',
 };
 
+/** WickUI WuChip colors: success | warning | danger */
+function statusChipColor(
+  status: AgentStatus,
+): 'success' | 'warning' | 'danger' | undefined {
+  switch (status) {
+    case 'ACTIVE':
+      return 'success';
+    case 'INVITED':
+      return 'warning';
+    case 'DEACTIVATED':
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
 interface AgentStatusBadgeProps {
   status: AgentStatus;
 }
 
 export function AgentStatusBadge({ status }: AgentStatusBadgeProps) {
-  const tone =
-    status === 'ACTIVE'
-      ? styles.active
-      : status === 'INVITED'
-        ? styles.invited
-        : styles.deactivated;
+  const wick = useWickUILib();
+  const label = LABELS[status];
+  const color = statusChipColor(status);
 
-  return <span className={`${styles.badge} ${tone}`}>{LABELS[status]}</span>;
+  if (!wick) {
+    return <span>{label}</span>;
+  }
+
+  const { WuChip } = wick;
+  return (
+    <WuChip size="md" color={color} variant={color ? 'primary' : 'secondary'}>
+      {label}
+    </WuChip>
+  );
 }

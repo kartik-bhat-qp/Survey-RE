@@ -1,40 +1,41 @@
 .card {
-  position: relative;
   background: #fff;
   border: 1px solid var(--fr-gray-200);
-  border-radius: 8px;
-  padding: 20px 20px 18px;
-  overflow: hidden;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .accent {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 48px;
-  height: 4px;
-  border-radius: 0 0 4px 0;
+  width: 40px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  margin-bottom: 12px;
 }
 
 .value {
-  font-size: 32px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--fr-gray-900);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 .label {
   font-size: 14px;
-  font-weight: 600;
-  color: var(--fr-gray-900);
-  margin-top: 6px;
+  font-weight: 500;
+  color: var(--fr-gray-500);
+  margin: 4px 0 0;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fr-gray-500);
-  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--fr-gray-400);
+  margin: 2px 0 0;
 }
 
 .accentIndigo {

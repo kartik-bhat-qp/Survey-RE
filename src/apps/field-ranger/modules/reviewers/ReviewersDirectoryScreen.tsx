@@ -18,7 +18,7 @@ import {
   resendInvitation,
 } from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
-import { agentInitials } from '@field-ranger/lib/agentDisplay';
+import { REVIEWER_AVATAR_COLOR, agentInitials } from '@field-ranger/lib/agentDisplay';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
 import type { Agent, Project } from '@field-ranger/types/models';
 
@@ -246,7 +246,7 @@ export function ReviewersDirectoryScreen() {
                   if (e.key === 'Enter' || e.key === ' ') openProfile(agent);
                 }}
               >
-                <span className={styles.avatar} style={{ backgroundColor: agent.color }}>
+                <span className={styles.avatar} style={{ backgroundColor: REVIEWER_AVATAR_COLOR }}>
                   {agentInitials(agent.name)}
                 </span>
                 <div className={styles.agentText}>
@@ -259,9 +259,14 @@ export function ReviewersDirectoryScreen() {
         },
         {
           id: 'status',
+          accessorKey: 'status',
           header: 'Status',
-          size: 120,
-          minSize: 100,
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 140,
+          minSize: 120,
+          maxSize: 160,
           cell: ({ row }) => {
             const agent = row.original;
             return (
@@ -271,7 +276,9 @@ export function ReviewersDirectoryScreen() {
                   <span className={styles.inviteHint}>Invite not sent</span>
                 ) : null}
                 {agent.inviteStatus === 'FAILED' ? (
-                  <span className={styles.inviteHint}>Invite failed</span>
+                  <span className={`${styles.inviteHint} ${styles.inviteHintError}`}>
+                    Invite failed
+                  </span>
                 ) : null}
               </div>
             );
@@ -280,8 +287,11 @@ export function ReviewersDirectoryScreen() {
         {
           id: 'projects',
           header: 'Assigned projects',
-          size: 220,
-          minSize: 160,
+          enableSorting: false,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 240,
+          minSize: 180,
           cell: ({ row }) => {
             const names = (assignmentMap.get(row.original.id) ?? []).map((p) => p.name);
             return (
@@ -294,8 +304,12 @@ export function ReviewersDirectoryScreen() {
         {
           id: 'pending',
           header: 'Pending review',
+          enableSorting: true,
+          cellAlign: 'right' as const,
+          headerAlign: 'right' as const,
           size: 120,
           minSize: 100,
+          maxSize: 130,
           cell: ({ row }) => {
             const count = pendingByReviewer.get(row.original.id) ?? 0;
             return (
@@ -308,8 +322,12 @@ export function ReviewersDirectoryScreen() {
         {
           id: 'disputes',
           header: 'Open disputes',
+          enableSorting: true,
+          cellAlign: 'right' as const,
+          headerAlign: 'right' as const,
           size: 120,
           minSize: 100,
+          maxSize: 130,
           cell: ({ row }) => {
             const count = openDisputesByReviewer.get(row.original.id) ?? 0;
             return (
@@ -322,8 +340,12 @@ export function ReviewersDirectoryScreen() {
         {
           id: 'lastActive',
           header: 'Last active',
-          size: 120,
-          minSize: 100,
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 130,
+          minSize: 110,
+          maxSize: 150,
           cell: ({ row }) => (
             <span className={styles.lastActive}>
               {row.original.lastActiveAt
@@ -334,11 +356,13 @@ export function ReviewersDirectoryScreen() {
         },
         {
           id: 'actions',
-          header: '',
+          header: 'Actions',
           size: 72,
           minSize: 64,
           maxSize: 80,
           enableSorting: false,
+          cellAlign: 'center' as const,
+          headerAlign: 'center' as const,
           cell: ({ row }) => {
             const agent = row.original;
             if (agent.status === 'DEACTIVATED') return null;
@@ -507,8 +531,9 @@ export function ReviewersDirectoryScreen() {
         <WuTable
           data={filtered as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="bordered"
-          size="compact"
+          variant="unstyled"
+          size="default"
+          tableLayout="fixed"
           sort={{ enabled: true }}
           NoDataContent={emptyState}
         />

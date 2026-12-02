@@ -241,6 +241,10 @@ export function ProjectAgentsTab() {
         <WuTable
           data={rows as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
+          variant="unstyled"
+          size="default"
+          tableLayout="fixed"
+          sort={{ enabled: true }}
           isLoading={false}
         />
       )}

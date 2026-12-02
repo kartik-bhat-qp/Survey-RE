@@ -150,23 +150,14 @@
 }
 
 .tableWrap {
-  border: 1px solid #e5e9ef;
-  border-radius: 6px;
-  overflow: hidden;
+  background: #fff;
+  overflow: auto;
+  width: 100%;
 }
 
-.tableWrap :global(thead th) {
-  font-size: 12px;
-  font-weight: 600;
-  color: #545e6b;
-  background: #f7f8fa;
-  padding: 8px 12px;
-}
-
-.tableWrap :global(td) {
-  font-size: 13px;
-  color: #545e6b;
-  padding: 8px 12px;
+.tableWrap :global(table) {
+  width: 100%;
+  table-layout: fixed;
 }
 
 .projectLink {

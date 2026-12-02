@@ -275,7 +275,9 @@ export function LocationsScreen() {
         <WuTable
           data={activeLocations as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="bordered"
+          variant="unstyled"
+          size="default"
+          tableLayout="fixed"
           sort={{ enabled: true }}
           NoDataContent={
             <EmptyState title="No locations yet. Add the places your agents interview at." />

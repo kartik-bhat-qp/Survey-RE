@@ -252,8 +252,10 @@ export function AgentProfileScreen() {
               <WuTable
                 data={projectRows as unknown[]}
                 columns={projectColumns as unknown as IWuTableColumnDef<unknown>[]}
-                variant="bordered"
-                size="compact"
+                variant="unstyled"
+                size="default"
+                tableLayout="fixed"
+                sort={{ enabled: true }}
                 NoDataContent={<EmptyState title="Not on any project yet." />}
               />
             </div>

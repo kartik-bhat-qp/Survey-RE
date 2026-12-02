@@ -51,16 +51,16 @@ export function MetricCard({
   if (loading) {
     return (
       <div className={styles.card}>
-        <SkeletonBar height={40} width={8} />
-        <SkeletonBar height={28} width="45%" />
-        <SkeletonBar height={16} width="60%" />
+        <SkeletonBar height={8} width={40} />
+        <SkeletonBar height={24} width="40%" />
+        <SkeletonBar height={14} width="55%" />
       </div>
     );
   }
 
   return (
     <div className={styles.card}>
-      <div className={`${styles.accent} ${accentClass[accent]}`} />
+      <div className={`${styles.accent} ${accentClass[accent]}`} aria-hidden />
       <div className={`${styles.value} ${valueToneClass[valueTone] ?? ''}`}>{value}</div>
       <div className={styles.label}>{label}</div>
       {subLabel ? <div className={styles.sub}>{subLabel}</div> : null}

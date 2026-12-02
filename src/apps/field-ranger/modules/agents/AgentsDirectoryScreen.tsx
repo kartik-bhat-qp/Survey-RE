@@ -18,7 +18,12 @@ import {
   resendInvitation,
 } from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
-import { AGENT_ROLE_LABEL, agentInitials } from '@field-ranger/lib/agentDisplay';
+import {
+  AGENT_AVATAR_COLOR,
+  AGENT_ROLE_LABEL,
+  agentInitials,
+  primaryAgentRole,
+} from '@field-ranger/lib/agentDisplay';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
 import type { Agent, AgentOrgRole, AgentStatus } from '@field-ranger/types/models';
 
@@ -35,11 +40,6 @@ const STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
 ];
 
 type AddModalPhase = 'form' | 'syncing' | 'sync_failed' | 'sync_done';
-
-function roleChipClass(role: AgentOrgRole): string {
-  if (role === 'QC_REVIEWER') return `${styles.roleChip} ${styles.roleChipQc}`;
-  return `${styles.roleChip} ${styles.roleChipField}`;
-}
 
 function formatProjectNames(names: string[]): { label: string; title: string } {
   if (names.length === 0) return { label: '—', title: '' };
@@ -70,7 +70,7 @@ export function AgentsDirectoryScreen() {
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPhone, setNewPhone] = useState('');
-  const [newRoles, setNewRoles] = useState<AgentOrgRole[]>(['FIELD_AGENT']);
+  const [newRole, setNewRole] = useState<AgentOrgRole>('FIELD_AGENT');
   const [addBusy, setAddBusy] = useState(false);
 
   useEffect(() => {
@@ -127,17 +127,11 @@ export function AgentsDirectoryScreen() {
     [navigate],
   );
 
-  const toggleRole = (role: AgentOrgRole) => {
-    setNewRoles((prev) =>
-      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
-    );
-  };
-
   const resetAddModal = () => {
     setNewName('');
     setNewEmail('');
     setNewPhone('');
-    setNewRoles(['FIELD_AGENT']);
+    setNewRole('FIELD_AGENT');
     setAddPhase('form');
     setAddBusy(false);
   };
@@ -153,7 +147,7 @@ export function AgentsDirectoryScreen() {
         name: newName,
         email: newEmail,
         phone: newPhone,
-        roles: newRoles.length > 0 ? newRoles : ['FIELD_AGENT'],
+        roles: [newRole],
       },
       qpSyncFailed,
     );
@@ -161,163 +155,171 @@ export function AgentsDirectoryScreen() {
     setAddBusy(false);
   };
 
-  const columns = useMemo(
-    () =>
-      [
-        {
-          id: 'agent',
-          accessorKey: 'name',
-          header: 'Agent',
-          size: 240,
-          minSize: 180,
-          cell: ({ row }) => {
-            const agent = row.original;
-            return (
-              <div
-                role="button"
-                tabIndex={0}
-                className={styles.agentCell}
-                onClick={() => openProfile(agent)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') openProfile(agent);
-                }}
-              >
-                <span className={styles.avatar} style={{ backgroundColor: agent.color }}>
-                  {agentInitials(agent.name)}
-                </span>
-                <div className={styles.agentText}>
-                  <div className={styles.agentName}>{agent.name}</div>
-                  <div className={styles.agentEmail}>{agent.email}</div>
-                </div>
-              </div>
-            );
-          },
-        },
-        {
-          id: 'status',
-          accessorKey: 'status',
-          header: 'Status',
-          size: 130,
-          minSize: 110,
-          cell: ({ row }) => {
-            const agent = row.original;
-            const inviteFailed = agent.inviteStatus === 'FAILED';
-            const inviteNotSent = agent.inviteStatus === 'NOT_SENT';
-            return (
-              <div className={styles.statusCell}>
-                <AgentStatusBadge status={agent.status} />
-                {inviteNotSent ? (
-                  <span className={`${styles.inviteHint} ${styles.inviteHintMuted}`}>
-                    Invite not sent
-                  </span>
-                ) : null}
-                {inviteFailed ? (
-                  <span className={`${styles.inviteHint} ${styles.inviteHintError}`}>
-                    Invite failed
-                  </span>
-                ) : null}
-              </div>
-            );
-          },
-        },
-        {
-          id: 'roles',
-          accessorKey: 'roles',
-          header: 'Role',
-          size: 160,
-          minSize: 130,
-          cell: ({ row }) => (
-            <div className={styles.roleChips}>
-              {row.original.roles.map((role) => (
-                <span key={role} className={roleChipClass(role)}>
-                  {AGENT_ROLE_LABEL[role]}
-                </span>
-              ))}
-            </div>
-          ),
-        },
-        {
-          id: 'projects',
-          accessorKey: 'projectIds',
-          header: 'Projects',
-          size: 190,
-          minSize: 140,
-          cell: ({ row }) => {
-            const names = row.original.projectIds
-              .map((id) => projectNameMap.get(id))
-              .filter((name): name is string => Boolean(name));
-            const { label, title } = formatProjectNames(names);
-            return (
-              <span className={styles.projectsCell} title={title || undefined}>
-                {label}
+  const columns = useMemo(() => {
+    if (!wick) return [] as IWuTableColumnDef<Agent>[];
+    const { WuChip } = wick;
+
+    return [
+      {
+        id: 'agent',
+        accessorKey: 'name',
+        header: 'Agent',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 240,
+        minSize: 180,
+        cell: ({ row }) => {
+          const agent = row.original;
+          return (
+            <div
+              role="button"
+              tabIndex={0}
+              className={styles.agentCell}
+              onClick={() => openProfile(agent)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') openProfile(agent);
+              }}
+            >
+              <span className={styles.avatar} style={{ backgroundColor: AGENT_AVATAR_COLOR }}>
+                {agentInitials(agent.name)}
               </span>
-            );
-          },
+              <span className={styles.agentName}>{agent.name}</span>
+            </div>
+          );
         },
-        {
-          id: 'lastSync',
-          accessorKey: 'lastActiveAt',
-          header: 'Last sync',
-          size: 120,
-          minSize: 100,
-          cell: ({ row }) => {
-            const at =
-              row.original.device?.lastSignInAt ?? row.original.lastActiveAt ?? null;
-            return (
-              <span className={styles.lastSync}>{at ? formatRelativeTime(at) : '—'}</span>
-            );
-          },
+      },
+      {
+        accessorKey: 'email',
+        header: 'Email',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 240,
+        minSize: 180,
+        cell: ({ row }) => (
+          <span className={styles.agentEmail}>{row.original.email}</span>
+        ),
+      },
+      {
+        id: 'status',
+        accessorKey: 'status',
+        header: 'Status',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 120,
+        minSize: 100,
+        maxSize: 140,
+        cell: ({ row }) => <AgentStatusBadge status={row.original.status} />,
+      },
+      {
+        id: 'role',
+        accessorKey: 'roles',
+        header: 'Role',
+        enableSorting: false,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 130,
+        minSize: 110,
+        maxSize: 150,
+        cell: ({ row }) => {
+          const role = primaryAgentRole(row.original.roles);
+          return (
+            <WuChip size="md" variant="secondary">
+              {AGENT_ROLE_LABEL[role]}
+            </WuChip>
+          );
         },
-        {
-          id: 'actions',
-          accessorKey: 'id',
-          header: 'Actions',
-          size: 150,
-          minSize: 140,
-          maxSize: 160,
-          enableSorting: false,
-          sticky: 'right' as const,
-          cellAlign: 'right' as const,
-          headerAlign: 'right' as const,
-          cell: ({ row }) => {
-            const agent = row.original;
-            if (agent.status === 'DEACTIVATED') {
-              return <span className={styles.actionsEmpty}>—</span>;
-            }
-            const canResend =
-              agent.status === 'INVITED' || agent.inviteStatus === 'FAILED';
-            return (
-              <div className={styles.rowActions}>
-                {canResend ? (
-                  <button
-                    type="button"
-                    className={styles.rowActionBtn}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      resendInvitation(agent.id);
-                      showToast({ message: 'Invitation resent', variant: 'success' });
-                    }}
-                  >
-                    Resend
-                  </button>
-                ) : null}
+      },
+      {
+        id: 'projects',
+        accessorKey: 'projectIds',
+        header: 'Projects',
+        enableSorting: false,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 220,
+        minSize: 160,
+        cell: ({ row }) => {
+          const names = row.original.projectIds
+            .map((id) => projectNameMap.get(id))
+            .filter((name): name is string => Boolean(name));
+          const { label, title } = formatProjectNames(names);
+          return (
+            <span className={styles.projectsCell} title={title || undefined}>
+              {label}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'lastSync',
+        accessorKey: 'lastActiveAt',
+        header: 'Last sync',
+        enableSorting: true,
+        cellAlign: 'left' as const,
+        headerAlign: 'left' as const,
+        size: 130,
+        minSize: 110,
+        maxSize: 150,
+        cell: ({ row }) => {
+          const at =
+            row.original.device?.lastSignInAt ?? row.original.lastActiveAt ?? null;
+          return (
+            <span className={styles.lastSync}>{at ? formatRelativeTime(at) : '—'}</span>
+          );
+        },
+      },
+      {
+        id: 'actions',
+        accessorKey: 'id',
+        header: 'Actions',
+        size: 150,
+        minSize: 140,
+        maxSize: 160,
+        enableSorting: false,
+        sticky: 'right' as const,
+        cellAlign: 'center' as const,
+        headerAlign: 'center' as const,
+        cell: ({ row }) => {
+          const agent = row.original;
+          if (agent.status === 'DEACTIVATED') {
+            return <span className={styles.actionsEmpty}>—</span>;
+          }
+          const canResend =
+            agent.status === 'INVITED' || agent.inviteStatus === 'FAILED';
+          return (
+            <div className={styles.rowActions}>
+              {canResend ? (
                 <button
                   type="button"
-                  className={`${styles.rowActionBtn} ${styles.rowActionDanger}`}
+                  className={styles.rowActionBtn}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setDeactivateTarget(agent);
+                    resendInvitation(agent.id);
+                    showToast({ message: 'Invitation resent', variant: 'success' });
                   }}
                 >
-                  Deactivate
+                  Resend
                 </button>
-              </div>
-            );
-          },
+              ) : null}
+              <button
+                type="button"
+                className={`${styles.rowActionBtn} ${styles.rowActionDanger}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDeactivateTarget(agent);
+                }}
+              >
+                Deactivate
+              </button>
+            </div>
+          );
         },
-      ] as IWuTableColumnDef<Agent>[],
-    [openProfile, projectNameMap, showToast],
-  );
+      },
+    ] as IWuTableColumnDef<Agent>[];
+  }, [openProfile, projectNameMap, showToast, wick]);
 
   if (loading || !wick) {
     return (
@@ -414,8 +416,8 @@ export function AgentsDirectoryScreen() {
         <WuTable
           data={filteredAgents as unknown[]}
           columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="bordered"
-          size="compact"
+          variant="unstyled"
+          size="default"
           tableLayout="fixed"
           sort={{ enabled: true }}
           NoDataContent={
@@ -496,9 +498,9 @@ export function AgentsDirectoryScreen() {
                         key={role}
                         type="button"
                         className={`${styles.roleToggle} ${
-                          newRoles.includes(role) ? styles.roleToggleOn : ''
+                          newRole === role ? styles.roleToggleOn : ''
                         }`}
-                        onClick={() => toggleRole(role)}
+                        onClick={() => setNewRole(role)}
                       >
                         {AGENT_ROLE_LABEL[role]}
                       </button>

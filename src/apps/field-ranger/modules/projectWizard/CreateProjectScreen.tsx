@@ -1006,6 +1006,10 @@ export function CreateProjectScreen() {
               <WuTable
                 data={filteredAgents as unknown[]}
                 columns={agentColumns as unknown as IWuTableColumnDef<unknown>[]}
+                variant="unstyled"
+                size="default"
+                tableLayout="fixed"
+                sort={{ enabled: true }}
                 rowSelection={agentSelection as unknown as IWuTableRowSelection<unknown>}
                 isLoading={false}
               />
