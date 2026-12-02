@@ -44,7 +44,7 @@ export const MOCK_SURVEY_VERSIONS: SurveyVersion[] = [
     published: true,
     name: 'V2',
     aiSummary:
-      'Since V1, Q8 select-many was added and the Q7 image chooser was updated. Padded answers and auto-submit were introduced on the image and choice questions.',
+      'Since V1, Q3 was added with channel groups, Q4 gained answer instructions, and Q5 was added as a dropdown. Q6 was added as a padded select-one with auto-submit, Q7 image chooser was updated, and Q8 select-many was added.',
     changes: [
       { id: 'c3', action: 'Added', type: 'CHOICE', resource: 'Q8 Select many' },
       { id: 'c4', action: 'Updated', type: 'CHOICE', resource: 'Q7 Image chooser' },
@@ -56,8 +56,6 @@ export const MOCK_SURVEY_VERSIONS: SurveyVersion[] = [
     author: SURVEY_VERSION_AUTHOR,
     authorInitial: 'K',
     published: false,
-    aiSummary:
-      'Since V1, Q6 was added as a padded select-one question with auto-submit.',
     changes: [
       { id: 'c5', action: 'Added', type: 'CHOICE', resource: 'Q6 Padded select one' },
     ],
@@ -68,8 +66,6 @@ export const MOCK_SURVEY_VERSIONS: SurveyVersion[] = [
     author: SURVEY_VERSION_AUTHOR,
     authorInitial: 'K',
     published: false,
-    aiSummary:
-      'Since V1, Q5 was added as a dropdown and the Q4 comment prompt was updated with instructions.',
     changes: [
       { id: 'c6', action: 'Added', type: 'CHOICE', resource: 'Q5 Dropdown' },
       { id: 'c7', action: 'Updated', type: 'TEXT', resource: 'Q4 Comment box' },
@@ -81,8 +77,6 @@ export const MOCK_SURVEY_VERSIONS: SurveyVersion[] = [
     author: SURVEY_VERSION_AUTHOR,
     authorInitial: 'K',
     published: false,
-    aiSummary:
-      'Since V1, Q3 was added with Online, Direct Contact, and Other channels groups.',
     changes: [
       { id: 'c8', action: 'Added', type: 'block', resource: 'Block 1' },
       { id: 'c9', action: 'Added', type: 'CHOICE', resource: 'Q3 Grouped options' },

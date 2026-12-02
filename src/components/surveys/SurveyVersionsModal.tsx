@@ -30,14 +30,7 @@ export function SurveyVersionsModal({
   const wick = useWickUILib();
   const { showToast } = useWuShowToast();
   const [selectedId, setSelectedId] = useState(MOCK_SURVEY_VERSIONS[0]?.id ?? '');
-  const [summaries, setSummaries] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      MOCK_SURVEY_VERSIONS.filter((version) => version.aiSummary).map((version) => [
-        version.id,
-        version.aiSummary ?? '',
-      ])
-    )
-  );
+  const [summaryEdits, setSummaryEdits] = useState<Record<string, string>>({});
   const selected =
     MOCK_SURVEY_VERSIONS.find((version) => version.id === selectedId) ??
     MOCK_SURVEY_VERSIONS[0];
@@ -137,16 +130,16 @@ export function SurveyVersionsModal({
                   {selected.author}
                 </span>
               </span>
-              {selected.id in summaries ? (
+              {selected.published && selected.aiSummary ? (
                 <label className={styles.aiSummary}>
                   <span className={styles.aiLabel}>Summary</span>
                   <textarea
                     className={styles.aiText}
-                    value={summaries[selected.id]}
+                    value={summaryEdits[selected.id] ?? selected.aiSummary}
                     aria-label="Summary"
                     rows={3}
                     onChange={(event) =>
-                      setSummaries((prev) => ({
+                      setSummaryEdits((prev) => ({
                         ...prev,
                         [selected.id]: event.target.value,
                       }))
