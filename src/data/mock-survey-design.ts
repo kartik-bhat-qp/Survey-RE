@@ -270,6 +270,19 @@ export function surveyDesignSettingsStorageKey(surveyId: number): string {
   return `survey-design-settings-v1-${surveyId}`;
 }
 
+/** Layout saved from Design. `null` when this survey has no saved settings yet. */
+export function readStoredSurveyLayout(surveyId: number): SurveyLayoutId | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`survey-re:${surveyDesignSettingsStorageKey(surveyId)}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { layout?: SurveyLayoutId };
+    return parsed.layout ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function getSurveyDesignTheme(themeId: string): SurveyDesignTheme {
   return (
     SURVEY_DESIGN_THEMES.find((theme) => theme.id === themeId) ?? SURVEY_DESIGN_THEMES[0]

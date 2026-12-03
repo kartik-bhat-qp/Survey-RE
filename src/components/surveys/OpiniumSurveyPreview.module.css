@@ -29,6 +29,27 @@
   gap: 0.25rem;
 }
 
+.downloadCss {
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 4px;
+  color: #e2e8f0;
+  cursor: pointer;
+  font-family: 'Fira Sans', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-right: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  white-space: nowrap;
+}
+
+.downloadCss:hover,
+.downloadCss:focus-visible {
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+  outline: none;
+}
+
 .toolbarIconBtn,
 .toolbarIconBtnActive {
   align-items: center;

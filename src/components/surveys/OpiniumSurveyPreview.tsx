@@ -1,8 +1,10 @@
 'use client';
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { SurveyPreviewDevice } from '@/components/surveys/SurveyPreviewDeviceContext';
 import { plainTextFromRichValue } from '@/components/surveys/rich-text-utils';
+import { OPINIUM_SURVEY_ID } from '@/data/mock-surveys';
+import { readStoredSurveyLayout } from '@/data/mock-survey-design';
 import type {
   SurveyFullPreviewQuestion,
   SurveyFullPreviewSession,
@@ -18,6 +20,49 @@ const DEVICE_OPTIONS: { id: SurveyPreviewDevice; icon: string; label: string }[]
   { id: 'tablet', icon: 'wm-tablet', label: 'Tablet preview' },
   { id: 'mobile', icon: 'wm-smartphone', label: 'Mobile preview' },
 ];
+
+function isRetroSurvey(surveyId: number): boolean {
+  const stored = readStoredSurveyLayout(surveyId);
+  if (stored) return stored === 'retro';
+  return surveyId === OPINIUM_SURVEY_ID;
+}
+
+/** The Retro survey stylesheet, not the preview chrome. */
+function retroSurveyStylesheetText(): string {
+  let fallback = '';
+  for (const sheet of document.styleSheets) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    const text = Array.from(rules)
+      .map((rule) => rule.cssText)
+      .join('\n');
+    if (!text.includes('.survey-card') || !text.includes('.btn-page')) continue;
+    if ((sheet.href ?? '').includes('opinium-style-survey')) return text;
+    if (text.length > fallback.length) fallback = text;
+  }
+  return fallback;
+}
+
+function downloadRetroSurveyCss(surveyTitle: string): void {
+  const css = retroSurveyStylesheetText();
+  const blob = new Blob([css || '/* Retro survey CSS was not available. */\n'], {
+    type: 'text/css;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const slug = surveyTitle
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'survey';
+  link.href = url;
+  link.download = `${slug}-retro.css`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 function initialIndex(session: SurveyFullPreviewSession): number {
   if (!session.startQuestionId) return 0;
@@ -297,6 +342,11 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
   >({});
   const [done, setDone] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [retroTheme, setRetroTheme] = useState(false);
+
+  useEffect(() => {
+    setRetroTheme(isRetroSurvey(session.surveyId));
+  }, [session.surveyId]);
 
   const total = Math.max(questions.length, 1);
   const progressPercent = done
@@ -520,6 +570,15 @@ export function OpiniumSurveyPreview({ session }: OpiniumSurveyPreviewProps) {
       <div className={styles.toolbar}>
         <span className={styles.toolbarTitle}>Survey preview</span>
         <div className={styles.toolbarActions} role="group" aria-label="Preview device">
+          {retroTheme ? (
+            <button
+              type="button"
+              className={styles.downloadCss}
+              onClick={() => downloadRetroSurveyCss(session.surveyTitle)}
+            >
+              Download CSS
+            </button>
+          ) : null}
           {DEVICE_OPTIONS.map((item) => (
             <button
               key={item.id}
