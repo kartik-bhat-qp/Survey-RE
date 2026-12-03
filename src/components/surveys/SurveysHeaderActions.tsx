@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import { getSurveyEditorPhaseFromPathname } from '@/components/surveys/survey-editor-navigation';
 import {
+  PHISHING_ACCOUNT_REVIEW_COPY,
   getPhishingScanDelayMs,
   resetPhishingHoldState,
   simulateAiPhishingCheck,
@@ -52,6 +53,7 @@ export function SurveysHeaderActions({
   const { showToast } = useWuShowToast();
   const reviewing = usePhishingScanReviewing();
   const publishSendPaused = usePublishSendPaused();
+  const accountLocked = publishSendPaused;
   const [simulating, setSimulating] = useState(false);
   const onEditSection =
     typeof surveyId === 'number' &&
@@ -122,7 +124,15 @@ export function SurveysHeaderActions({
           >
             BI Lite
           </WuMenuItem>
-          <WuMenuItem onSelect={() => router.push('/surveys/create')}>
+          <WuMenuItem
+            onSelect={() => {
+              if (accountLocked) {
+                showToast({ message: PHISHING_ACCOUNT_REVIEW_COPY, variant: 'error' });
+                return;
+              }
+              router.push('/surveys/create');
+            }}
+          >
             New survey creation flow
           </WuMenuItem>
           <WuMenuItem

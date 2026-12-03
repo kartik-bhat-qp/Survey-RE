@@ -25,6 +25,8 @@ import {
 } from '@/data/mock-add-question-previews';
 import { BiDiamondIcon } from '@/components/ui/BiDiamondIcon';
 import { useSurveyFooterBrand } from '@/components/surveys/useSurveyFooterBrand';
+import { PHISHING_ACCOUNT_REVIEW_COPY } from '@/data/mock-phishing-publish-hold';
+import { usePublishSendPaused } from '@/hooks/usePhishingPublishHold';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import { PushToSocialQuestionPreview } from '@/components/surveys/PushToSocialQuestionPreview';
 import { NumericSliderQuestionPreview } from '@/components/surveys/NumericSliderQuestionPreview';
@@ -585,6 +587,7 @@ function TierSection({
 
 export function AddQuestionMenu({ onSelect, excludeTypeIds }: AddQuestionMenuProps) {
   const { showToast } = useWuShowToast();
+  const accountLocked = usePublishSendPaused();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<DrawerTab>('all');
@@ -691,6 +694,10 @@ export function AddQuestionMenu({ onSelect, excludeTypeIds }: AddQuestionMenuPro
   }
 
   function handleToggle(): void {
+    if (accountLocked) {
+      showToast({ message: PHISHING_ACCOUNT_REVIEW_COPY, variant: 'error' });
+      return;
+    }
     setOpen((prev) => !prev);
   }
 

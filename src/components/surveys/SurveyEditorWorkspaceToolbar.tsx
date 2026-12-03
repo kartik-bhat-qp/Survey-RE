@@ -482,12 +482,18 @@ export function SurveyEditorWorkspaceToolbar({
   );
 
   const previewButton = (
-    <WuTooltip content="Preview survey" position="bottom">
+    <WuTooltip
+      content={surveyReviewing ? PHISHING_SCAN_TOOLTIP : 'Preview survey'}
+      position="bottom"
+    >
       <button
         type="button"
-        className={styles.previewBtn}
-        aria-label="Preview survey"
+        className={`${styles.previewBtn} ${surveyReviewing ? styles.previewBtnReviewing : ''}`}
+        aria-label={surveyReviewing ? PHISHING_SCAN_TOOLTIP : 'Preview survey'}
+        aria-busy={surveyReviewing}
+        disabled={surveyReviewing}
         onClick={() => {
+          if (surveyReviewing) return;
           const surveyTitle = getSurveyById(surveyId)?.name ?? `Survey ${surveyId}`;
           openSurveyFullPreview(
             surveyId,
@@ -499,7 +505,11 @@ export function SurveyEditorWorkspaceToolbar({
           );
         }}
       >
-        <span className="wm-visibility" aria-hidden />
+        {surveyReviewing ? (
+          <WuLoader variant="spinner" size="sm" color="#ffffff" aria-hidden />
+        ) : (
+          <span className="wm-visibility" aria-hidden />
+        )}
       </button>
     </WuTooltip>
   );

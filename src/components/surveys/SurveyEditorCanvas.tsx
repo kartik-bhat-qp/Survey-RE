@@ -75,6 +75,10 @@ import {
   isAiLensSurvey,
   type AiLensFocusQuestionDetail,
 } from '@/data/mock-ai-lens';
+import {
+  PHISHING_ACCOUNT_REVIEW_COPY,
+  isPublishSendPaused,
+} from '@/data/mock-phishing-publish-hold';
 import { generatedSurveyToSections } from '@/lib/ai-survey-generation';
 import { requestAiSurveyGeneration } from '@/lib/request-ai-survey-generation';
 import {
@@ -3433,6 +3437,10 @@ export function SurveyEditorCanvas({ detail }: SurveyEditorCanvasProps) {
       typeLabel: string,
       typeId: string
     ) => {
+      if (isPublishSendPaused()) {
+        showToast({ message: PHISHING_ACCOUNT_REVIEW_COPY, variant: 'error' });
+        return;
+      }
       if (typeId === 'select-one') {
         const ts = Date.now();
         const newId = `q-new-${ts}`;
