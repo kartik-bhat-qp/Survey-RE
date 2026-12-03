@@ -35,6 +35,15 @@ export function textAiSharedResponseValue(row: TextAiAnalysisRow, showOriginalRe
   return showOriginalResponses ? row.value : row.translatedValue || row.value;
 }
 
+export function canSwitchTextAiResponseLanguage(
+  hasTextViewer: boolean,
+  outputLanguage: TextAiResponseLanguage | undefined,
+  viewerRows: readonly TextAiAnalysisRow[],
+): boolean {
+  return hasTextViewer && (Boolean(outputLanguage) ||
+    viewerRows.some(row => row.translatedValue && row.translatedValue !== row.value));
+}
+
 export const TEXT_AI_PENDING_NEW_COMMENTS = 240;
 
 export interface TextAiFilterOption {

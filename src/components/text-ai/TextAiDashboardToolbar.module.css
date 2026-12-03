@@ -79,7 +79,7 @@
   padding-right: 16px;
 }
 
-.actions .iconButton,
+button.iconButton,
 .actions .filterButton {
   background: transparent;
   border: 0;
@@ -90,7 +90,7 @@
   text-decoration: none;
 }
 
-.actions .iconButton {
+button.iconButton {
   min-width: 32px;
   padding: 0;
   width: 32px;
@@ -115,13 +115,13 @@
   font-size: 14px;
 }
 
-.actions .iconButton:hover,
+button.iconButton:hover,
 .actions .filterButton:hover,
-.actions [aria-pressed='true'].iconButton,
-.actions [aria-expanded='true'].iconButton,
+button.iconButton[aria-pressed='true'],
+button.iconButton[aria-expanded='true'],
 .actions [aria-expanded='true'].filterButton {
   background: #f0f5fc;
-  color: var(--toolbar-accent);
+  color: var(--toolbar-accent, #307bd1);
   text-decoration: none;
 }
 

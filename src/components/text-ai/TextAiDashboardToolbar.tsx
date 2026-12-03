@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { TextAiResponseFilterFields } from './TextAiConfiguredWidget';
+import { TextAiResponseLanguageButton, type TextAiResponseLanguageButtonProps } from './TextAiResponseLanguageButton';
 import { EMPTY_TEXT_AI_FILTER, type TextAiResponseFilter } from '@/data/text-ai-widget-settings';
 import dynamic from 'next/dynamic';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
@@ -52,7 +53,7 @@ interface TextAiDashboardToolbarProps {
   segmentFilters?: TextAiSegmentFilterState;
   processedResponseIds?: string[];
   hasSamplePendingResponses?: boolean;
-  responseLanguage?: { name: string; showTranslation: boolean; onToggle: () => void };
+  responseLanguage?: TextAiResponseLanguageButtonProps;
   onProcessResponses?: (filters: TextAiSegmentFilterState, responseIds: string[]) => void;
 }
 
@@ -193,16 +194,7 @@ export function TextAiDashboardToolbar({
             >
               Filter
             </WuButton>
-            {responseLanguage && <WuButton
-              className={styles.iconButton}
-              variant="iconOnly"
-              size="sm"
-              aria-label={`Show ${responseLanguage.name} translations`}
-              aria-pressed={responseLanguage.showTranslation}
-              title={responseLanguage.showTranslation ? 'Show original English responses' : `Show ${responseLanguage.name} translations`}
-              onClick={responseLanguage.onToggle}
-              Icon={<span className="wm-translate" aria-hidden />}
-            />}
+            {responseLanguage && <TextAiResponseLanguageButton {...responseLanguage} />}
             <WuButton
               className={styles.iconButton}
               variant="iconOnly"

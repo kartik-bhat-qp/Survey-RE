@@ -13,7 +13,7 @@ npm run dev
 
 ## TextAI shared links
 
-Open a TextAI dashboard and select **Share dashboard**. Enable sharing to copy a read-only link. The popup also offers password protection and, when a Text Viewer widget is present, an option to show responses in their original language.
+Open a TextAI dashboard and select **Share dashboard**. Enable sharing to copy a read-only link and optionally set a password. On multilingual dashboards with a Text Viewer, the translation button in the shared header switches between translated and original responses just as it does on the dashboard.
 
 Like BI sharing, TextAI sharing is a browser-local preview. Open the copied link in the same browser profile and at the same app address to use the saved settings and optional password prompt.
 

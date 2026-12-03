@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { TextAiDashboardCanvas } from './TextAiDashboardCanvas';
+import { TextAiResponseLanguageButton, useTextAiResponseLanguage } from './TextAiResponseLanguageButton';
 import { StandardLoader } from '@/components/ui/StandardLoader';
 import { useWickUILib } from '@/components/ui/useWickUILib';
 import { useMounted } from '@/hooks/useMounted';
@@ -24,6 +25,8 @@ function ViewerContent({ dashboardId, dashboard, password }: {
   const [enteredPassword, setEnteredPassword] = useState('');
   const [unlocked, setUnlocked] = useState(!password);
   const [passwordError, setPasswordError] = useState(false);
+  const languageDemo = getTextAiLanguageDemo(dashboardId);
+  const responseLanguage = useTextAiResponseLanguage(languageDemo?.outputLanguage.name);
 
   if (!unlocked) {
     if (!wick) return <StandardLoader message="Loading dashboard…" />;
@@ -47,13 +50,16 @@ function ViewerContent({ dashboardId, dashboard, password }: {
   }
 
   // Older language-demo links were saved before the default KPI widget was included.
-  const defaultKpi = getTextAiLanguageDemo(dashboardId) && createDefaultTextAiKpiWidget(dashboard.selectedQuestion.text);
+  const defaultKpi = languageDemo && createDefaultTextAiKpiWidget(dashboard.selectedQuestion.text);
   const kpiWidgets = defaultKpi && !dashboard.kpis.some(widget => widget.id === defaultKpi.id)
     ? [...dashboard.kpis, defaultKpi]
     : dashboard.kpis;
 
   return <>
-    <header className={styles.viewerHeader}><h1>{dashboard.name}</h1></header>
+    <header className={styles.viewerHeader}>
+      <h1>{dashboard.name}</h1>
+      {responseLanguage.buttonProps && <TextAiResponseLanguageButton {...responseLanguage.buttonProps} />}
+    </header>
     <main className={styles.viewerCanvas}>
       <TextAiDashboardCanvas
         dashboardId={dashboardId}
@@ -69,6 +75,8 @@ function ViewerContent({ dashboardId, dashboard, password }: {
         addedSubthemeTrendWidgets={dashboard.trends}
         themePreferences={getTextAiThemePreferences(dashboardId)}
         sharedCanvas={dashboard.canvas}
+        showOriginalResponses={responseLanguage.showOriginalResponses}
+        onLanguageAvailabilityChange={responseLanguage.setCanSwitchLanguage}
       />
     </main>
     <footer className={styles.footer}>Powered by <a href="https://www.questionpro.com/" rel="noreferrer" target="_blank">QuestionPro</a></footer>

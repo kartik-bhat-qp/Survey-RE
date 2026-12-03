@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { textAiSharedResponseValue } from '../src/data/mock-text-ai-widget-data.ts';
+import { canSwitchTextAiResponseLanguage, textAiSharedResponseValue } from '../src/data/mock-text-ai-widget-data.ts';
 import { DEFAULT_TEXT_AI_SHARING, textAiSharePath, textAiSharingStorageKey } from '../src/data/text-ai-sharing.ts';
 import { dashboardSharingStorageKey } from '../src/data/mock-shared-urls.ts';
 import { getTextAiLanguageDemo, TEXT_AI_LANGUAGE_DEMOS, textAiLanguageDemoRows, textAiLanguageDemoSummary } from '../src/data/mock-text-ai-language-demos.ts';
@@ -20,6 +20,17 @@ test('TextAI previews are opt-in and use dashboard-scoped links and sharing sett
   assert.equal(textAiSharePath(42), '/text-ai/42/shared');
   assert.notEqual(textAiSharingStorageKey(42), textAiSharingStorageKey(43));
   assert.notEqual(textAiSharingStorageKey(42), dashboardSharingStorageKey(42));
+});
+
+test('both dashboard headers offer translation for a visible multilingual Text Viewer', () => {
+  const spanish = getTextAiLanguageDemo(24).outputLanguage;
+  const bilingual = [{ value: 'bessere Kommunikation', translatedValue: 'Better communication' }];
+  assert.equal(canSwitchTextAiResponseLanguage(true, spanish, []), true);
+  assert.equal(canSwitchTextAiResponseLanguage(true, undefined, bilingual), true);
+  assert.equal(canSwitchTextAiResponseLanguage(false, spanish, bilingual), false);
+  assert.equal(canSwitchTextAiResponseLanguage(true, undefined, [
+    { value: 'OK' }, { value: 'OK', translatedValue: '' }, { value: 'OK', translatedValue: 'OK' },
+  ]), false);
 });
 
 test('language demos pair English originals with translations in their assigned output language', () => {

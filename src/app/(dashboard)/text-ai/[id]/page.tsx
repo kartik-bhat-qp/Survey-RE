@@ -14,6 +14,7 @@ import { TextAiAddWidgetModal } from '@/components/text-ai/TextAiAddWidgetModal'
 import { TextAiDashboardCanvas } from '@/components/text-ai/TextAiDashboardCanvas';
 import { TextAiDashboardSettingsModal } from '@/components/text-ai/TextAiDashboardSettingsModal';
 import { TextAiDashboardToolbar } from '@/components/text-ai/TextAiDashboardToolbar';
+import { useTextAiResponseLanguage } from '@/components/text-ai/TextAiResponseLanguageButton';
 import { TextAiShareModal } from '@/components/text-ai/TextAiShareModal';
 import { useTextAiDashboardShare } from '@/hooks/useTextAiDashboardShare';
 import type { TextAiSharedCanvasState, TextAiSharedDashboard } from '@/data/text-ai-sharing';
@@ -86,8 +87,7 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
   }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [hasTextViewer, setHasTextViewer] = useState(false);
-  const [showTranslatedResponses, setShowTranslatedResponses] = useState(true);
+  const responseLanguage = useTextAiResponseLanguage(languageDemo?.outputLanguage.name);
   const [shareCanvas, setShareCanvas] = useState<TextAiSharedCanvasState | null>(null);
   const [addWidgetOpen, setAddWidgetOpen] = useState(false);
   const [addedTopicSegmentWidgets, setAddedTopicSegmentWidgets] = useState<
@@ -277,11 +277,7 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
         segmentFilters={segmentFilters}
         processedResponseIds={processedResponseIds}
         hasSamplePendingResponses={!languageDemo}
-        responseLanguage={languageDemo && hasTextViewer ? {
-          name: languageDemo.outputLanguage.name,
-          showTranslation: showTranslatedResponses,
-          onToggle: () => setShowTranslatedResponses(previous => !previous),
-        } : undefined}
+        responseLanguage={responseLanguage.buttonProps}
         onProcessResponses={handleProcessResponses}
       />
       {collectionError&&<p role="alert">{collectionError}</p>}
@@ -299,9 +295,9 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
         addedSubthemeTrendWidgets={addedSubthemeTrendWidgets}
         themePreferences={themePreferences}
         design={design}
-        showOriginalResponses={languageDemo ? !showTranslatedResponses : undefined}
+        showOriginalResponses={responseLanguage.showOriginalResponses}
         onShareStateChange={setShareCanvas}
-        onTextViewerPresenceChange={setHasTextViewer}
+        onLanguageAvailabilityChange={responseLanguage.setCanSwitchLanguage}
       />
       {shareOpen && <TextAiShareModal dashboardId={numericId} dashboard={shareDashboard} sharing={sharing}
         onChange={setSharing} onClose={() => setShareOpen(false)} />}

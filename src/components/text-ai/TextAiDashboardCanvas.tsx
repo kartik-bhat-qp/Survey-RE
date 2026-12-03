@@ -34,6 +34,7 @@ import {
   type TextAiTopicSegmentWidget,
 } from '@/data/mock-text-ai-topic-segment-widget';
 import {
+  canSwitchTextAiResponseLanguage,
   getTextAiDashboardWidgets,
   type TextAiAnalysisWidget,
 } from '@/data/mock-text-ai-widget-data';
@@ -98,7 +99,7 @@ interface TextAiDashboardCanvasProps {
   sharedCanvas?: TextAiSharedCanvasState;
   showOriginalResponses?: boolean;
   onShareStateChange?: (canvas: TextAiSharedCanvasState) => void;
-  onTextViewerPresenceChange?: (present: boolean) => void;
+  onLanguageAvailabilityChange?: (available: boolean) => void;
 }
 
 const INITIAL_WIDGET_HEIGHTS: Record<TextAiCanvasWidgetKind, number> = {
@@ -359,7 +360,7 @@ export function TextAiDashboardCanvas({
   sharedCanvas,
   showOriginalResponses,
   onShareStateChange,
-  onTextViewerPresenceChange,
+  onLanguageAvailabilityChange,
 }: TextAiDashboardCanvasProps) {
   const readOnly = !!sharedCanvas;
   const languageDemo = getTextAiLanguageDemo(dashboardId);
@@ -371,8 +372,6 @@ export function TextAiDashboardCanvas({
   const [outlierAssignments, setOutlierAssignments] = useState<TagAssignments>({});
   const [outlierLoadError, setOutlierLoadError] = useState('');
   const [sharedFilters, setSharedFilters] = useState(EMPTY_TEXT_AI_SHARE_FILTERS);
-  const [viewerShowsOriginalResponses, setViewerShowsOriginalResponses] = useState(false);
-  const displayOriginalResponses = readOnly ? viewerShowsOriginalResponses : showOriginalResponses;
   useEffect(() => {
     const refresh = () => {
       try {
@@ -482,7 +481,7 @@ export function TextAiDashboardCanvas({
   function renderAddedWidget(widget: TextAiAddedWidget): TextAiCanvasWidget {
     const onDelete = () => removeWidget(widget.id);
     const question = widget.question;
-    if (widget.chartType === 'text-viewer') return { id: widget.id, kind: 'analysis', content: <TextAiAnalysisWidgetCard widget={filteredAnalysisWidget({ ...analysisWidgets[0], id: widget.id, question })} showOriginalResponses={displayOriginalResponses} onDelete={onDelete} /> };
+    if (widget.chartType === 'text-viewer') return { id: widget.id, kind: 'analysis', content: <TextAiAnalysisWidgetCard widget={filteredAnalysisWidget({ ...analysisWidgets[0], id: widget.id, question })} showOriginalResponses={showOriginalResponses} onDelete={onDelete} /> };
     if (widget.chartType === 'text-summary') return { id: widget.id, kind: 'summary', content: <TextAiSummaryWidgetCard widget={{ ...summaryWidgets[0], id: widget.id, question }} onDelete={onDelete} readOnly={readOnly} /> };
     if (widget.chartType === 'subtheme-stacked-bar') return { id: widget.id, kind: 'subtheme-stackbar', content: <TextAiSubthemeStackbarWidget question={question} themePreferences={themePreferences} rows={stackRows} onDelete={onDelete} /> };
     if (widget.chartType === 'subtheme-comparative-chart') {
@@ -584,7 +583,7 @@ export function TextAiDashboardCanvas({
           <TextAiAnalysisWidgetCard
             key={widget.id}
             widget={filteredAnalysisWidget(widget)}
-            showOriginalResponses={displayOriginalResponses}
+            showOriginalResponses={showOriginalResponses}
             onDelete={() => removeWidget(id)}
           />
         ),
@@ -624,7 +623,6 @@ export function TextAiDashboardCanvas({
   ).sort((a, b) => Number(b.kind === 'topic-segment') - Number(a.kind === 'topic-segment'));
   const canvasWidgetIds = canvasWidgets.map((widget) => widget.id).join('|');
   const hasTextViewer = canvasWidgets.some(widget => widget.kind === 'analysis');
-  useEffect(() => { onTextViewerPresenceChange?.(hasTextViewer); }, [hasTextViewer, onTextViewerPresenceChange]);
   const [desktopLayout, setDesktopLayout] = useState<Layout>(() =>
     sharedCanvas?.layout.length ? sharedCanvas.layout.map(item => ({ ...item, isDraggable: false, isResizable: false })) : createInitialLayout(canvasWidgets)
   );
@@ -677,20 +675,19 @@ export function TextAiDashboardCanvas({
     notifyWidgetResize();
   }
 
-  const sharedResponseRows = readOnly && hasTextViewer ? [
+  const viewerRows = [
     ...approvedAnalysisWidgets.flatMap((widget, index) => removedWidgetIds.has(`analysis-${index}`) ? [] : widget.rows),
     ...(addedWidgets.some(widget => widget.chartType === 'text-viewer' && !removedWidgetIds.has(widget.id))
       ? analysisWidgets[0]?.rows ?? [] : []),
-  ] : [];
-  const hasTranslatedResponses = sharedResponseRows.some(row => row.translatedValue && row.translatedValue !== row.value);
+  ];
+  const canSwitchLanguage = canSwitchTextAiResponseLanguage(hasTextViewer, languageDemo?.outputLanguage, viewerRows);
+  useEffect(() => {
+    onLanguageAvailabilityChange?.(canSwitchLanguage);
+  }, [canSwitchLanguage, onLanguageAvailabilityChange]);
+
   const viewerFilters = readOnly && <TextAiSharedFilters filters={sharedFilters} onChange={setSharedFilters}
     themes={languageDemo ? [] : allStackRows.filter(row => isApproved(row.label, Boolean(row.emerging)))}
-    responses={sharedResponseRows}
-    responseLanguage={hasTranslatedResponses ? {
-      showOriginal: viewerShowsOriginalResponses,
-      onChange: setViewerShowsOriginalResponses,
-      outputLanguage: languageDemo?.outputLanguage.name,
-    } : undefined} />;
+    responses={viewerRows} />;
 
   if (isMobile) {
     return (

@@ -8,7 +8,7 @@
 .passwordSettings > :first-child { flex: 1; }
 .textButton { align-self: flex-start; background: transparent; border: 0; color: #176fbe; cursor: pointer; padding: 0; text-align: left; }
 .viewer { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
-.viewerHeader { align-items: center; background: #f5f5f5; border-bottom: 1px solid #ddd; display: flex; flex: none; min-height: 49px; padding: 8px 16px; }
+.viewerHeader { align-items: center; background: #f5f5f5; border-bottom: 1px solid #ddd; display: flex; flex: none; gap: 12px; justify-content: space-between; min-height: 49px; padding: 8px 16px; }
 .viewerHeader h1 { color: #545e6b; font-size: 22px; font-weight: 400; overflow-wrap: anywhere; }
 .viewerCanvas { display: flex; flex: 1; min-height: 0; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 0 0 12px; }
