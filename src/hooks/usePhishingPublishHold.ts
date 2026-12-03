@@ -14,10 +14,8 @@ import {
 function subscribeHold(onChange: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined;
   window.addEventListener(PHISHING_HOLD_CHANGED, onChange);
-  window.addEventListener('storage', onChange);
   return () => {
     window.removeEventListener(PHISHING_HOLD_CHANGED, onChange);
-    window.removeEventListener('storage', onChange);
   };
 }
 

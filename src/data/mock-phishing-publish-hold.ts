@@ -246,79 +246,35 @@ export function isPhishingHoldFeatureEnabled(): boolean {
   return true;
 }
 
-function migrateVerification(
-  raw: Partial<CxpertsVerificationState> & { distributionStatus?: VerificationChannelStatus } | undefined
-): CxpertsVerificationState {
-  const legacyDistribution = raw && 'distributionStatus' in raw ? raw.distributionStatus : undefined;
-  return {
-    ...DEFAULT_STATE.verification,
-    ...raw,
-    aiCheckStatus:
-      raw?.aiCheckStatus ?? legacyDistribution ?? DEFAULT_STATE.verification.aiCheckStatus,
-  };
-}
-
-/** Stable snapshot for useSyncExternalStore — must not allocate a new object each read. */
+/**
+ * In-memory only — AI Check must NOT restore on refresh / cold link open.
+ * Triggers: Admin → Simulate AI Check, or Publish when survey content is suspicious.
+ */
 let holdSnapshot: PhishingPublishHoldState = structuredClone(DEFAULT_STATE);
-let holdSnapshotRaw: string | null = null;
-let holdSnapshotHydrated = false;
+let clearedPersistedHold = false;
 
-function parseHoldState(raw: string | null): PhishingPublishHoldState {
-  if (!raw) return structuredClone(DEFAULT_STATE);
+/** Drop any leftover hold from older prototype builds that used localStorage. */
+function clearPersistedHoldOnce(): void {
+  if (typeof window === 'undefined' || clearedPersistedHold) return;
+  clearedPersistedHold = true;
   try {
-    const parsed = JSON.parse(raw) as Partial<PhishingPublishHoldState>;
-    return {
-      account: {
-        ...DEFAULT_STATE.account,
-        ...parsed.account,
-        flaggedMatches: Array.isArray(parsed.account?.flaggedMatches)
-          ? parsed.account.flaggedMatches
-          : [],
-        flaggedSurveyId:
-          typeof parsed.account?.flaggedSurveyId === 'number'
-            ? parsed.account.flaggedSurveyId
-            : null,
-        spamAlert: parsed.account?.spamAlert ?? null,
-        ...(() => {
-          const radarTickets = normalizeRadarTickets(parsed.account);
-          return withRadarTicketState(radarTickets);
-        })(),
-      },
-      cases: Array.isArray(parsed.cases) ? parsed.cases : [],
-      verification: migrateVerification(parsed.verification),
-    };
+    window.localStorage.removeItem(PHISHING_HOLD_STORAGE_KEY);
+    window.localStorage.removeItem('survey-re:essentials-account-under-review');
   } catch {
-    return structuredClone(DEFAULT_STATE);
+    /* ignore */
   }
 }
 
 export function readPhishingHoldState(): PhishingPublishHoldState {
-  if (typeof window === 'undefined') return holdSnapshot;
-  try {
-    const raw = window.localStorage.getItem(PHISHING_HOLD_STORAGE_KEY);
-    if (!holdSnapshotHydrated || raw !== holdSnapshotRaw) {
-      holdSnapshotRaw = raw;
-      holdSnapshot = parseHoldState(raw);
-      holdSnapshotHydrated = true;
-    }
-    return holdSnapshot;
-  } catch {
-    return holdSnapshot;
-  }
+  clearPersistedHoldOnce();
+  return holdSnapshot;
 }
 
 export function writePhishingHoldState(next: PhishingPublishHoldState): void {
+  clearPersistedHoldOnce();
+  holdSnapshot = next;
   if (typeof window === 'undefined') return;
-  try {
-    const raw = JSON.stringify(next);
-    window.localStorage.setItem(PHISHING_HOLD_STORAGE_KEY, raw);
-    holdSnapshotRaw = raw;
-    holdSnapshot = next;
-    holdSnapshotHydrated = true;
-    window.dispatchEvent(new Event(PHISHING_HOLD_CHANGED));
-  } catch {
-    /* ignore */
-  }
+  window.dispatchEvent(new Event(PHISHING_HOLD_CHANGED));
 }
 
 export function resetPhishingHoldState(): void {
@@ -330,12 +286,7 @@ export function resetPhishingHoldState(): void {
   setPhishingScanReviewing(false);
 
   writePhishingHoldState(structuredClone(DEFAULT_STATE));
-  // Clear legacy account-lock key from earlier prototype
-  try {
-    window.localStorage.removeItem('survey-re:essentials-account-under-review');
-  } catch {
-    /* ignore */
-  }
+  clearPersistedHoldOnce();
 }
 
 export function patchPhishingHoldState(
@@ -491,17 +442,14 @@ export function applyPublishScanResult(
         ? existingTickets
         : [createRadarTicket('AI Check · Spam / PII solicit')];
     const radar = withRadarTicketState(radarTickets);
-    const verification: CxpertsVerificationState =
-      result.tier === 'high'
-        ? {
-            ...prev.verification,
-            aiCheckStatus: 'Blocked',
-            lastNote: `Radar ${radar.radarTicket?.ticketId} · phishing hold case ${result.caseRecord.caseId} (High)`,
-          }
-        : {
-            ...prev.verification,
-            lastNote: `Radar ${radar.radarTicket?.ticketId} · phishing hold case ${result.caseRecord.caseId}`,
-          };
+    /** Any flag / RT for account-under-review keeps AI Check Blocked until CX clears it. */
+    const verification: CxpertsVerificationState = {
+      ...prev.verification,
+      aiCheckStatus: 'Blocked',
+      lastNote: `Radar ${radar.radarTicket?.ticketId} · phishing hold case ${result.caseRecord.caseId}${
+        result.tier === 'high' ? ' (High)' : ''
+      }`,
+    };
 
     const phraseList =
       spamFilterPhrases.length > 0
@@ -621,6 +569,10 @@ export function scheduleCallWithRadarTicket(
       },
       verification: {
         ...prev.verification,
+        // Hold / RT still open → AI Check stays Blocked.
+        aiCheckStatus: prev.account.publishSendPaused
+          ? 'Blocked'
+          : prev.verification.aiCheckStatus,
         lastNote: `Radar ${savedTicket?.ticketId} · call scheduled (${slotLabel})`,
       },
       cases: prev.cases.map((c) =>

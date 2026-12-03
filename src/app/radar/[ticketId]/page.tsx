@@ -32,10 +32,8 @@ export default function RadarTicketPage() {
     }
     sync();
     window.addEventListener(PHISHING_HOLD_CHANGED, sync);
-    window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(PHISHING_HOLD_CHANGED, sync);
-      window.removeEventListener('storage', sync);
     };
   }, [ticketId]);
 

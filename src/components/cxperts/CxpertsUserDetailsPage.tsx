@@ -99,7 +99,8 @@ function statusForChannel(
     phone2faStatus: VerificationChannelStatus;
     aiCheckStatus: VerificationChannelStatus;
   },
-  channel: VisibleVerificationChannel
+  channel: VisibleVerificationChannel,
+  opts?: { forceAiCheckBlocked?: boolean }
 ): VerificationChannelStatus {
   switch (channel) {
     case 'email':
@@ -109,6 +110,8 @@ function statusForChannel(
     case 'phone2fa':
       return verification.phone2faStatus;
     case 'aiCheck':
+      // Flagged account / open RT → always show Blocked until CX clears AI Check.
+      if (opts?.forceAiCheckBlocked) return 'Blocked';
       return verification.aiCheckStatus;
   }
 }
@@ -320,8 +323,13 @@ export function CxpertsUserDetailsPage() {
   const [editChannel, setEditChannel] = useState<VisibleVerificationChannel | null>(null);
   const [blockMultiUse, setBlockMultiUse] = useState(true);
 
+  const forceAiCheckBlocked =
+    state.account.publishSendPaused ||
+    state.account.suspended ||
+    aiCheckTickets.length > 0;
+
   const editCurrent: VerificationChannelStatus = editChannel
-    ? statusForChannel(state.verification, editChannel)
+    ? statusForChannel(state.verification, editChannel, { forceAiCheckBlocked })
     : 'Verified';
 
   const publishLabel = state.account.suspended
@@ -598,7 +606,9 @@ export function CxpertsUserDetailsPage() {
 
             <ul className={styles.verifyList} aria-label="Verification status">
               {VERIFY_ROWS.map((row) => {
-                const channelStatus = statusForChannel(state.verification, row.channel);
+                const channelStatus = statusForChannel(state.verification, row.channel, {
+                  forceAiCheckBlocked,
+                });
                 const showTickets =
                   row.channel === 'aiCheck' &&
                   (aiCheckTickets.length > 0 || channelStatus === 'Blocked');
