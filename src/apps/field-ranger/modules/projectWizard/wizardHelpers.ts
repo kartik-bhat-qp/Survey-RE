@@ -71,11 +71,18 @@ export const DEFAULT_QC: QcConfig = {
   speedingEnabled: true,
   speedingBelowPercent: 40,
   aiAnswerReviewEnabled: true,
+  locationFlagEnabled: true,
   questionproSignalsEnabled: true,
   spotCheckPercent: 0,
   callbackEnabled: true,
   agencyName: '',
   demoPhoneNumber: '',
+  phoneQuestionMode: 'AUTO',
+  emailQuestionMode: 'AUTO',
+  ringSeconds: 30,
+  maxCallSeconds: 180,
+  reaskQuestionCount: 2,
+  screeningRules: [],
 };
 
 export const EMPTY_BASIC: CreateProjectWizardDraft['basicDetails'] = {
@@ -112,7 +119,11 @@ export function normalizeAudit(raw?: Partial<AuditConfig> | null): AuditConfig {
 }
 
 export function normalizeQc(raw?: Partial<QcConfig> | null): QcConfig {
-  return { ...DEFAULT_QC, ...raw };
+  return {
+    ...DEFAULT_QC,
+    ...raw,
+    screeningRules: raw?.screeningRules ?? DEFAULT_QC.screeningRules,
+  };
 }
 
 export function capturePreviewCount(point: AuditCapturePoint): number {

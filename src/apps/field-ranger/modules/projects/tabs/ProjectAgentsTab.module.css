@@ -1,8 +1,37 @@
-.toolbar {
+.header {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.header > :last-child {
+  flex-shrink: 0;
+}
+
+.headerCopy {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fr-gray-500);
+  max-width: 640px;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow: auto;
 }
 
 .agentCell {
@@ -10,6 +39,13 @@
   align-items: center;
   gap: 10px;
   cursor: pointer;
+  min-width: 0;
+}
+
+.agentCell:focus-visible {
+  outline: 2px solid var(--fr-blue-600);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .avatar {
@@ -22,25 +58,131 @@
   font-size: 12px;
   font-weight: 600;
   color: #fff;
+  flex-shrink: 0;
+}
+
+.agentName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emailCell {
+  font-size: 13px;
+  color: var(--fr-gray-600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricValue {
+  font-size: 14px;
+  color: var(--fr-gray-800);
+}
+
+.lastSync {
+  font-size: 13px;
+  color: var(--fr-gray-600);
+}
+
+.rowActions {
+  display: flex;
+  justify-content: center;
+}
+
+.removeBtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fr-red-600);
+  cursor: pointer;
+}
+
+.removeBtn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.removeBtn:disabled {
+  color: var(--fr-gray-400);
+  cursor: not-allowed;
+}
+
+.modalSearch {
+  margin-bottom: 12px;
+}
+
+.modalToolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
 }
 
 .modalList {
-  max-height: 320px;
+  max-height: 360px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .checkRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.checkRow:hover {
+  background: var(--fr-gray-50);
+}
+
+.checkRowDisabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.checkCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.checkName {
+  display: block;
+  font-weight: 500;
+  color: var(--fr-gray-900);
+  line-height: 1.3;
+}
+
+.checkEmail {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--fr-gray-500);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .onProject {
-  margin-left: auto;
+  flex-shrink: 0;
   font-size: 12px;
+  font-weight: 500;
+  color: var(--fr-gray-500);
+}
+
+.modalEmpty {
+  margin: 12px 0;
+  font-size: 14px;
   color: var(--fr-gray-500);
 }

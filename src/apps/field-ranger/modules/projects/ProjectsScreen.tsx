@@ -55,6 +55,14 @@ function statusLabel(status: ProjectStatus): string {
   }
 }
 
+/** Keep Active projects first when sorting by Status. */
+const STATUS_SORT_ORDER: Record<ProjectStatus, number> = {
+  ACTIVE: 0,
+  DRAFT: 1,
+  PAUSED: 2,
+  COMPLETED: 3,
+};
+
 /** WickUI WuChip color tokens: success | warning | danger */
 function statusChipColor(
   status: ProjectStatus,
@@ -117,13 +125,17 @@ export function ProjectsScreen() {
 
   const filteredProjects = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return roleScopedProjects;
-    return roleScopedProjects.filter((p) => {
-      const haystack = [p.name, p.description, p.questionproSurveyName ?? '']
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(term);
-    });
+    const matched = !term
+      ? roleScopedProjects
+      : roleScopedProjects.filter((p) => {
+          const haystack = [p.name, p.description, p.questionproSurveyName ?? '']
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(term);
+        });
+    return [...matched].sort(
+      (a, b) => STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status],
+    );
   }, [roleScopedProjects, search]);
 
   const openProject = useCallback(
@@ -132,7 +144,9 @@ export function ProjectsScreen() {
         navigate(`/projects/create?draft=${project.id}`);
         return;
       }
-      navigate(`/projects/${project.id}/${isQc ? 'review' : 'overview'}`);
+      navigate(
+        `/projects/${project.id}/${isQc ? 'quality-control/review' : 'overview'}`,
+      );
     },
     [navigate, isQc],
   );
@@ -231,6 +245,8 @@ export function ProjectsScreen() {
         accessorKey: 'status',
         header: 'Status',
         enableSorting: true,
+        sortingFn: (rowA, rowB) =>
+          STATUS_SORT_ORDER[rowA.original.status] - STATUS_SORT_ORDER[rowB.original.status],
         cellAlign: 'left' as const,
         headerAlign: 'left' as const,
         size: 120,
@@ -439,7 +455,7 @@ export function ProjectsScreen() {
           variant="unstyled"
           size="default"
           tableLayout="fixed"
-          sort={{ enabled: true }}
+          sort={{ enabled: true, defaultSort: { id: 'status', desc: false } }}
           rowSelection={
             rowSelection
               ? (rowSelection as unknown as IWuTableRowSelection<unknown>)

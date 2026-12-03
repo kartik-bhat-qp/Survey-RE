@@ -1,0 +1,20 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionNav {
+  display: flex;
+  align-items: center;
+}
+
+.sectionNav :global(.wc-ai) {
+  font-size: 14px;
+  line-height: 1;
+  color: var(--fr-blue-600);
+}
+
+.content {
+  min-width: 0;
+}

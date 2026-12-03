@@ -62,7 +62,6 @@ export function SurveysHeaderActions({
 
   function handleExitAiCheck(): void {
     resetPhishingHoldState();
-    setSurveyFooterBrand('essentials');
     setSimulating(false);
   }
 
@@ -70,7 +69,6 @@ export function SurveysHeaderActions({
     if (!canSimulateAiCheck || simulating || reviewing) return;
     // Always start from a clean slate so repeat clicks replay the full flow.
     resetPhishingHoldState();
-    setSurveyFooterBrand('essentials');
     setSimulating(true);
     simulateAiPhishingCheck({ surveyId, surveyName });
     window.setTimeout(() => {
@@ -131,7 +129,7 @@ export function SurveysHeaderActions({
             onSelect={() => {
               setSurveyFooterBrand('essentials');
               showToast({
-                message: 'Footer brand set to Essentials (phishing publish scan on)',
+                message: 'Footer brand set to Essentials',
                 variant: 'success',
               });
             }}

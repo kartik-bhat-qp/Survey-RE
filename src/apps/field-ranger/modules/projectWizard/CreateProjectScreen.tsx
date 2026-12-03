@@ -1211,7 +1211,8 @@ export function CreateProjectScreen() {
                 </div>
                 <div className={styles.sectionTitle}>Checks</div>
                 <p className={styles.sectionHint}>
-                  What gets a response flagged. Screening rules can be added later in the AI QC tab.
+                  What gets a response flagged. Screening rules can be added later under Quality
+                  Control → AI Quality Control.
                 </p>
                 <div className={styles.radioGrid3}>
                   <div className={styles.checkCard}>

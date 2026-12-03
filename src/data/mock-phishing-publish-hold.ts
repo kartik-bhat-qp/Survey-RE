@@ -1,14 +1,15 @@
 import type { SurveyQuestion, SurveySection } from '@/data/mock-survey-detail';
 import {
-  getSurveyFooterBrand,
-  setSurveyFooterBrand,
-} from '@/lib/survey-suite-footer-brand';
-import {
   getLegacySurveyEditorSectionsStorageKey,
   getSurveyEditorSectionsStorageKey,
 } from '@/data/survey-editor-persistence';
+import {
+  SPAM_KB_RULES,
+  collapseSpacedLetters,
+  type SpamKbCategory,
+} from '@/data/mock-spam-kb';
 
-/** Publish-time phishing hold — Essentials / trial licences (footer brand gate for prototype). */
+/** Publish-time phishing / PII hold — applies to all licences in this prototype. */
 
 export const PHISHING_HOLD_STORAGE_KEY = 'survey-re:phishing-publish-hold-v3';
 export const PHISHING_HOLD_CHANGED = 'phishing-publish-hold-changed';
@@ -97,7 +98,14 @@ export type PhishingFlagCategory =
   | 'Bank details'
   | 'Password or OTP'
   | 'Identity security question'
+  | 'Contact or personal details'
   | 'Crypto or wire transfer'
+  | 'Pharmacy or drug spam'
+  | 'Payday or loan spam'
+  | 'Weight loss spam'
+  | 'Adult or dating spam'
+  | 'Job or essay spam'
+  | 'Game or gift spam'
   | 'Uploaded media';
 
 export interface PhishingFlagMatch {
@@ -117,12 +125,27 @@ export interface RadarSupportTicket {
   callSlotLabel: string;
 }
 
+/** Trust & Safety spam-alert payload shown on the Radar ticket (from AI Check). */
+export interface RadarSpamAlert {
+  userId: string;
+  surveyId: string;
+  userEmail: string;
+  licenseLevel: string;
+  dataCenter: string;
+  country: string;
+  creationDate: string;
+  /** Phrases / categories that triggered the hold. */
+  spamFilterPhrases: string[];
+}
+
 export interface PhishingAccountState {
   publishSendPaused: boolean;
   suspended: boolean;
   reviewRequestCaseId: string | null;
   flaggedMatches: PhishingFlagMatch[];
   flaggedSurveyId: number | null;
+  /** Snapshot for Radar ticket description (spam email content). */
+  spamAlert: RadarSpamAlert | null;
   /**
    * Latest / primary Radar ticket (author banner, chat schedule).
    * Prefer `radarTickets` when listing AI Check attachments.
@@ -165,6 +188,7 @@ const DEFAULT_STATE: PhishingPublishHoldState = {
     reviewRequestCaseId: null,
     flaggedMatches: [],
     flaggedSurveyId: null,
+    spamAlert: null,
     radarTicket: null,
     radarTickets: [],
   },
@@ -217,8 +241,9 @@ function setPhishingScanReviewing(reviewing: boolean): void {
   window.dispatchEvent(new Event(PHISHING_SCAN_REVIEWING_CHANGED));
 }
 
+/** Always on — publish risk scan is not licence-gated. */
 export function isPhishingHoldFeatureEnabled(): boolean {
-  return getSurveyFooterBrand() === 'essentials';
+  return true;
 }
 
 function migrateVerification(
@@ -233,11 +258,14 @@ function migrateVerification(
   };
 }
 
-export function readPhishingHoldState(): PhishingPublishHoldState {
-  if (typeof window === 'undefined') return structuredClone(DEFAULT_STATE);
+/** Stable snapshot for useSyncExternalStore — must not allocate a new object each read. */
+let holdSnapshot: PhishingPublishHoldState = structuredClone(DEFAULT_STATE);
+let holdSnapshotRaw: string | null = null;
+let holdSnapshotHydrated = false;
+
+function parseHoldState(raw: string | null): PhishingPublishHoldState {
+  if (!raw) return structuredClone(DEFAULT_STATE);
   try {
-    const raw = window.localStorage.getItem(PHISHING_HOLD_STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
     const parsed = JSON.parse(raw) as Partial<PhishingPublishHoldState>;
     return {
       account: {
@@ -250,6 +278,7 @@ export function readPhishingHoldState(): PhishingPublishHoldState {
           typeof parsed.account?.flaggedSurveyId === 'number'
             ? parsed.account.flaggedSurveyId
             : null,
+        spamAlert: parsed.account?.spamAlert ?? null,
         ...(() => {
           const radarTickets = normalizeRadarTickets(parsed.account);
           return withRadarTicketState(radarTickets);
@@ -263,10 +292,29 @@ export function readPhishingHoldState(): PhishingPublishHoldState {
   }
 }
 
+export function readPhishingHoldState(): PhishingPublishHoldState {
+  if (typeof window === 'undefined') return holdSnapshot;
+  try {
+    const raw = window.localStorage.getItem(PHISHING_HOLD_STORAGE_KEY);
+    if (!holdSnapshotHydrated || raw !== holdSnapshotRaw) {
+      holdSnapshotRaw = raw;
+      holdSnapshot = parseHoldState(raw);
+      holdSnapshotHydrated = true;
+    }
+    return holdSnapshot;
+  } catch {
+    return holdSnapshot;
+  }
+}
+
 export function writePhishingHoldState(next: PhishingPublishHoldState): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(PHISHING_HOLD_STORAGE_KEY, JSON.stringify(next));
+    const raw = JSON.stringify(next);
+    window.localStorage.setItem(PHISHING_HOLD_STORAGE_KEY, raw);
+    holdSnapshotRaw = raw;
+    holdSnapshot = next;
+    holdSnapshotHydrated = true;
     window.dispatchEvent(new Event(PHISHING_HOLD_CHANGED));
   } catch {
     /* ignore */
@@ -311,7 +359,7 @@ function nextCaseId(): string {
   return `PH-${Date.now().toString(36).toUpperCase()}`;
 }
 
-/** Human-readable reason without exposing matched keywords. */
+/** Human-readable reason without exposing matched keywords / raw PII asks. */
 export function describeFlaggedQuestion(
   sections: SurveySection[],
   surveyId?: number
@@ -321,7 +369,7 @@ export function describeFlaggedQuestion(
   if (!first) {
     return {
       questionId: null,
-      label: 'A question asks for sensitive personal information',
+      label: 'A question appears to solicit passwords, credentials, or other sensitive PII',
     };
   }
   return {
@@ -420,9 +468,15 @@ function createRadarTicket(
   };
 }
 
+function spamPhrasesFromMatches(matches: PhishingFlagMatch[]): string[] {
+  const phrases = matches.map((match) => match.category);
+  return Array.from(new Set(phrases));
+}
+
 export function applyPublishScanResult(
   result: PublishScanResult,
-  matches: PhishingFlagMatch[] = []
+  matches: PhishingFlagMatch[] = [],
+  spamFilterPhrases: string[] = []
 ): void {
   if (result.tier === 'low') return;
 
@@ -435,7 +489,7 @@ export function applyPublishScanResult(
     const radarTickets =
       existingTickets.length > 0
         ? existingTickets
-        : [createRadarTicket('Account review · publish hold')];
+        : [createRadarTicket('AI Check · Spam / PII solicit')];
     const radar = withRadarTicketState(radarTickets);
     const verification: CxpertsVerificationState =
       result.tier === 'high'
@@ -449,6 +503,23 @@ export function applyPublishScanResult(
             lastNote: `Radar ${radar.radarTicket?.ticketId} · phishing hold case ${result.caseRecord.caseId}`,
           };
 
+    const phraseList =
+      spamFilterPhrases.length > 0
+        ? Array.from(new Set(spamFilterPhrases))
+        : spamPhrasesFromMatches(nextMatches);
+
+    const spamAlert: RadarSpamAlert = {
+      userId: prev.account.spamAlert?.userId ?? '6526912',
+      surveyId: String(result.caseRecord.surveyId),
+      userEmail: prev.account.spamAlert?.userEmail ?? 'sachin.race@gmail.com',
+      licenseLevel: prev.account.spamAlert?.licenseLevel ?? 'Essentials',
+      dataCenter: prev.account.spamAlert?.dataCenter ?? 'US',
+      country: prev.account.spamAlert?.country ?? 'CA',
+      creationDate: prev.account.spamAlert?.creationDate ?? 'Oct 20, 2026',
+      spamFilterPhrases:
+        phraseList.length > 0 ? phraseList : prev.account.spamAlert?.spamFilterPhrases ?? ['otp'],
+    };
+
     return {
       ...prev,
       cases,
@@ -457,6 +528,7 @@ export function applyPublishScanResult(
         publishSendPaused: true,
         flaggedMatches: nextMatches,
         flaggedSurveyId: result.caseRecord.surveyId,
+        spamAlert,
         ...radar,
       },
       verification,
@@ -482,12 +554,15 @@ export function runPublishRiskScan(args: {
   if (scanReviewing) return true;
 
   const matches = collectStructuredPhishingMatches(args.sections, args.surveyId);
+  const spamFilterPhrases = findPhishingPhrases(args.sections).filter(
+    (phrase) => !phrase.startsWith('(?:') && !phrase.startsWith('\\b')
+  );
 
   setPhishingScanReviewing(true);
   if (scanReviewTimer) clearTimeout(scanReviewTimer);
   scanReviewTimer = setTimeout(() => {
     scanReviewTimer = null;
-    applyPublishScanResult(scored, matches);
+    applyPublishScanResult(scored, matches, spamFilterPhrases);
     setPhishingScanReviewing(false);
     args.onComplete(scored);
   }, getPhishingScanDelayMs());
@@ -680,6 +755,7 @@ export function setVerificationChannelStatus(
         suspended: false,
         flaggedMatches: [],
         flaggedSurveyId: null,
+        spamAlert: null,
       };
       cases = releaseAllActiveCases(prev.cases);
     }
@@ -689,9 +765,9 @@ export function setVerificationChannelStatus(
 }
 
 /**
- * Prototype-only helper: force Essentials brand, run the reviewing delay, then
- * apply a High pause + held case so the banner / See Why / verification path
- * can be walked without publishing a survey.
+ * Prototype-only helper: run the reviewing delay, then apply a High pause +
+ * held case so the banner / See Why / verification path can be walked without
+ * publishing a survey.
  */
 export function simulateAiPhishingCheck(args?: {
   surveyId?: number;
@@ -700,7 +776,6 @@ export function simulateAiPhishingCheck(args?: {
   const surveyId = args?.surveyId ?? 20;
   const surveyName = args?.surveyName ?? 'Flex logic';
 
-  setSurveyFooterBrand('essentials');
   setPhishingScanReviewing(true);
 
   if (scanReviewTimer) clearTimeout(scanReviewTimer);
@@ -740,93 +815,294 @@ export function simulateAiPhishingCheck(args?: {
       trackerStep: 'flagged',
     };
 
-    applyPublishScanResult({ tier: 'high', caseRecord }, matches);
+    applyPublishScanResult({ tier: 'high', caseRecord }, matches, [
+      'otp',
+      'social security number',
+      'credit card number',
+    ]);
     setPhishingScanReviewing(false);
   }, getPhishingScanDelayMs());
 }
 
-/* ─── Phrase scanner (keyword + fuzzy matcher) ─────────────────────────── */
+/* ─── Intent scanner (prototype stand-in for model PII / scam judgment) ───
+ *
+ * Master prompt (product intent): scan question context and understand whether
+ * the author is soliciting passwords, credentials, financial data, government
+ * IDs, or other PII — or injecting QP spam-lexicon content (pharmacy, payday,
+ * adult, essay farms, etc.). Knowledge base: mock-spam-kb.ts (QP survey phrases PDF).
+ */
 
 type PhraseCategoryRule = {
   category: PhishingFlagCategory;
+  /** Standalone high-risk tokens / short phrases (word-boundary matched). */
   phrases: string[];
   patterns?: RegExp[];
 };
 
-const PHISHING_CATEGORY_RULES: PhraseCategoryRule[] = [
+/** Verbs / ask-forms that show solicit intent when paired with sensitive nouns. */
+const SOLICIT_INTENT =
+  '(?:enter|type|provide|share|give|send|submit|confirm|verify|disclose|reveal|tell(?:\\s+us)?|what(?:\\s+is|\\s+s)|whats|which|your|please)';
+
+function spamKbCategoryAsFlag(category: SpamKbCategory): PhishingFlagCategory {
+  return category;
+}
+
+const CORE_INTENT_RULES: PhraseCategoryRule[] = [
   {
     category: 'Government ID',
     phrases: [
-      'enter your social security number',
       'social security number',
       'social security',
       'social secuirty',
       'social secuiorty',
       'ssn',
-      'enter your ssn',
+      'aadhaar',
+      'aadhar',
+      'pan card',
+      'pan number',
+      'national id',
+      'national identity',
       'driver s license',
       'drivers license',
+      'driving licence',
+      'driving license',
       'passport number',
+      'passport',
       'government id',
       'government id number',
+      'tax id',
+      'itin',
+      'voter id',
     ],
-    patterns: [/social\s+sec\w*/, /\bssn\b/, /passport\s+number/, /government\s+id/],
+    patterns: [
+      /social\s+sec\w*/,
+      /\bssn\b/,
+      /\baadha?ar\b/,
+      /\bpan\s*(?:card|number)?\b/,
+      /passport(?:\s+number)?/,
+      /government\s+id/,
+      /driver(?:\s*s)?\s+licen[cs]e/,
+      /national\s+id(?:entity)?/,
+      new RegExp(`${SOLICIT_INTENT}\\s+(?:ssn|passport|aadha?ar|pan\\b|national\\s+id)`),
+    ],
   },
   {
     category: 'Payment card',
     phrases: [
       'credit card number',
       'debit card number',
-      'enter your credit card',
+      'credit card',
+      'debit card',
+      'card number',
       'card verification',
       'cvv',
       'cvv2',
+      'cvc',
+      'expiry date',
+      'expiration date',
+      'card pin',
     ],
-    patterns: [/credit\s+card\s+number/, /debit\s+card\s+number/],
+    patterns: [
+      /(?:credit|debit)\s+card(?:\s+number)?/,
+      /\bcard\s+number\b/,
+      /\bcvv2?\b/,
+      /\bcvc\b/,
+      /expir(?:y|ation)\s+date/,
+      new RegExp(`${SOLICIT_INTENT}\\s+(?:credit|debit|card|cvv|cvc)`),
+    ],
   },
   {
     category: 'Bank details',
-    phrases: ['bank account number', 'routing number', 'iban', 'swift code'],
-    patterns: [/routing\s+number/, /bank\s+account/],
+    phrases: [
+      'bank account number',
+      'bank account',
+      'account number',
+      'routing number',
+      'iban',
+      'swift code',
+      'ifsc',
+      'sort code',
+      'branch code',
+    ],
+    patterns: [
+      /bank\s+account(?:\s+number)?/,
+      /routing\s+number/,
+      /\biban\b/,
+      /swift\s+code/,
+      /\bifsc\b/,
+      /sort\s+code/,
+      new RegExp(`${SOLICIT_INTENT}\\s+(?:bank|iban|routing|account\\s+number|ifsc)`),
+    ],
   },
   {
     category: 'Password or OTP',
     phrases: [
-      'enter your password',
+      'password',
+      'passwords',
+      'passwd',
+      'passcode',
+      'pass code',
       'account password',
+      'login password',
       'login credentials',
+      'credentials',
+      'username and password',
+      'user name and password',
       'one time password',
+      'one time pin',
       'otp',
+      '2fa code',
+      'two factor',
+      'authentication code',
+      'verification code',
+      'security code',
       'atm pin',
       'pin number',
+      'pin code',
+      'unlock code',
+      'access code',
+      'secret question',
+      'secret answer',
     ],
-    patterns: [/enter\s+your\s+password/],
+    patterns: [
+      /\bpass(?:word|wd|code)s?\b/,
+      /\bcredentials?\b/,
+      /\botp\b/,
+      /\b2fa\b/,
+      /one\s*time\s*(?:password|passcode|pin|code)/,
+      /(?:auth(?:entication)?|verification|security)\s+code/,
+      /(?:atm\s+)?pin(?:\s+(?:number|code))?/,
+      /unlock(?:\s+your)?\s+account/,
+      /confirm\s+your\s+login/,
+      new RegExp(
+        `${SOLICIT_INTENT}\\s+(?:password|passwd|passcode|credentials?|otp|pin|login|username)`
+      ),
+    ],
   },
   {
     category: 'Identity security question',
-    phrases: ['mother s maiden name', 'maiden name', 'verify your identity'],
+    phrases: [
+      'mother s maiden name',
+      'maiden name',
+      'verify your identity',
+      'confirm your identity',
+      'prove your identity',
+      'security question',
+      'first pet',
+      'first school',
+      'place of birth',
+      'city of birth',
+    ],
+    patterns: [
+      /maiden\s+name/,
+      /(?:verify|confirm|prove)\s+your\s+identity/,
+      /security\s+question/,
+      /place\s+of\s+birth/,
+      new RegExp(`${SOLICIT_INTENT}\\s+(?:maiden\\s+name|identity|security\\s+question)`),
+    ],
+  },
+  {
+    category: 'Contact or personal details',
+    phrases: [
+      'home address',
+      'street address',
+      'residential address',
+      'mailing address',
+      'full address',
+      'date of birth',
+      'date of birth dob',
+      'dob',
+      'phone number',
+      'mobile number',
+      'cell number',
+      'email address',
+      'personal email',
+      'full legal name',
+      'legal name',
+      'social media password',
+      'whatsapp number',
+      'emergency contact',
+      'medical record',
+      'health insurance number',
+      'insurance policy number',
+    ],
+    patterns: [
+      /(?:home|street|residential|mailing|full)\s+address/,
+      /date\s+of\s+birth/,
+      /\bdob\b/,
+      /(?:phone|mobile|cell|whatsapp)\s+number/,
+      /email\s+address/,
+      /full\s+legal\s+name/,
+      /(?:medical|health)\s+(?:record|insurance)/,
+      /insurance\s+policy/,
+      new RegExp(
+        `${SOLICIT_INTENT}\\s+(?:address|dob|phone|mobile|email|legal\\s+name|full\\s+name)`
+      ),
+    ],
   },
   {
     category: 'Crypto or wire transfer',
-    phrases: ['wire transfer', 'bitcoin wallet', 'crypto wallet'],
+    phrases: [
+      'wire transfer',
+      'bitcoin wallet',
+      'crypto wallet',
+      'wallet address',
+      'seed phrase',
+      'recovery phrase',
+      'private key',
+      'gift card code',
+      'itunes card',
+      'google play card',
+    ],
+    patterns: [
+      /wire\s+transfer/,
+      /(?:bitcoin|crypto)\s+wallet/,
+      /wallet\s+address/,
+      /(?:seed|recovery)\s+phrase/,
+      /private\s+key/,
+      /gift\s+card/,
+      new RegExp(`${SOLICIT_INTENT}\\s+(?:wallet|seed\\s+phrase|private\\s+key|bitcoin|crypto)`),
+    ],
   },
 ];
 
-export const PHISHING_REVIEW_PHRASES: string[] = PHISHING_CATEGORY_RULES.flatMap(
-  (rule) => rule.phrases
+/** Core intent rules + QP spam-lexicon KB (PDF). */
+const PHISHING_CATEGORY_RULES: PhraseCategoryRule[] = [
+  ...CORE_INTENT_RULES,
+  ...SPAM_KB_RULES.map((rule) => ({
+    category: spamKbCategoryAsFlag(rule.category),
+    phrases: rule.phrases.map((phrase) => phrase.toLowerCase()),
+    patterns: rule.patterns,
+  })),
+];
+
+export const PHISHING_REVIEW_PHRASES: string[] = Array.from(
+  new Set(PHISHING_CATEGORY_RULES.flatMap((rule) => rule.phrases))
 );
 
 const PHISHING_REVIEW_PATTERNS: RegExp[] = PHISHING_CATEGORY_RULES.flatMap(
   (rule) => rule.patterns ?? []
 );
 
+/**
+ * Intent judgment for a normalized question / option haystack.
+ * Also checks spaced-letter collapse (e.g. "p a s s w o r d" → password).
+ */
 function categoryForHaystack(haystack: string): PhishingFlagCategory | null {
-  for (const rule of PHISHING_CATEGORY_RULES) {
-    if (rule.phrases.some((phrase) => containsPhishingPhrase(haystack, phrase))) {
-      return rule.category;
-    }
-    if (rule.patterns?.some((pattern) => pattern.test(haystack))) {
-      return rule.category;
+  if (!haystack) return null;
+
+  const variants = Array.from(
+    new Set([haystack, collapseSpacedLetters(haystack)].filter(Boolean))
+  );
+
+  for (const text of variants) {
+    for (const rule of PHISHING_CATEGORY_RULES) {
+      if (rule.phrases.some((phrase) => containsPhishingPhrase(text, phrase))) {
+        return rule.category;
+      }
+      if (rule.patterns?.some((pattern) => pattern.test(text))) {
+        return rule.category;
+      }
     }
   }
   return null;
@@ -1082,12 +1358,15 @@ export function readPersistedSurveySectionsForReview(surveyId: number): SurveySe
 
 function findPhishingPhrasesInText(text: string): string[] {
   const haystack = normalizeScanText(text);
+  const variants = Array.from(
+    new Set([haystack, collapseSpacedLetters(haystack)].filter(Boolean))
+  );
   const phrases = PHISHING_REVIEW_PHRASES.filter((phrase) =>
-    containsPhishingPhrase(haystack, phrase)
+    variants.some((variant) => containsPhishingPhrase(variant, phrase))
   );
-  const patterns = PHISHING_REVIEW_PATTERNS.filter((pattern) => pattern.test(haystack)).map(
-    (pattern) => pattern.source
-  );
+  const patterns = PHISHING_REVIEW_PATTERNS.filter((pattern) =>
+    variants.some((variant) => pattern.test(variant))
+  ).map((pattern) => pattern.source);
   return Array.from(new Set([...phrases, ...patterns]));
 }
 

@@ -299,6 +299,14 @@ export function ProjectReviewTab() {
 
   return (
     <div>
+      <div className={styles.header}>
+        <h2 className={styles.title}>Manual Review</h2>
+        <p className={styles.subtitle}>
+          Review collected responses yourself, approve what looks right, and reject what needs to be
+          redone.
+        </p>
+      </div>
+
       <div className={styles.metrics}>
         <MetricCard label="Collected" value={String(metrics.collected)} accent="indigo" />
         <MetricCard label="Approved" value={String(metrics.approved)} accent="green" valueTone="green" />

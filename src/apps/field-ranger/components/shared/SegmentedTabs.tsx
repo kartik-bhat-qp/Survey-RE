@@ -1,11 +1,14 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import styles from './SegmentedTabs.module.css';
 
 export interface SegmentedTabItem {
   id: string;
   label: string;
   count?: number;
+  endIcon?: ReactNode;
 }
 
 interface SegmentedTabsProps {
@@ -27,6 +30,7 @@ export function SegmentedTabs({ items, activeId, onChange }: SegmentedTabsProps)
           onClick={() => onChange(item.id)}
         >
           {item.label}
+          {item.endIcon ? <span className={styles.endIcon}>{item.endIcon}</span> : null}
           {item.count !== undefined && item.count > 0 ? (
             <span className={styles.badge}>{item.count}</span>
           ) : null}

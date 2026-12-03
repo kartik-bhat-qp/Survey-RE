@@ -29,6 +29,11 @@ export interface AuditConfig {
   audioDurationSeconds: number | null;
 }
 
+export interface QcScreeningRule {
+  id: string;
+  label: string;
+}
+
 export interface QcConfig {
   enabled: boolean;
   autonomy: QcAutonomy;
@@ -36,11 +41,18 @@ export interface QcConfig {
   speedingEnabled: boolean;
   speedingBelowPercent: number;
   aiAnswerReviewEnabled: boolean;
+  locationFlagEnabled: boolean;
   questionproSignalsEnabled: boolean;
   spotCheckPercent: number;
   callbackEnabled: boolean;
   agencyName: string;
   demoPhoneNumber: string;
+  phoneQuestionMode: 'AUTO' | 'MANUAL';
+  emailQuestionMode: 'AUTO' | 'MANUAL' | 'NONE';
+  ringSeconds: number;
+  maxCallSeconds: number;
+  reaskQuestionCount: number;
+  screeningRules: QcScreeningRule[];
 }
 
 export interface Project {

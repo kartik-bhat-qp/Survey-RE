@@ -1,12 +1,12 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { Dispatch, SetStateAction } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
+import { MetricCard } from '@field-ranger/components/shared/MetricCard';
 import { QcStageChip } from '@field-ranger/components/shared/QcStageChip';
 import { SegmentedTabs } from '@field-ranger/components/shared/SegmentedTabs';
 import {
@@ -17,25 +17,15 @@ import {
 } from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
+import { normalizeQc } from '@field-ranger/modules/projectWizard/wizardHelpers';
 import type { ProjectOutletContext } from '@field-ranger/modules/projects/ProjectLayout';
-import type { QcAutonomy, QcCheck, QcConfig, QcVerdict } from '@field-ranger/types/models';
+import type { QcCheck, QcConfig, QcVerdict } from '@field-ranger/types/models';
 
 import styles from './ProjectAiQcTab.module.css';
+import { RulesAutonomyPanel } from './RulesAutonomyPanel';
 
 const WuButton = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
-  { ssr: false },
-);
-const WuToggle = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuToggle })),
-  { ssr: false },
-);
-const WuInput = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuInput })),
-  { ssr: false },
-);
-const WuSlider = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSlider })),
   { ssr: false },
 );
 
@@ -48,12 +38,6 @@ const VIEW_TABS = [
   { id: 'rules', label: 'Rules & autonomy' },
 ];
 
-const AUTONOMY_LABEL: Record<QcAutonomy, string> = {
-  SHADOW: 'Shadow',
-  ASSIST: 'Assist',
-  AUTOPILOT: 'Autopilot',
-};
-
 export function ProjectAiQcTab() {
   const { project } = useOutletContext<ProjectOutletContext>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,11 +47,11 @@ export function ProjectAiQcTab() {
   const view = searchParams.get('view') ?? 'overview';
   const [syncing, setSyncing] = useState(false);
   const [drawerCheck, setDrawerCheck] = useState<QcCheck | null>(null);
-  const [rules, setRules] = useState<QcConfig>({ ...project.qcConfig });
+  const [rules, setRules] = useState<QcConfig>(() => normalizeQc(project.qcConfig));
   const isManager = currentUser.role === 'MANAGER';
 
   useEffect(() => {
-    setRules({ ...project.qcConfig });
+    setRules(normalizeQc(project.qcConfig));
   }, [project]);
 
   const projectChecks = useMemo(
@@ -82,6 +66,35 @@ export function ProjectAiQcTab() {
       ).length,
     [projectChecks],
   );
+
+  const overviewMetrics = useMemo(() => {
+    const checking = projectChecks.filter(
+      (c) => c.stage === 'QUEUED' || c.stage === 'CHECKING',
+    ).length;
+    const cleared = projectChecks.filter((c) => c.stage === 'CLEARED').length;
+    const flagged = projectChecks.filter((c) => c.stage === 'FLAGGED').length;
+    const calling = projectChecks.filter(
+      (c) => c.stage === 'CALLING' || c.stage === 'CALL_DONE' || c.stage === 'CALL_FAILED',
+    ).length;
+    const decidedAi = projectChecks.filter(
+      (c) => c.stage === 'DECIDED' && c.decision === 'AUTO_APPLIED',
+    ).length;
+    const decidedHuman = projectChecks.filter(
+      (c) =>
+        c.stage === 'DECIDED' &&
+        (c.decision === 'HUMAN_APPLIED' || c.decision === 'HUMAN_OVERRIDDEN'),
+    ).length;
+    return {
+      checking,
+      cleared,
+      flagged,
+      calling,
+      needsYou: needsYouCount,
+      decided: decidedAi + decidedHuman,
+      decidedAi,
+      decidedHuman,
+    };
+  }, [needsYouCount, projectChecks]);
 
   const setView = useCallback(
     (id: string) => {
@@ -111,7 +124,16 @@ export function ProjectAiQcTab() {
     }
   }, [projectChecks, view]);
 
+  const aiEnabled = project.qcConfig.enabled;
+
   const startSync = () => {
+    if (!aiEnabled) {
+      showToast({
+        message: 'AI quality control is off for this project. It is set during project creation.',
+        variant: 'info',
+      });
+      return;
+    }
     setSyncing(true);
     void delay(800).then(() => {
       setSyncing(false);
@@ -126,7 +148,7 @@ export function ProjectAiQcTab() {
 
   const saveRules = () => {
     void delay(300).then(() => {
-      updateProjectQcConfig(project.id, rules);
+      updateProjectQcConfig(project.id, normalizeQc(rules));
       showToast({ message: 'Rules saved.', variant: 'success' });
     });
   };
@@ -200,13 +222,22 @@ export function ProjectAiQcTab() {
           <div>
             <h2 className={styles.title}>AI Quality Control</h2>
             <p className={styles.subtitle}>
-              An AI agent that checks responses and can call respondents back when something looks
-              off.
+              An AI agent checks every response, calls respondents back when something looks off,
+              and asks you only when it is unsure.
             </p>
           </div>
           <div className={styles.headerActions}>
-            <span className={styles.badge}>{AUTONOMY_LABEL[project.qcConfig.autonomy]}</span>
-            <WuButton variant="secondary" disabled={syncing} onClick={startSync}>
+            <div className={styles.statusGroup} aria-label="AI quality control status">
+              <span
+                className={`${styles.statusPill} ${
+                  aiEnabled ? styles.statusOn : styles.statusOff
+                }`}
+              >
+                {aiEnabled ? 'On' : 'Off'}
+              </span>
+              {aiEnabled ? <span className={styles.statusPillLive}>Live</span> : null}
+            </div>
+            <WuButton variant="primary" disabled={syncing || !aiEnabled} onClick={startSync}>
               {syncing ? 'Starting…' : 'Start live sync'}
             </WuButton>
           </div>
@@ -224,64 +255,68 @@ export function ProjectAiQcTab() {
       </div>
 
       {view === 'rules' ? (
-        <div>
-          <p style={{ fontSize: 14, color: 'var(--fr-gray-600)' }}>
-            {isManager
-              ? 'Decide what the agent looks for and how much it may do on its own.'
-              : 'Read only. A manager sets these rules.'}
-          </p>
-          <div className={styles.row} style={{ marginTop: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>AI quality control on</span>
-              <WuToggle
-                checked={rules.enabled}
-                disabled={!isManager}
-                onChange={(checked) => setRules((r) => ({ ...r, enabled: checked }))}
-              />
-            </div>
-            <div style={{ marginTop: 16 }}>
-              <WuSlider
-                min={50}
-                max={95}
-                step={1}
-                value={rules.escalationThreshold}
-                disabled={!isManager}
-                onValueChange={(value) =>
-                  setRules((r) => ({
-                    ...r,
-                    escalationThreshold: typeof value === 'number' ? value : r.escalationThreshold,
-                  }))
-                }
-                marks={[
-                  { value: 50, label: '50% · asks rarely' },
-                  { value: 95, label: '95% · asks often' },
-                ]}
-              />
-            </div>
-            <WuFormFields rules={rules} setRules={setRules} disabled={!isManager} />
-            {isManager ? (
-              <div className={styles.rulesFooter}>
-                <WuButton
-                  variant="outline"
-                  onClick={() => setRules({ ...project.qcConfig })}
-                >
-                  Reset
-                </WuButton>
-                <WuButton variant="primary" onClick={saveRules}>
-                  Save
-                </WuButton>
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <RulesAutonomyPanel
+          project={project}
+          rules={rules}
+          setRules={setRules}
+          canEdit={isManager}
+          onReset={() => setRules(normalizeQc(project.qcConfig))}
+          onSave={saveRules}
+        />
       ) : view === 'overview' ? (
         <div>
-          <p style={{ fontSize: 14, color: 'var(--fr-gray-600)' }}>
-            Checked: {projectChecks.filter((c) => c.stage === 'CLEARED').length} · Flagged:{' '}
-            {projectChecks.filter((c) => c.flags.length > 0).length} · Needs you: {needsYouCount}
-          </p>
-          <h3 style={{ fontSize: 16, marginTop: 16 }}>Most recent checks</h3>
-          <div className={styles.list}>{filteredChecks.map((c) => renderCheckRow(c))}</div>
+          <div className={styles.metricRow}>
+            <MetricCard
+              label="Checking"
+              value={String(overviewMetrics.checking)}
+              subLabel="Queued and in progress"
+              accent="blue"
+            />
+            <MetricCard
+              label="Cleared"
+              value={String(overviewMetrics.cleared)}
+              subLabel="No flags raised"
+              accent="green"
+            />
+            <MetricCard
+              label="Flagged"
+              value={String(overviewMetrics.flagged)}
+              subLabel="Waiting for a call"
+              accent="amber"
+            />
+            <MetricCard
+              label="Calling"
+              value={String(overviewMetrics.calling)}
+              subLabel="Respondent call-backs"
+              accent="purple"
+            />
+            <MetricCard
+              label="Needs you"
+              value={String(overviewMetrics.needsYou)}
+              subLabel="Verdicts to confirm"
+              accent="indigo"
+            />
+            <MetricCard
+              label="Decided"
+              value={String(overviewMetrics.decided)}
+              subLabel={`${overviewMetrics.decidedAi} by the AI · ${overviewMetrics.decidedHuman} by you`}
+              accent="gray"
+            />
+          </div>
+          <div className={styles.panelRow}>
+            <section className={styles.panel}>
+              <h3 className={styles.panelTitle}>Activity</h3>
+              <p className={styles.panelEmpty}>
+                No activity yet. Checks, calls and decisions appear here as they happen.
+              </p>
+            </section>
+            <section className={styles.panel}>
+              <h3 className={styles.panelTitle}>Flag reasons</h3>
+              <p className={styles.panelEmpty}>
+                Nothing flagged. Reasons show up here once a response trips a rule.
+              </p>
+            </section>
+          </div>
         </div>
       ) : filteredChecks.length === 0 ? (
         <EmptyState
@@ -354,76 +389,6 @@ export function ProjectAiQcTab() {
           </WuButton>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function WuFormFields({
-  rules,
-  setRules,
-  disabled,
-}: {
-  rules: QcConfig;
-  setRules: Dispatch<SetStateAction<QcConfig>>;
-  disabled: boolean;
-}) {
-  return (
-    <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-        Flag interviews that were too fast
-        <WuToggle
-          checked={rules.speedingEnabled}
-          disabled={disabled}
-          onChange={(checked) => setRules((r) => ({ ...r, speedingEnabled: checked }))}
-        />
-      </label>
-      <WuInput
-        variant="outlined"
-        type="number"
-        disabled={disabled}
-        value={String(rules.speedingBelowPercent)}
-        onChange={(e) =>
-          setRules((r) => ({ ...r, speedingBelowPercent: Number(e.target.value) || 0 }))
-        }
-      />
-      <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-        Have the AI review every answer
-        <WuToggle
-          checked={rules.aiAnswerReviewEnabled}
-          disabled={disabled}
-          onChange={(checked) => setRules((r) => ({ ...r, aiAnswerReviewEnabled: checked }))}
-        />
-      </label>
-      <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-        Use QuestionPro
-        <WuToggle
-          checked={rules.questionproSignalsEnabled}
-          disabled={disabled}
-          onChange={(checked) => setRules((r) => ({ ...r, questionproSignalsEnabled: checked }))}
-        />
-      </label>
-      <WuInput
-        variant="outlined"
-        type="number"
-        disabled={disabled}
-        value={String(rules.spotCheckPercent)}
-        onChange={(e) => setRules((r) => ({ ...r, spotCheckPercent: Number(e.target.value) || 0 }))}
-      />
-      <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-        Call respondents back when a response is flagged
-        <WuToggle
-          checked={rules.callbackEnabled}
-          disabled={disabled}
-          onChange={(checked) => setRules((r) => ({ ...r, callbackEnabled: checked }))}
-        />
-      </label>
-      <WuInput
-        variant="outlined"
-        disabled={disabled}
-        value={rules.agencyName}
-        placeholder="e.g. Acme Research"
-        onChange={(e) => setRules((r) => ({ ...r, agencyName: e.target.value }))}
-      />
     </div>
   );
 }

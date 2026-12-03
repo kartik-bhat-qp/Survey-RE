@@ -247,7 +247,6 @@ export function ProjectOverviewTab() {
           <MetricCard
             label="Collected"
             value={String(project.completedSubmissionCount)}
-            subLabel="Submitted interviews"
             accent="green"
           />
           <MetricCard

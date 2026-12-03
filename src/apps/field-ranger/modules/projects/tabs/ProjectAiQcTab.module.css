@@ -6,11 +6,13 @@
   margin: 0;
   font-size: 20px;
   font-weight: 600;
+  color: var(--fr-gray-900);
 }
 
 .subtitle {
   margin: 8px 0 0;
   font-size: 14px;
+  line-height: 1.45;
   color: var(--fr-gray-500);
   max-width: 720px;
 }
@@ -24,27 +26,126 @@
 
 .headerActions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.statusGroup {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 
-.statusLine {
-  font-size: 12px;
-  color: var(--fr-gray-500);
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
 }
 
-.badge {
-  font-size: 12px;
-  font-weight: 500;
-  padding: 4px 10px;
+.statusOn {
+  background: #d1f6d9;
+  color: #00690b;
+}
+
+.statusOff {
+  background: var(--fr-gray-100);
+  color: var(--fr-gray-600);
+}
+
+.statusPillLive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: var(--fr-blue-soft);
-  color: var(--fr-blue-deep);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--fr-blue-50);
+  color: var(--fr-blue-700);
+}
+
+.statusPillLive::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fr-blue-600);
 }
 
 .views {
-  margin: 16px 0;
+  margin: 0 0 20px;
+}
+
+.metricRow {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .metricRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .metricRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .headerRow {
+    flex-direction: column;
+  }
+
+  .headerActions {
+    justify-content: flex-start;
+  }
+}
+
+.panelRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .panelRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  border: 1px solid var(--fr-gray-200);
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px 18px;
+  min-height: 160px;
+}
+
+.panelTitle {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fr-gray-900);
+}
+
+.panelEmpty {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fr-gray-500);
 }
 
 .list {

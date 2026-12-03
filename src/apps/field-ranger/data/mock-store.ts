@@ -309,16 +309,23 @@ const defaultAudit = {
 
 const defaultQc = {
   enabled: true,
-  autonomy: 'ASSIST' as const,
-  escalationThreshold: 78,
+  autonomy: 'AUTOPILOT' as const,
+  escalationThreshold: 80,
   speedingEnabled: true,
-  speedingBelowPercent: 35,
+  speedingBelowPercent: 40,
   aiAnswerReviewEnabled: true,
+  locationFlagEnabled: true,
   questionproSignalsEnabled: true,
-  spotCheckPercent: 12,
+  spotCheckPercent: 0,
   callbackEnabled: true,
-  agencyName: 'Maharashtra Field Research',
+  agencyName: 'QA Test Research',
   demoPhoneNumber: '+919876543210',
+  phoneQuestionMode: 'AUTO' as const,
+  emailQuestionMode: 'AUTO' as const,
+  ringSeconds: 30,
+  maxCallSeconds: 180,
+  reaskQuestionCount: 2,
+  screeningRules: [] as { id: string; label: string }[],
 };
 
 const PROJECTS: Project[] = [

@@ -64,8 +64,7 @@ const WuLabel = dynamic(
 const MANAGER_TABS: UnderlineTabItem[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'agents', label: 'Agents' },
-  { id: 'review', label: 'Quality Control' },
-  { id: 'ai-qc', label: 'AI QC' },
+  { id: 'quality-control', label: 'Quality Control' },
   { id: 'disputes', label: 'Disputes' },
   { id: 'contacts', label: 'Contacts' },
   { id: 'settings', label: 'Settings' },
@@ -73,7 +72,7 @@ const MANAGER_TABS: UnderlineTabItem[] = [
 
 /** QC reviewers: manual Quality Control only. */
 const QC_TABS: UnderlineTabItem[] = [
-  { id: 'review', label: 'Quality Control' },
+  { id: 'quality-control', label: 'Quality Control' },
   { id: 'disputes', label: 'Disputes' },
 ];
 
@@ -131,25 +130,24 @@ export function ProjectLayout() {
   const isQc = currentUser.role === 'QC_REVIEWER';
 
   const tabs = useMemo((): UnderlineTabItem[] => {
-    // QC reviewers only get manual Quality Control + Disputes.
+    // QC reviewers only get Quality Control + Disputes.
     if (isQc) return QC_TABS;
-    const managerTabs =
-      currentUser.isAdmin || isManager
-        ? MANAGER_TABS
-        : MANAGER_TABS.filter((tab) => tab.id !== 'ai-qc');
-    if (project?.collectionMode === 'ASSIGNED') return managerTabs;
-    return managerTabs.filter((tab) => tab.id !== 'contacts');
-  }, [isQc, isManager, currentUser.isAdmin, project?.collectionMode]);
+    if (project?.collectionMode === 'ASSIGNED') return MANAGER_TABS;
+    return MANAGER_TABS.filter((tab) => tab.id !== 'contacts');
+  }, [isQc, project?.collectionMode]);
 
   const activeTabId = useMemo(() => {
     const parts = location.pathname.split('/').filter(Boolean);
+    if (parts.includes('quality-control') || parts.includes('review') || parts.includes('ai-qc')) {
+      return 'quality-control';
+    }
     const last = parts[parts.length - 1] ?? 'overview';
     const known = tabs.some((t) => t.id === last);
     if (known) return last;
     if (parts.includes('agents') && parts[parts.length - 2] === 'agents') {
       return 'agents';
     }
-    return isQc ? 'review' : 'overview';
+    return isQc ? 'quality-control' : 'overview';
   }, [location.pathname, tabs, isQc]);
 
   useEffect(() => {
@@ -177,15 +175,24 @@ export function ProjectLayout() {
     if (!project) return;
     const allowed = new Set(tabs.map((t) => t.id));
     if (!allowed.has(activeTabId)) {
-      navigate(isQc ? `/projects/${project.id}/review` : `/projects/${project.id}/overview`, {
-        replace: true,
-      });
+      navigate(
+        isQc
+          ? `/projects/${project.id}/quality-control/review`
+          : `/projects/${project.id}/overview`,
+        {
+          replace: true,
+        },
+      );
     }
   }, [activeTabId, tabs, navigate, project, isQc]);
 
   const onTabChange = useCallback(
     (tabId: string) => {
       if (!projectId) return;
+      if (tabId === 'quality-control') {
+        navigate(`/projects/${projectId}/quality-control/review`);
+        return;
+      }
       navigate(`/projects/${projectId}/${tabId}`);
     },
     [navigate, projectId],

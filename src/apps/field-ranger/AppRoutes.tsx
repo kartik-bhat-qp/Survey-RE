@@ -23,6 +23,7 @@ import { ProjectOverviewTab } from '@field-ranger/modules/projects/tabs/ProjectO
 import { ProjectQualityTab } from '@field-ranger/modules/projects/tabs/ProjectQualityTab';
 import { ProjectReviewTab } from '@field-ranger/modules/projects/tabs/ProjectReviewTab';
 import { ProjectSettingsTab } from '@field-ranger/modules/projects/tabs/ProjectSettingsTab';
+import { QualityControlShell } from '@field-ranger/modules/projects/tabs/QualityControlShell';
 import { ReviewersDirectoryScreen } from '@field-ranger/modules/reviewers/ReviewersDirectoryScreen';
 import { SettingsScreen } from '@field-ranger/modules/settings/SettingsScreen';
 
@@ -40,7 +41,8 @@ function DefaultRedirect() {
 
 function ProjectTabIndexRedirect() {
   const { currentUser } = useMockStore();
-  const segment = currentUser.role === 'QC_REVIEWER' ? 'review' : 'overview';
+  const segment =
+    currentUser.role === 'QC_REVIEWER' ? 'quality-control/review' : 'overview';
   return <Navigate to={segment} replace />;
 }
 
@@ -56,8 +58,13 @@ export function AppRoutes() {
           <Route path="overview" element={<ProjectOverviewTab />} />
           <Route path="agents" element={<ProjectAgentsTab />} />
           <Route path="agents/:agentId" element={<ProjectAgentDetailTab />} />
-          <Route path="review" element={<ProjectReviewTab />} />
-          <Route path="ai-qc" element={<ProjectAiQcTab />} />
+          <Route path="quality-control" element={<QualityControlShell />}>
+            <Route index element={<Navigate to="review" replace />} />
+            <Route path="review" element={<ProjectReviewTab />} />
+            <Route path="ai" element={<ProjectAiQcTab />} />
+          </Route>
+          <Route path="review" element={<Navigate to="../quality-control/review" replace />} />
+          <Route path="ai-qc" element={<Navigate to="../quality-control/ai" replace />} />
           <Route path="disputes" element={<ProjectDisputesTab />} />
           <Route path="contacts" element={<ProjectContactsTab />} />
           <Route path="settings" element={<ProjectSettingsTab />} />

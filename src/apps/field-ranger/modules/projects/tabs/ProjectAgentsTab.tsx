@@ -16,6 +16,7 @@ import {
   removeAgentFromProject,
 } from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
+import { AGENT_AVATAR_COLOR, agentInitials } from '@field-ranger/lib/agentDisplay';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
 import type { ProjectOutletContext } from '@field-ranger/modules/projects/ProjectLayout';
 import type { Agent } from '@field-ranger/types/models';
@@ -59,15 +60,6 @@ const WuCheckbox = dynamic(
   { ssr: false },
 );
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('');
-}
-
 type ProjectAgentRow = {
   agent: Agent;
   completed: number;
@@ -104,78 +96,158 @@ export function ProjectAgentsTab() {
 
   const filteredPickList = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const pool = agents.filter((a) => a.status !== 'DEACTIVATED');
+    const pool = agents.filter(
+      (a) => a.status !== 'DEACTIVATED' && a.roles.includes('FIELD_AGENT'),
+    );
     if (!term) return pool;
     return pool.filter((a) =>
       [a.name, a.email, a.phone ?? ''].join(' ').toLowerCase().includes(term),
     );
   }, [agents, search]);
 
+  const openAgent = useCallback(
+    (agentId: string) => {
+      navigate(`/projects/${project.id}/agents/${agentId}`);
+    },
+    [navigate, project.id],
+  );
+
   const columns = useMemo(
     () =>
       [
-      {
-        accessorKey: 'agent',
-        header: 'Agent',
-        cell: ({ row }) => {
-          const { agent } = row.original;
-          return (
-            <div
-              className={styles.agentCell}
-              onClick={() => navigate(`/projects/${project.id}/agents/${agent.id}`)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') navigate(`/projects/${project.id}/agents/${agent.id}`);
-              }}
-              role="link"
-              tabIndex={0}
-            >
-              <span className={styles.avatar} style={{ background: agent.color }}>
-                {initials(agent.name)}
-              </span>
-              <div>
-                <div>{agent.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--fr-gray-500)' }}>{agent.email}</div>
+        {
+          id: 'agent',
+          accessorKey: 'agent',
+          header: 'Agent',
+          enableSorting: true,
+          sortingFn: (rowA, rowB) =>
+            rowA.original.agent.name.localeCompare(rowB.original.agent.name),
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 200,
+          minSize: 160,
+          cell: ({ row }) => {
+            const { agent } = row.original;
+            return (
+              <div
+                className={styles.agentCell}
+                onClick={() => openAgent(agent.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') openAgent(agent.id);
+                }}
+                role="link"
+                tabIndex={0}
+              >
+                <span
+                  className={styles.avatar}
+                  style={{ backgroundColor: AGENT_AVATAR_COLOR }}
+                >
+                  {agentInitials(agent.name)}
+                </span>
+                <span className={styles.agentName}>{agent.name}</span>
               </div>
-            </div>
-          );
+            );
+          },
         },
-      },
-      {
-        id: 'status',
-        header: 'Status',
-        cell: ({ row }) => <AgentStatusBadge status={row.original.agent.status} />,
-      },
-      {
-        accessorKey: 'completed',
-        header: 'Completed',
-      },
-      {
-        accessorKey: 'qcFailed',
-        header: 'QC failed',
-      },
-      {
-        id: 'lastSync',
-        header: 'Last sync',
-        cell: ({ row }) =>
-          row.original.agent.lastActiveAt
-            ? formatRelativeTime(row.original.agent.lastActiveAt)
-            : '—',
-      },
-      {
-        id: 'actions',
-        header: '',
-        cell: ({ row }) => (
-          <WuButton
-            variant="link"
-            onClick={() => setRemoveTarget(row.original.agent)}
-            disabled={project.agentIds.length <= 1}
-          >
-            Remove from project
-          </WuButton>
-        ),
-      },
+        {
+          id: 'email',
+          accessorFn: (row: ProjectAgentRow) => row.agent.email,
+          header: 'Email',
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 220,
+          minSize: 160,
+          cell: ({ row }) => (
+            <span className={styles.emailCell} title={row.original.agent.email}>
+              {row.original.agent.email}
+            </span>
+          ),
+        },
+        {
+          id: 'status',
+          accessorFn: (row: ProjectAgentRow) => row.agent.status,
+          header: 'Status',
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 120,
+          minSize: 100,
+          maxSize: 140,
+          cell: ({ row }) => <AgentStatusBadge status={row.original.agent.status} />,
+        },
+        {
+          accessorKey: 'completed',
+          header: 'Completed',
+          enableSorting: true,
+          cellAlign: 'right' as const,
+          headerAlign: 'right' as const,
+          size: 110,
+          minSize: 100,
+          maxSize: 120,
+          cell: ({ row }) => (
+            <span className={styles.metricValue}>{row.original.completed}</span>
+          ),
+        },
+        {
+          accessorKey: 'qcFailed',
+          header: 'QC failed',
+          enableSorting: true,
+          cellAlign: 'right' as const,
+          headerAlign: 'right' as const,
+          size: 110,
+          minSize: 100,
+          maxSize: 120,
+          cell: ({ row }) => (
+            <span className={styles.metricValue}>{row.original.qcFailed}</span>
+          ),
+        },
+        {
+          id: 'lastSync',
+          accessorFn: (row: ProjectAgentRow) => row.agent.lastActiveAt ?? '',
+          header: 'Last sync',
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 130,
+          minSize: 110,
+          maxSize: 150,
+          cell: ({ row }) => (
+            <span className={styles.lastSync}>
+              {row.original.agent.lastActiveAt
+                ? formatRelativeTime(row.original.agent.lastActiveAt)
+                : '—'}
+            </span>
+          ),
+        },
+        {
+          id: 'rowActions',
+          accessorFn: (row: ProjectAgentRow) => row.agent.id,
+          header: () => <span>Actions</span>,
+          enableSorting: false,
+          cellAlign: 'center' as const,
+          headerAlign: 'center' as const,
+          size: 110,
+          minSize: 100,
+          maxSize: 130,
+          cell: ({ row }) => (
+            <div className={styles.rowActions}>
+              <button
+                type="button"
+                className={styles.removeBtn}
+                disabled={project.agentIds.length <= 1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRemoveTarget(row.original.agent);
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          ),
+        },
       ] as IWuTableColumnDef<ProjectAgentRow>[],
-    [navigate, project.agentIds.length, project.id],
+    [openAgent, project.agentIds.length],
   );
 
   const confirmAdd = useCallback(() => {
@@ -190,6 +262,7 @@ export function ProjectAgentsTab() {
       setSaving(false);
       setAddOpen(false);
       setPickedIds([]);
+      setSearch('');
       showToast({ message: `${toAdd.length} agent(s) added to project.`, variant: 'success' });
     });
   }, [pickedIds, project.agentIds, project.id, showToast]);
@@ -216,13 +289,32 @@ export function ProjectAgentsTab() {
     showToast({ message: 'Agent created. Select them to add to this project.', variant: 'info' });
   };
 
+  const closeAddModal = (open: boolean) => {
+    setAddOpen(open);
+    if (!open) {
+      setPickedIds([]);
+      setSearch('');
+    }
+  };
+
   return (
     <div>
-      <div className={styles.toolbar}>
-        <span style={{ fontSize: 14, color: 'var(--fr-gray-600)' }}>
-          {rows.length} agent{rows.length === 1 ? '' : 's'} on this project
-        </span>
-        <WuButton variant="primary" onClick={() => setAddOpen(true)}>
+      <div className={styles.header}>
+        <div className={styles.headerCopy}>
+          <h2 className={styles.title}>Agents</h2>
+          <p className={styles.subtitle}>
+            Field agents assigned to this project. Open an agent for collection detail, or add more
+            from your organisation directory.
+          </p>
+        </div>
+        <WuButton
+          variant="primary"
+          onClick={() => {
+            setPickedIds([]);
+            setSearch('');
+            setAddOpen(true);
+          }}
+        >
           Add Agents
         </WuButton>
       </div>
@@ -238,45 +330,62 @@ export function ProjectAgentsTab() {
           }
         />
       ) : (
-        <WuTable
-          data={rows as unknown[]}
-          columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="unstyled"
-          size="default"
-          tableLayout="fixed"
-          sort={{ enabled: true }}
-          isLoading={false}
-        />
+        <div className={styles.tableWrap}>
+          <WuTable
+            data={rows as unknown[]}
+            columns={columns as unknown as IWuTableColumnDef<unknown>[]}
+            variant="unstyled"
+            size="default"
+            tableLayout="fixed"
+            sort={{ enabled: true }}
+            isLoading={false}
+          />
+        </div>
       )}
 
       {addOpen ? (
-        <WuModal open={addOpen} onOpenChange={setAddOpen} variant="action" size="md">
+        <WuModal
+          open={addOpen}
+          onOpenChange={closeAddModal}
+          color="primary"
+          size="lg"
+          maxWidth={720}
+        >
           <WuModalHeader>Add Agents</WuModalHeader>
           <WuModalContent>
-            <WuInput
-              variant="outlined"
-              placeholder="Search agents..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <div style={{ marginTop: 12 }}>
-              <WuButton variant="outline" size="sm" onClick={addNewAgent}>
+            <div className={styles.modalSearch}>
+              <WuInput
+                variant="outlined"
+                placeholder="Search name, email, phone"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                Icon={<span className="wm-search" aria-hidden />}
+                iconPosition="left"
+              />
+            </div>
+            <div className={styles.modalToolbar}>
+              <WuButton variant="outlined" size="sm" onClick={addNewAgent}>
                 Add new agent
               </WuButton>
             </div>
-            <div className={styles.modalList} style={{ marginTop: 16 }}>
+            <div className={styles.modalList}>
               {filteredPickList.length === 0 ? (
-                <p style={{ fontSize: 14, color: 'var(--fr-gray-500)' }}>
+                <p className={styles.modalEmpty}>
                   {search.trim()
                     ? 'No agents match your search.'
-                    : 'No agents available to add. Use “Add new agent” to create one.'}
+                    : 'No field agents available to add. Use “Add new agent” to create one.'}
                 </p>
               ) : (
                 filteredPickList.map((agent) => {
                   const onProject = project.agentIds.includes(agent.id);
                   const checked = pickedIds.includes(agent.id) || onProject;
                   return (
-                    <label key={agent.id} className={styles.checkRow}>
+                    <label
+                      key={agent.id}
+                      className={`${styles.checkRow} ${
+                        onProject ? styles.checkRowDisabled : ''
+                      }`}
+                    >
                       <WuCheckbox
                         checked={checked}
                         disabled={onProject}
@@ -287,7 +396,16 @@ export function ProjectAgentsTab() {
                           );
                         }}
                       />
-                      <span>{agent.name}</span>
+                      <span
+                        className={styles.avatar}
+                        style={{ backgroundColor: AGENT_AVATAR_COLOR }}
+                      >
+                        {agentInitials(agent.name)}
+                      </span>
+                      <span className={styles.checkCopy}>
+                        <span className={styles.checkName}>{agent.name}</span>
+                        <span className={styles.checkEmail}>{agent.email}</span>
+                      </span>
                       {onProject ? <span className={styles.onProject}>On project</span> : null}
                     </label>
                   );
@@ -296,8 +414,15 @@ export function ProjectAgentsTab() {
             </div>
           </WuModalContent>
           <WuModalFooter style={{ display: 'flex', gap: 8 }}>
-            <WuModalClose variant="outline">Cancel</WuModalClose>
-            <WuButton variant="primary" disabled={saving} onClick={confirmAdd}>
+            <WuModalClose variant="outlined">Cancel</WuModalClose>
+            <WuButton
+              variant="primary"
+              disabled={
+                saving ||
+                pickedIds.filter((id) => !project.agentIds.includes(id)).length === 0
+              }
+              onClick={confirmAdd}
+            >
               {saving ? 'Adding...' : 'Add to project'}
             </WuButton>
           </WuModalFooter>
