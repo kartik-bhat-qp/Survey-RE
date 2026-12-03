@@ -14,18 +14,43 @@ export interface DriverChartPoint {
   x: number;
   importance: number | null;
   description: string;
-  color: string;
+  outline?: string;
 }
 
-export function DriverImportanceChart({ points, cutoff, yMax, active, onActive, typography, lowerColor, higherColor }: {
+interface DriverChartQuadrant {
+  label: string;
+  higherAssociation: boolean;
+  higherRating: boolean;
+  fill: string;
+  outline?: string;
+}
+
+export function getDriverChartQuadrants(customSentiment?: readonly string[]): DriverChartQuadrant[] {
+  const tint = (color: string | undefined, fallback: string) => color
+    ? am5.Color.interpolate(0.12, am5.color('#f7f9fb'), am5.color(color)).toCSSHex()
+    : fallback;
+  return [
+    {
+      label: 'Higher association · lower rating', higherAssociation: true, higherRating: false,
+      fill: tint(customSentiment?.[1], '#fee2e1'), outline: customSentiment?.[1] ?? '#b73548',
+    },
+    {
+      label: 'Higher association · higher rating', higherAssociation: true, higherRating: true,
+      fill: tint(customSentiment?.at(-1), '#dcfce7'),
+    },
+    { label: 'Lower association · lower rating', higherAssociation: false, higherRating: false, fill: '#f3f4f7' },
+    { label: 'Lower association · higher rating', higherAssociation: false, higherRating: true, fill: '#dbeafe' },
+  ];
+}
+
+export function DriverImportanceChart({ points, quadrants, cutoff, yMax, active, onActive, typography }: {
   points: DriverChartPoint[];
+  quadrants: DriverChartQuadrant[];
   cutoff: number;
   yMax: number;
   active: string | null;
   onActive: (id: string | null) => void;
   typography?: AmChartTypography;
-  lowerColor: string;
-  higherColor: string;
 }) {
   const pointKey = JSON.stringify(points);
   // Point identities can change when the sibling table is hovered. Reuse the same chart data.
@@ -58,11 +83,13 @@ export function DriverImportanceChart({ points, cutoff, yMax, active, onActive, 
     }));
     xRenderer.grid.template.setAll({ stroke: am5.color('#cbd6df'), strokeOpacity: 0.3 });
     yRenderer.grid.template.setAll({ stroke: am5.color('#cbd6df'), strokeOpacity: 0.3 });
-    chart.plotContainer.set('background', am5.Rectangle.new(root, { fill: am5.color('#f7f9fb'), fillOpacity: 1 }));
-    for (const [x, color] of [[0, lowerColor], [50, higherColor]] as const) {
+    const upperHeight = am5.percent((1 - cutoff / yMax) * 100);
+    const lowerHeight = am5.percent(cutoff / yMax * 100);
+    for (const quadrant of quadrants) {
       chart.plotContainer.children.unshift(am5.Rectangle.new(root, {
-        isMeasured: false, x: am5.percent(x), y: 0, width: am5.p50,
-        height: am5.percent(100 - cutoff / yMax * 100), fill: am5.color(color), fillOpacity: 0.12,
+        isMeasured: false, x: quadrant.higherRating ? am5.p50 : 0, width: am5.p50,
+        y: quadrant.higherAssociation ? 0 : upperHeight, height: quadrant.higherAssociation ? upperHeight : lowerHeight,
+        fill: am5.color(quadrant.fill), fillOpacity: 1,
       }));
     }
     const xRange = xAxis.createAxisRange(xAxis.makeDataItem({ value: 50 }));
@@ -76,16 +103,15 @@ export function DriverImportanceChart({ points, cutoff, yMax, active, onActive, 
     series.strokes.template.set('visible', false);
     series.bullets.push((_root, _series, dataItem) => {
       const point = dataItem.dataContext as DriverChartPoint;
-      const color = point.color === 'amber' ? lowerColor : point.color === 'teal' ? higherColor : '#4a6381';
       const tooltip = am5.Tooltip.new(root, { getFillFromSprite: false, labelText: point.description });
       tooltip.get('background')?.setAll({ fill: am5.color('#17365e'), fillOpacity: 1 });
       tooltip.label.setAll({ fill: am5.color('#ffffff'), maxWidth: 300, oversizedBehavior: 'wrap', fontSize: 13 });
       const circle = am5.Circle.new(root, {
-        radius: 7, fill: am5.color(color), stroke: am5.color('#ffffff'), strokeWidth: 2,
+        radius: 7, fill: am5.color('#17365e'), stroke: am5.color(point.outline ?? '#ffffff'), strokeWidth: 2,
         tooltipText: point.description, tooltip, focusable: true, role: 'button',
         ariaLabel: point.description, hoverOnFocus: true, cursorOverStyle: 'pointer',
       });
-      circle.states.create('hover', { radius: 10, stroke: am5.color('#17365e'), strokeWidth: 2 });
+      circle.states.create('hover', { radius: 10, strokeWidth: 3 });
       circle.events.on('pointerover', () => callbacks.current(point.id));
       circle.events.on('pointerout', () => callbacks.current(null));
       circle.events.on('focus', () => callbacks.current(point.id));
@@ -97,7 +123,7 @@ export function DriverImportanceChart({ points, cutoff, yMax, active, onActive, 
     const observer = new ResizeObserver(() => root.resize());
     observer.observe(container.current);
     return () => { observer.disconnect(); chartMarkers.clear(); root.dispose(); };
-  }, [chartPoints, cutoff, yMax, typography, lowerColor, higherColor]);
+  }, [chartPoints, quadrants, cutoff, yMax, typography]);
   useLayoutEffect(() => {
     markers.current.forEach((marker, id) => marker.states.apply(id === active ? 'hover' : 'default'));
   }, [active]);

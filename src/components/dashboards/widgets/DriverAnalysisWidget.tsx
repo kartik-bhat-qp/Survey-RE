@@ -7,7 +7,7 @@ import { driverDefaultScoring, formatRating, ratingRange, preparedDriverData, re
 import { fitDriverModel, analyzeSpearmanDrivers, predictDriverScenario } from '@/data/driver-model';
 import { AIRLINE_DRIVER_NAMES } from '@/data/mock-driver-analysis';
 import type { KpiScoring } from '@/data/mock-text-ai-kpi-by-theme';
-import { DriverImportanceChart } from './DriverImportanceChart';
+import { DriverImportanceChart, getDriverChartQuadrants } from './DriverImportanceChart';
 import { DEFAULT_DASHBOARD_DESIGN, getDashboardDesignColors, type DashboardDesign } from '@/data/dashboard-design';
 import type { AmChartTypography } from '@/components/charts/amcharts/theme';
 import styles from './DriverAnalysisWidget.module.css';
@@ -27,6 +27,9 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
   const data = useMemo(() => preparedDriverData(config, scoring), [config, scoring]);
   const model = useMemo(() => data && fitDriverModel(data.rows, config.drivers.length), [config, data]);
   const diagnosis = useMemo(() => data && analyzeSpearmanDrivers(data.rows, config.drivers.length), [config, data]);
+  const colors = getDashboardDesignColors(dashboardDesign);
+  const customSentiment = dashboardDesign.sentiment === 'custom' ? colors.sentiment : undefined;
+  const quadrants = useMemo(() => getDriverChartQuadrants(customSentiment), [customSentiment]);
   if (!diagnosis || !data) return <p>Choose a scored primary question and drivers to run the analysis.</p>;
 
   const overall = formatRating(data.means[0], scoring);
@@ -36,7 +39,6 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
       <span>{data.total - data.rows.length} excluded from this analysis</span></div>
     {leadingDriver && <div className={styles.leading}><span>Top driver by Spearman strength</span><strong>{leadingDriver}</strong></div>}
   </div>;
-  const colors = getDashboardDesignColors(dashboardDesign);
   const lowerColor = colors.sentiment[1];
   const higherColor = colors.sentiment[colors.sentiment.length - 1];
   const rating = (index: number) => formatRating(data.means[index + 1], data.driverRules[index]);
@@ -54,12 +56,17 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
     const x = (d.mean - min) / (max - min) * 100;
     const driver = config.drivers[d.index];
     const rule = data.driverRules[d.index];
-    const color = (d.importance ?? 0) >= cutoff ? (x < 50 ? 'amber' : 'teal') : 'slate';
+    const higherAssociation = (d.importance ?? 0) >= cutoff;
+    const higherRating = x >= 50;
+    const color = higherAssociation ? (higherRating ? 'teal' : 'amber') : 'slate';
+    const quadrant = d.importance === null ? undefined : quadrants.find(q =>
+      q.higherAssociation === higherAssociation && q.higherRating === higherRating);
     const importance = d.importance === null ? '—' : d.importance.toFixed(2);
     const ratingLabel = rule.name === 'Mean' && min === 1
       ? `${rating(d.index)} / ${max}` : `${rule.name} ${rating(d.index)}`;
     const description = `${driver.name} · Spearman strength ${importance} · ${rule.name} ${rating(d.index)} (scale ${min} to ${max}) · Spearman ρ ${d.correlation === null ? 'unavailable (constant driver)' : d.correlation.toFixed(2)}`;
-    return { ...d, ...driver, rank: rank + 1, x, color, importanceLabel: importance, ratingLabel, description };
+    return { ...d, ...driver, rank: rank + 1, x, color, quadrantFill: quadrant?.fill, outline: quadrant?.outline,
+      importanceLabel: importance, ratingLabel, description };
   });
   const top = points[0];
 
@@ -145,11 +152,12 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
       <section className={styles.mapPane} aria-label="Importance and rating chart">
         <h4>Spearman strength vs. rating</h4>
         <div className={styles.axisLabel}>Association strength (|ρ|)</div>
-        <DriverImportanceChart points={points} cutoff={cutoff} yMax={yMax} active={active} onActive={setActive}
-          typography={typography} lowerColor={lowerColor} higherColor={higherColor} />
+        <DriverImportanceChart points={points} quadrants={quadrants} cutoff={cutoff} yMax={yMax} active={active} onActive={setActive}
+          typography={typography} />
         <div className={styles.xLabel}>Driver rating (scaled to 0–100)</div>
-        <div className={styles.legend}><span data-tone="amber">Higher association · lower rating</span>
-          <span data-tone="teal">Higher association · higher rating</span></div>
+        <div className={styles.legend}>{quadrants.map(quadrant =>
+          <span key={quadrant.label}><i aria-hidden="true" style={{ backgroundColor: quadrant.fill }} />{quadrant.label}</span>
+        )}</div>
       </section>
       <section className={styles.tablePane} aria-label="Ranked drivers">
         <h4>Ranked drivers</h4>
@@ -159,7 +167,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
         </tr></thead>
           <tbody>{points.map(p => <tr key={p.id} data-active={active === p.id}
             onMouseEnter={() => setActive(p.id)} onMouseLeave={() => setActive(null)}>
-            <th scope="row"><span className={styles.driverCell}><span className={styles.rank} data-tone={p.color}>{p.rank}</span>{p.name}</span></th>
+            <th scope="row"><span className={styles.driverCell}><span className={styles.rank} style={{ backgroundColor: p.quadrantFill }}>{p.rank}</span>{p.name}</span></th>
             <td className={styles.importance}>{p.importanceLabel}</td>
             <td title={p.description}>{p.ratingLabel}</td><td>{p.correlation === null ? '—' : p.correlation.toFixed(2)}</td>
           </tr>)}</tbody>
