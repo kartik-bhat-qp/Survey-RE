@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { CommunityMembers } from '@/components/communities/CommunityMembers';
+import { CommunityProfile } from '@/components/communities/CommunityProfile';
 import { CommunitySend } from '@/components/communities/CommunitySend';
 import { CommunitySettingsPage } from '@/components/communities/CommunitySettingsPage';
 import { getCommunityHome, type CommunityListItem } from '@/data/mock-communities';
@@ -115,14 +117,32 @@ export function CommunityInterior({ community }: { community: CommunityListItem 
 
       {area === 'send' ? <CommunitySend community={community} portal={portal} /> : null}
 
-      <div className={area === 'send' ? styles.hidden : styles.content}>
+      <div
+        className={
+          area === 'send'
+            ? styles.hidden
+            : area === 'community' && (section === 'members' || section === 'profile')
+              ? styles.contentFill
+              : styles.content
+        }
+      >
         {area === 'community' && section === 'dashboard' ? (
           <CommunityDashboard community={community} />
         ) : null}
         {area === 'community' && section === 'settings' ? (
           <CommunitySettingsPage community={community} />
         ) : null}
-        {area === 'community' && section !== 'dashboard' && section !== 'settings' ? (
+        {area === 'community' && section === 'members' ? (
+          <CommunityMembers key={community.id} community={community} />
+        ) : null}
+        {area === 'community' && section === 'profile' ? (
+          <CommunityProfile key={community.id} communityName={community.name} />
+        ) : null}
+        {area === 'community' &&
+        section !== 'dashboard' &&
+        section !== 'settings' &&
+        section !== 'members' &&
+        section !== 'profile' ? (
           <SectionPlaceholder
             label={SECTIONS.find((item) => item.id === section)?.label ?? 'Community'}
             onOpen={() =>

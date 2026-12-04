@@ -746,3 +746,102 @@
   font-size: 0.875rem;
   margin: 0 0 0.75rem;
 }
+
+.templatesStep {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.templatesHeader {
+  border-bottom: 1px solid #eef1f5;
+  padding: 1.25rem 1.5rem 1rem;
+}
+
+.templatesTitle {
+  color: #1b3380;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.35rem;
+}
+
+.templatesSubtitle {
+  color: #67727e;
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.templateGroupList {
+  display: flex;
+  flex-direction: column;
+}
+
+.templateGroupRow {
+  align-items: center;
+  border-bottom: 1px solid #eef1f5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+}
+
+.templateGroupRow:last-child {
+  border-bottom: 0;
+}
+
+.templateGroupInfo {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.templateGroupHeading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.templateGroupBadge {
+  background: #e8f1ff;
+  border-radius: 999px;
+  color: #1b65d6;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.6rem;
+}
+
+.templateGroupName {
+  color: #1f2937;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.templateGroupMeta {
+  color: #67727e;
+  font-size: 0.8125rem;
+}
+
+.templateGroupSelect {
+  flex: 0 0 280px;
+  max-width: 100%;
+}
+
+.templateEmptyGroups {
+  align-items: center;
+  background: #f9fafb;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+}
+
+.templateEmptyGroups p {
+  color: #67727e;
+  font-size: 0.875rem;
+  margin: 0;
+}

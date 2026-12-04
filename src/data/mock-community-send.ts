@@ -27,6 +27,7 @@ export const COMMUNITY_SEND_STEPS = [
   { id: 'compose', label: 'Compose email', icon: 'wm-description' },
   { id: 'recipients', label: 'Select recipients', icon: 'wm-person' },
   { id: 'incentives', label: 'Incentives', icon: 'wm-redeem' },
+  { id: 'templates', label: 'Select template', icon: 'wm-view-quilt' },
   { id: 'send', label: 'Send', icon: 'wm-check' },
 ] as const;
 

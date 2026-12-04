@@ -291,14 +291,14 @@ export function CommunityIncentivesStep({
         </div>
       ) : (
         <ol className={styles.rules}>
-          {reach.map(({ rule, conditions, pool, recipients, shadowedBy }, index) => (
+          {reach.map(({ rule, conditions, recipients, shadowedBy }, index) => (
             <li key={rule.id} className={`${styles.card} ${styles.rule}`}>
               <div className={styles.ruleHeader}>
                 <span className={styles.ruleBadge}>Rule {index + 1}</span>
                 <span className={shadowedBy ? styles.reachWarn : styles.reach}>
                   {shadowedBy
                     ? `Same criteria as Rule ${shadowedBy} — this rule will never apply`
-                    : `${recipients.toLocaleString()}/${pool.toLocaleString()}`}
+                    : recipients.toLocaleString()}
                 </span>
                 <div className={styles.ruleActions}>
                   <WuTooltip content="Move up" position="top">
@@ -451,14 +451,12 @@ export function CommunityIncentivesStep({
             </tr>
           </thead>
           <tbody>
-            {reach.map(({ rule, label, pool, recipients, shadowedBy }, index) => (
+            {reach.map(({ rule, label, recipients, shadowedBy }, index) => (
               <tr key={rule.id} className={shadowedBy ? styles.mutedRow : undefined}>
                 <td>
                   Rule {index + 1}: {label}
                 </td>
-                <td>
-                  {recipients.toLocaleString()}/{pool.toLocaleString()}
-                </td>
+                <td>{recipients.toLocaleString()}</td>
                 <td>{rule.points.complete || 0}</td>
                 <td>{rule.points.quota || 0}</td>
                 <td>{rule.points.terminate || 0}</td>
@@ -466,9 +464,7 @@ export function CommunityIncentivesStep({
             ))}
             <tr>
               <td>Everyone else (default)</td>
-              <td>
-                {defaultRecipients.toLocaleString()}/{defaultRecipients.toLocaleString()}
-              </td>
+              <td>{defaultRecipients.toLocaleString()}</td>
               <td>{defaults.complete || 0}</td>
               <td>{defaults.quota || 0}</td>
               <td>{defaults.terminate || 0}</td>

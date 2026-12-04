@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import { SurveySettingsRichText } from '@/components/surveys/SurveySettingsRichText';
-import { CommunityIncentivesStep } from '@/components/communities/CommunityIncentivesStep';
+import {
+  CommunityIncentivesStep,
+  estimateIncentiveReach,
+} from '@/components/communities/CommunityIncentivesStep';
 import { CommunityInvitationHistory } from '@/components/communities/CommunityInvitationHistory';
 import type { CommunityListItem } from '@/data/mock-communities';
 import {
@@ -52,6 +55,16 @@ const WuButton = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
   { ssr: false }
 );
+
+const DEFAULT_COMPOSE_TEMPLATE_OPTION: CommunitySendOption = {
+  value: 'default-compose',
+  label: 'Default compose',
+};
+
+const ASSIGN_TEMPLATE_OPTIONS: CommunitySendOption[] = [
+  DEFAULT_COMPOSE_TEMPLATE_OPTION,
+  ...COMMUNITY_EMAIL_TEMPLATES,
+];
 
 type MessageTab = 'email' | 'sms';
 
@@ -122,6 +135,10 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
     terminate: '0',
   });
   const [incentiveRules, setIncentiveRules] = useState<CommunityIncentiveRule[]>([]);
+  const [defaultAssignedTemplate, setDefaultAssignedTemplate] = useState<CommunitySendOption>(
+    DEFAULT_COMPOSE_TEMPLATE_OPTION
+  );
+  const [groupTemplates, setGroupTemplates] = useState<Record<string, CommunitySendOption>>({});
   const [reminder, setReminder] = useState<ReminderTarget | null>(null);
   const [savedIncentives, setSavedIncentives] = useState<
     Record<string, SavedReminderIncentives>
@@ -229,6 +246,8 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
     setSmsBody(DEFAULT_COMMUNITY_SMS_BODY);
     setIncentives({ complete: '0', quota: '0', terminate: '0' });
     setIncentiveRules([]);
+    setDefaultAssignedTemplate(DEFAULT_COMPOSE_TEMPLATE_OPTION);
+    setGroupTemplates({});
     setRecipientTab('custom');
     setFilterField(COMMUNITY_FILTER_FIELDS[0]);
     setEditorVersion((version) => version + 1);
@@ -250,6 +269,8 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
     setSmsBody(REMINDER_SMS_BODY);
     setIncentives(saved ? { ...saved.points } : { ...REMINDER_DEFAULT_POINTS });
     setIncentiveRules(cloneRules(saved?.rules ?? REMINDER_DEFAULT_RULES));
+    setDefaultAssignedTemplate(DEFAULT_COMPOSE_TEMPLATE_OPTION);
+    setGroupTemplates({});
     setRecipientTab('custom');
     setFilterField(COMMUNITY_FILTER_FIELDS[0]);
     setMultipleResponses(false);
@@ -667,6 +688,106 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
               />
             ) : null}
 
+            {step === 'templates' ? (() => {
+              const { reach, defaultRecipients } = estimateIncentiveReach(
+                incentiveRules,
+                verifiedRecipients
+              );
+              return (
+                <div className={styles.templatesStep}>
+                  <div className={styles.card}>
+                    <div className={styles.templatesHeader}>
+                      <h2 className={styles.templatesTitle}>Assign email templates</h2>
+                      <p className={styles.templatesSubtitle}>
+                        The default template from Compose email is used for all recipients unless
+                        you assign a specific saved template to an incentive group.
+                      </p>
+                    </div>
+
+                    <div className={styles.templateGroupList}>
+                      <div className={styles.templateGroupRow}>
+                        <div className={styles.templateGroupInfo}>
+                          <div className={styles.templateGroupHeading}>
+                            <span className={styles.templateGroupBadge}>Default</span>
+                            <span className={styles.templateGroupName}>
+                              All other recipients ({defaultRecipients.toLocaleString()})
+                            </span>
+                          </div>
+                          <span className={styles.templateGroupMeta}>
+                            Selected in Step 1 · Complete {incentives.complete || 0} · Quota{' '}
+                            {incentives.quota || 0} · Terminate {incentives.terminate || 0} pts
+                          </span>
+                        </div>
+                        <div className={styles.templateGroupSelect}>
+                          <WuSelect
+                            data={ASSIGN_TEMPLATE_OPTIONS}
+                            accessorKey={{ value: 'value', label: 'label' }}
+                            value={defaultAssignedTemplate}
+                            onSelect={(item) => {
+                              const selected = item as CommunitySendOption | null;
+                              if (selected) setDefaultAssignedTemplate(selected);
+                            }}
+                            variant="outlined"
+                            aria-label="Default email template"
+                          />
+                        </div>
+                      </div>
+
+                      {reach.length === 0 ? (
+                        <div className={styles.templateEmptyGroups}>
+                          <p>
+                            No incentive groups were created in the Incentives step. All recipients
+                            will receive the default template above.
+                          </p>
+                          <WuButton variant="secondary" onClick={() => setStep('incentives')}>
+                            Add groups in Incentives
+                          </WuButton>
+                        </div>
+                      ) : (
+                        reach.map(({ rule, label, recipients }, index) => {
+                          const assigned = groupTemplates[rule.id] ?? defaultAssignedTemplate;
+                          return (
+                            <div key={rule.id} className={styles.templateGroupRow}>
+                              <div className={styles.templateGroupInfo}>
+                                <div className={styles.templateGroupHeading}>
+                                  <span className={styles.templateGroupBadge}>
+                                    Group {index + 1}
+                                  </span>
+                                  <span className={styles.templateGroupName}>{label}</span>
+                                </div>
+                                <span className={styles.templateGroupMeta}>
+                                  {recipients.toLocaleString()} recipients · Complete{' '}
+                                  {rule.points.complete || 0} · Quota {rule.points.quota || 0} ·
+                                  Terminate {rule.points.terminate || 0} pts
+                                </span>
+                              </div>
+                              <div className={styles.templateGroupSelect}>
+                                <WuSelect
+                                  data={ASSIGN_TEMPLATE_OPTIONS}
+                                  accessorKey={{ value: 'value', label: 'label' }}
+                                  value={assigned}
+                                  onSelect={(item) => {
+                                    const selected = item as CommunitySendOption | null;
+                                    if (!selected) return;
+                                    setGroupTemplates((current) => ({
+                                      ...current,
+                                      [rule.id]: selected,
+                                    }));
+                                  }}
+                                  variant="outlined"
+                                  aria-label={`Email template for Group ${index + 1}`}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })() : null}
+
             {step === 'recipients' ? (
               <div className={styles.recipientsStep}>
                 {reminder ? null : (
@@ -864,7 +985,14 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
                   <dd>{subject}</dd>
                   <dt>Template</dt>
                   <dd>
-                    {template.label} · {language.label}
+                    Default:{' '}
+                    {defaultAssignedTemplate.value === DEFAULT_COMPOSE_TEMPLATE_OPTION.value
+                      ? `${DEFAULT_COMPOSE_TEMPLATE_OPTION.label} (${template.label})`
+                      : defaultAssignedTemplate.label}{' '}
+                    · {language.label}
+                    {incentiveRules.length > 0
+                      ? ` · ${incentiveRules.length} group ${incentiveRules.length === 1 ? 'assignment' : 'assignments'}`
+                      : ''}
                   </dd>
                   <dt>Recipients</dt>
                   <dd>
