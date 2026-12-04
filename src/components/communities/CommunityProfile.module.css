@@ -780,10 +780,9 @@
   left: 0;
   max-height: 26rem;
   overflow-y: auto;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 1px);
-  z-index: 40;
+  position: fixed;
+  pointer-events: auto;
+  z-index: 1000;
 }
 
 .typeMenu::-webkit-scrollbar {

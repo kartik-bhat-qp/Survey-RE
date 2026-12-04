@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import { createPortal } from 'react-dom';
 import { format, isSameDay, isToday } from 'date-fns';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -1555,13 +1556,10 @@ function FieldTypeSelect({
     if (!root || !menu) return;
     const place = () => {
       const rect = root.getBoundingClientRect();
-      const dialog = root.closest(`.${styles.fieldDialog}`);
-      const limit = dialog?.getBoundingClientRect().bottom ?? window.innerHeight;
-      menu.style.position = 'fixed';
+      const limit = window.innerHeight;
       menu.style.left = `${rect.left}px`;
       menu.style.top = `${rect.bottom + 1}px`;
       menu.style.width = `${rect.width}px`;
-      menu.style.right = 'auto';
       menu.style.maxHeight = `${Math.max(160, Math.floor(limit - rect.bottom - 10))}px`;
     };
     place();
@@ -1578,7 +1576,9 @@ function FieldTypeSelect({
   useEffect(() => {
     if (!open) return;
     function onPointer(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') setOpen(false);
@@ -1609,38 +1609,41 @@ function FieldTypeSelect({
         {selected || 'Select'}
       </button>
       <span className={`wm-expand-more ${styles.selectIcon}`} aria-hidden />
-      {open ? (
-        <div ref={menuRef} className={styles.typeMenu} role="listbox" aria-label="Field type">
-          <button
-            type="button"
-            role="option"
-            aria-selected={!selected}
-            className={!selected ? `${styles.typeChoice} ${styles.typeChoiceActive}` : styles.typeChoice}
-            onClick={() => choose('')}
-          >
-            Select
-          </button>
-          {PROFILE_FIELD_TYPE_GROUPS.map((group) => (
-            <div key={group.label} className={styles.typeGroup}>
-              <div className={styles.typeGroupLabel}>{group.label}</div>
-              {group.options.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="option"
-                  aria-selected={selected === option}
-                  className={
-                    selected === option ? `${styles.typeChoice} ${styles.typeChoiceActive}` : styles.typeChoice
-                  }
-                  onClick={() => choose(option)}
-                >
-                  {option}
-                </button>
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div ref={menuRef} className={styles.typeMenu} role="listbox" aria-label="Field type">
+              <button
+                type="button"
+                role="option"
+                aria-selected={!selected}
+                className={!selected ? `${styles.typeChoice} ${styles.typeChoiceActive}` : styles.typeChoice}
+                onClick={() => choose('')}
+              >
+                Select
+              </button>
+              {PROFILE_FIELD_TYPE_GROUPS.map((group) => (
+                <div key={group.label} className={styles.typeGroup}>
+                  <div className={styles.typeGroupLabel}>{group.label}</div>
+                  {group.options.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="option"
+                      aria-selected={selected === option}
+                      className={
+                        selected === option ? `${styles.typeChoice} ${styles.typeChoiceActive}` : styles.typeChoice
+                      }
+                      onClick={() => choose(option)}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
               ))}
-            </div>
-          ))}
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
