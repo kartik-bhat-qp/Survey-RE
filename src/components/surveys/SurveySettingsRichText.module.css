@@ -7,20 +7,98 @@
   background: #fff;
   border: 1px solid #d0d5dd;
   border-radius: 4px;
+  display: flex;
+  flex-direction: column;
   min-height: 8.5rem;
   overflow: hidden;
   width: 100%;
 }
 
-.editor :global([data-slot='wu-content-editor-toolbar']) {
+.toolbar {
+  align-items: center;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
   flex-wrap: wrap;
-  overflow-x: visible;
+  gap: 2px;
+  padding: 4px 6px;
 }
 
-.editor :global(.ProseMirror),
-.editor :global([contenteditable='true']) {
+.toolBtn {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #374151;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  height: 26px;
+  justify-content: center;
+  min-width: 26px;
+  padding: 0 6px;
+}
+
+.toolBtn:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.toolBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.toolBtnActive {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.htmlBtn {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}
+
+.divider {
+  background: #d1d5db;
+  height: 16px;
+  margin: 0 4px;
+  width: 1px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.editable {
+  color: #1f2937;
+  flex: 1;
   font-family: 'Fira Sans', sans-serif;
   font-size: 0.875rem;
   line-height: 1.5;
   min-height: 6rem;
+  outline: none;
+  padding: 10px 12px;
+}
+
+.editable p {
+  margin: 0 0 0.5rem;
+}
+
+.editable p:last-child {
+  margin-bottom: 0;
+}
+
+.htmlTextarea {
+  background: #fff;
+  border: 0;
+  color: #1f2937;
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  min-height: 6rem;
+  outline: none;
+  padding: 10px 12px;
+  resize: vertical;
+  width: 100%;
 }
