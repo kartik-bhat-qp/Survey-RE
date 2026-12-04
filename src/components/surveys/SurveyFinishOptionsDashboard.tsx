@@ -29,6 +29,8 @@ import {
 } from '@/data/mock-reward-orders';
 import {
   buildSpotlightCompareOptions,
+  DEFAULT_PANEL_REDIRECT_SET_ID,
+  DEFAULT_PANEL_REDIRECTS,
   DEFAULT_QUOTA_OVERLIMIT_MESSAGE,
   DEFAULT_TERMINATED_RESPONDENT_MESSAGE,
   DEFAULT_THANK_YOU_MESSAGE,
@@ -39,6 +41,7 @@ import {
   FINISH_OPTION_TYPE_OPTIONS,
   FINISH_OPTION_TYPE_SELECT_DATA,
   normalizeSurveyFinishOptions,
+  PANEL_CRITERIA_SETS_HELP,
   PANEL_INTEGRATION_HELP,
   PANEL_INTEGRATION_LIVE_CHAT_LABEL,
   PANEL_INTEGRATION_SUPPORT_NOTE,
@@ -68,6 +71,7 @@ import {
   THANK_YOU_MESSAGE_HELP,
   type RewardSelectOption,
   type SpotlightCompareOption,
+  type PanelIntegrationCriteriaSet,
   type PanelIntegrationRedirects,
   type SurveyFinishOptions,
   type SurveyFinishOptionType,
@@ -75,7 +79,7 @@ import {
 } from '@/data/mock-survey-finish-options';
 import styles from './SurveyFinishOptionsDashboard.module.css';
 
-type CriteriaModalMode = 'spotlight' | 'thank-you' | null;
+type CriteriaModalMode = 'spotlight' | 'thank-you' | 'panel-integration' | null;
 
 const WuSelect = dynamic(
   () =>
@@ -567,6 +571,30 @@ export function SurveyFinishOptionsDashboard({
   const selectedMessageSet =
     messageSetOptions.find((option) => option.value === options.activeThankYouMessageSetId) ??
     messageSetOptions[0];
+  const activePanelCriteriaSet = useMemo(
+    () =>
+      options.panelCriteriaSets.find((set) => set.id === options.activePanelRedirectSetId) ?? null,
+    [options.activePanelRedirectSetId, options.panelCriteriaSets]
+  );
+  const editingDefaultPanelRedirects =
+    !isPanelIntegration || options.activePanelRedirectSetId === DEFAULT_PANEL_REDIRECT_SET_ID;
+  const activePanelRedirects = editingDefaultPanelRedirects
+    ? options.panelRedirects
+    : (activePanelCriteriaSet?.redirects ?? options.panelRedirects);
+  const panelRedirectSetOptions = useMemo(
+    () => [
+      { value: DEFAULT_PANEL_REDIRECT_SET_ID, label: 'Default redirects' },
+      ...options.panelCriteriaSets.map((set) => ({
+        value: set.id,
+        label: set.name,
+      })),
+    ],
+    [options.panelCriteriaSets]
+  );
+  const selectedPanelRedirectSet =
+    panelRedirectSetOptions.find((option) => option.value === options.activePanelRedirectSetId) ??
+    panelRedirectSetOptions[0];
+  const previewCriteriaSet = isPanelIntegration ? activePanelCriteriaSet : activeCriteriaSet;
   const [inventoryRaw, setInventory] = usePersistedState<RewardInventoryEntry[]>(
     rewardInventoryStorageKey(surveyId),
     []
@@ -695,6 +723,49 @@ export function SurveyFinishOptionsDashboard({
     showToast({ message: `Message set "${activeCriteriaSet.name}" removed`, variant: 'success' });
   }
 
+  function patchActivePanelRedirect(
+    field: keyof PanelIntegrationRedirects,
+    value: string
+  ): void {
+    if (editingDefaultPanelRedirects || !activePanelCriteriaSet) {
+      patchOptions({
+        panelRedirects: {
+          ...options.panelRedirects,
+          [field]: value,
+        } satisfies PanelIntegrationRedirects,
+      });
+      return;
+    }
+    patchOptions({
+      panelCriteriaSets: options.panelCriteriaSets.map((set) =>
+        set.id === activePanelCriteriaSet.id
+          ? {
+              ...set,
+              redirects: {
+                ...set.redirects,
+                [field]: value,
+              },
+            }
+          : set
+      ),
+    });
+  }
+
+  function removeActivePanelCriteriaSet(): void {
+    if (!activePanelCriteriaSet) return;
+    const nextSets = options.panelCriteriaSets.filter(
+      (set) => set.id !== activePanelCriteriaSet.id
+    );
+    patchOptions({
+      panelCriteriaSets: nextSets,
+      activePanelRedirectSetId: DEFAULT_PANEL_REDIRECT_SET_ID,
+    });
+    showToast({
+      message: `Redirect set "${activePanelCriteriaSet.name}" removed`,
+      variant: 'success',
+    });
+  }
+
   function handleCreateCriteria(name: string, summary: string): void {
     if (criteriaModalMode === 'thank-you') {
       const set: ThankYouCriteriaMessageSet = {
@@ -711,6 +782,22 @@ export function SurveyFinishOptionsDashboard({
       });
       setCriteriaModalMode(null);
       showToast({ message: `Message set "${name}" added`, variant: 'success' });
+      return;
+    }
+
+    if (criteriaModalMode === 'panel-integration') {
+      const set: PanelIntegrationCriteriaSet = {
+        id: `panel-custom-${Date.now()}`,
+        name,
+        criteriaSummary: summary || name,
+        redirects: { ...DEFAULT_PANEL_REDIRECTS },
+      };
+      patchOptions({
+        panelCriteriaSets: [...options.panelCriteriaSets, set],
+        activePanelRedirectSetId: set.id,
+      });
+      setCriteriaModalMode(null);
+      showToast({ message: `Redirect set "${name}" added`, variant: 'success' });
       return;
     }
 
@@ -1248,6 +1335,70 @@ export function SurveyFinishOptionsDashboard({
                 {PANEL_INTEGRATION_LIVE_CHAT_LABEL}
               </button>
             </p>
+            <section className={styles.messageSetBar} aria-label="Panel redirect sets">
+              <div className={styles.messageSetHeader}>
+                <span className={styles.messageLabel}>Redirect set</span>
+                <WuTooltip content={PANEL_CRITERIA_SETS_HELP} position="top">
+                  <button
+                    type="button"
+                    className={styles.helpBtn}
+                    aria-label={PANEL_CRITERIA_SETS_HELP}
+                  >
+                    <span className="wm-help" aria-hidden />
+                  </button>
+                </WuTooltip>
+              </div>
+              <div className={styles.messageSetRow}>
+                <div className={styles.messageSetSelectWrap}>
+                  <div className={styles.typeSelect}>
+                    <WuSelect
+                      data={panelRedirectSetOptions}
+                      accessorKey={{ value: 'value', label: 'label' }}
+                      value={selectedPanelRedirectSet}
+                      onSelect={(item) => {
+                        const selected = item as { value: string } | null;
+                        if (!selected) return;
+                        patchOptions({ activePanelRedirectSetId: selected.value });
+                      }}
+                      variant="outlined"
+                      aria-label="Panel redirect set"
+                    />
+                  </div>
+                  {activePanelCriteriaSet ? (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.previewBtn}
+                        aria-label={`View criteria for ${activePanelCriteriaSet.name}`}
+                        onClick={() => setCriteriaPreviewOpen(true)}
+                      >
+                        <span className="wm-visibility" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.removeSetBtn}
+                        onClick={removeActivePanelCriteriaSet}
+                      >
+                        Remove set
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className={styles.createCriteriaBtn}
+                  onClick={() => setCriteriaModalMode('panel-integration')}
+                >
+                  <span className="wm-add" aria-hidden />
+                  <span className={styles.createCriteriaBtnLabel}>Add criteria-based set</span>
+                </button>
+              </div>
+              {!activePanelCriteriaSet ? (
+                <p className={styles.optionDescription}>
+                  Default redirects are used when no criteria-based set matches the respondent.
+                </p>
+              ) : null}
+            </section>
             <div className={styles.panelRedirectFields}>
               {PANEL_REDIRECT_FIELDS.map((field) => {
                 const inputId = `panel-redirect-${field.key}`;
@@ -1257,14 +1408,9 @@ export function SurveyFinishOptionsDashboard({
                     <WuInput
                       id={inputId}
                       variant="outlined"
-                      value={options.panelRedirects[field.key]}
+                      value={activePanelRedirects[field.key]}
                       onChange={(event) =>
-                        patchOptions({
-                          panelRedirects: {
-                            ...options.panelRedirects,
-                            [field.key]: event.target.value,
-                          } satisfies PanelIntegrationRedirects,
-                        })
+                        patchActivePanelRedirect(field.key, event.target.value)
                       }
                     />
                   </label>
@@ -1712,7 +1858,7 @@ export function SurveyFinishOptionsDashboard({
         />
       ) : null}
 
-      {criteriaPreviewOpen && activeCriteriaSet && wick ? (
+      {criteriaPreviewOpen && previewCriteriaSet && wick ? (
         <wick.WuModal
           open
           onOpenChange={(open) => {
@@ -1721,10 +1867,10 @@ export function SurveyFinishOptionsDashboard({
           variant="action"
           size="sm"
         >
-          <wick.WuModalHeader>{activeCriteriaSet.name}</wick.WuModalHeader>
+          <wick.WuModalHeader>{previewCriteriaSet.name}</wick.WuModalHeader>
           <wick.WuModalContent>
             <p className={styles.criteriaPreviewLabel}>Shows when</p>
-            <p className={styles.criteriaPreviewSummary}>{activeCriteriaSet.criteriaSummary}</p>
+            <p className={styles.criteriaPreviewSummary}>{previewCriteriaSet.criteriaSummary}</p>
           </wick.WuModalContent>
           <wick.WuModalFooter>
             <wick.WuModalClose variant="secondary">Close</wick.WuModalClose>

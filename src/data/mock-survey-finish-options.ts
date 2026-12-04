@@ -34,6 +34,16 @@ export interface PanelIntegrationRedirects {
   overQuota: string;
 }
 
+/** Criteria-based panel redirects. First matching set wins; otherwise defaults apply. */
+export interface PanelIntegrationCriteriaSet {
+  id: string;
+  name: string;
+  criteriaSummary: string;
+  redirects: PanelIntegrationRedirects;
+}
+
+export const DEFAULT_PANEL_REDIRECT_SET_ID = 'default';
+
 export interface SurveyFinishOptions {
   finishType: SurveyFinishOptionType;
   thankYouMessage: string;
@@ -43,6 +53,9 @@ export interface SurveyFinishOptions {
   activeThankYouMessageSetId: string;
   thankYouCriteriaSets: ThankYouCriteriaMessageSet[];
   panelRedirects: PanelIntegrationRedirects;
+  /** Active editor target for Panel Integration: default redirects or a criteria-based set. */
+  activePanelRedirectSetId: string;
+  panelCriteriaSets: PanelIntegrationCriteriaSet[];
   redirectWebsiteAddress: string;
   spotlightCompareAgainst: string;
   spotlightCustomCriteria: SpotlightCustomCriteria[];
@@ -116,6 +129,11 @@ export const THANK_YOU_CRITERIA_SETS_HELP =
 
 export const PANEL_INTEGRATION_HELP =
   'Send completes, terminates, and over-quota respondents back to your panel with custom redirect URLs or HTML.';
+
+export const PANEL_CRITERIA_SETS_HELP =
+  'Use criteria-based redirect sets to send respondents to different panel redirect URLs when they match conditions such as panel source, country, or gender. The first matching set is used; everyone else uses the default redirects.';
+
+export const DEFAULT_PANEL_CRITERIA_SETS: PanelIntegrationCriteriaSet[] = [];
 
 export const PANEL_INTEGRATION_SUPPORT_NOTE =
   'Please contact support for the survey link format.';
@@ -288,6 +306,8 @@ export const DEFAULT_SURVEY_FINISH_OPTIONS: SurveyFinishOptions = {
   activeThankYouMessageSetId: DEFAULT_THANK_YOU_MESSAGE_SET_ID,
   thankYouCriteriaSets: DEFAULT_THANK_YOU_CRITERIA_SETS,
   panelRedirects: DEFAULT_PANEL_REDIRECTS,
+  activePanelRedirectSetId: DEFAULT_PANEL_REDIRECT_SET_ID,
+  panelCriteriaSets: DEFAULT_PANEL_CRITERIA_SETS,
   redirectWebsiteAddress: DEFAULT_REDIRECT_WEBSITE_ADDRESS,
   spotlightCompareAgainst: SPOTLIGHT_OVERALL_RESULTS_VALUE,
   spotlightCustomCriteria: [],
@@ -358,6 +378,29 @@ function normalizePanelRedirects(value: unknown): PanelIntegrationRedirects {
   };
 }
 
+function normalizePanelCriteriaSets(value: unknown): PanelIntegrationCriteriaSet[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const candidate = entry as Partial<PanelIntegrationCriteriaSet>;
+    if (typeof candidate.id !== 'string' || typeof candidate.name !== 'string') return [];
+    const id = candidate.id.trim();
+    const name = candidate.name.trim();
+    if (!id || !name) return [];
+    return [
+      {
+        id,
+        name,
+        criteriaSummary:
+          typeof candidate.criteriaSummary === 'string' && candidate.criteriaSummary.trim()
+            ? candidate.criteriaSummary.trim()
+            : name,
+        redirects: normalizePanelRedirects(candidate.redirects),
+      },
+    ];
+  });
+}
+
 export function normalizeSurveyFinishOptions(
   parsed: Partial<SurveyFinishOptions>
 ): SurveyFinishOptions {
@@ -373,6 +416,15 @@ export function normalizeSurveyFinishOptions(
       ? (parsed.activeThankYouMessageSetId as string)
       : fallback.activeThankYouMessageSetId;
   const panelRedirects = normalizePanelRedirects(parsed.panelRedirects);
+  const panelCriteriaSets =
+    parsed.panelCriteriaSets === undefined
+      ? fallback.panelCriteriaSets
+      : normalizePanelCriteriaSets(parsed.panelCriteriaSets);
+  const activePanelRedirectSetId =
+    parsed.activePanelRedirectSetId === DEFAULT_PANEL_REDIRECT_SET_ID ||
+    panelCriteriaSets.some((set) => set.id === parsed.activePanelRedirectSetId)
+      ? (parsed.activePanelRedirectSetId as string)
+      : fallback.activePanelRedirectSetId;
   const compareOptions = buildSpotlightCompareOptions(spotlightCustomCriteria);
   return {
     finishType: FINISH_OPTION_TYPE_OPTIONS.some((option) => option.value === parsed.finishType)
@@ -385,6 +437,8 @@ export function normalizeSurveyFinishOptions(
     activeThankYouMessageSetId,
     thankYouCriteriaSets,
     panelRedirects,
+    activePanelRedirectSetId,
+    panelCriteriaSets,
     redirectWebsiteAddress:
       typeof parsed.redirectWebsiteAddress === 'string'
         ? parsed.redirectWebsiteAddress
