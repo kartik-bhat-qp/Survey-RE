@@ -8,6 +8,8 @@ import { AgentProfileScreen } from '@field-ranger/modules/agents/AgentProfileScr
 import { AgentsDirectoryScreen } from '@field-ranger/modules/agents/AgentsDirectoryScreen';
 import { MyProjectScreen } from '@field-ranger/modules/agentPortal/MyProjectScreen';
 import { MyProjectsScreen } from '@field-ranger/modules/agentPortal/MyProjectsScreen';
+import { ContactListDetailScreen } from '@field-ranger/modules/contacts/ContactListDetailScreen';
+import { ContactsListsScreen } from '@field-ranger/modules/contacts/ContactsListsScreen';
 import { LocationsScreen } from '@field-ranger/modules/locations/LocationsScreen';
 import { CreateProjectScreen } from '@field-ranger/modules/projectWizard/CreateProjectScreen';
 import { ProjectLayout } from '@field-ranger/modules/projects/ProjectLayout';
@@ -18,13 +20,13 @@ import { ProjectAiQcTab } from '@field-ranger/modules/projects/tabs/ProjectAiQcT
 import { ProjectAnalyticsTab } from '@field-ranger/modules/projects/tabs/ProjectAnalyticsTab';
 import { ProjectContactsTab } from '@field-ranger/modules/projects/tabs/ProjectContactsTab';
 import { ProjectDisputesTab } from '@field-ranger/modules/projects/tabs/ProjectDisputesTab';
+import { ProjectLocationsTab } from '@field-ranger/modules/projects/tabs/ProjectLocationsTab';
 import { ProjectMediaTab } from '@field-ranger/modules/projects/tabs/ProjectMediaTab';
 import { ProjectOverviewTab } from '@field-ranger/modules/projects/tabs/ProjectOverviewTab';
 import { ProjectQualityTab } from '@field-ranger/modules/projects/tabs/ProjectQualityTab';
 import { ProjectReviewTab } from '@field-ranger/modules/projects/tabs/ProjectReviewTab';
 import { ProjectSettingsTab } from '@field-ranger/modules/projects/tabs/ProjectSettingsTab';
 import { QualityControlShell } from '@field-ranger/modules/projects/tabs/QualityControlShell';
-import { ReviewersDirectoryScreen } from '@field-ranger/modules/reviewers/ReviewersDirectoryScreen';
 import { SettingsScreen } from '@field-ranger/modules/settings/SettingsScreen';
 
 function IndexRedirect() {
@@ -56,6 +58,8 @@ export function AppRoutes() {
         <Route path="projects/:projectId/*" element={<ProjectLayout />}>
           <Route index element={<ProjectTabIndexRedirect />} />
           <Route path="overview" element={<ProjectOverviewTab />} />
+          <Route path="live" element={<Navigate to="../overview" replace />} />
+          <Route path="locations" element={<ProjectLocationsTab />} />
           <Route path="agents" element={<ProjectAgentsTab />} />
           <Route path="agents/:agentId" element={<ProjectAgentDetailTab />} />
           <Route path="quality-control" element={<QualityControlShell />}>
@@ -74,8 +78,14 @@ export function AppRoutes() {
         </Route>
         <Route path="agents" element={<AgentsDirectoryScreen />} />
         <Route path="agents/:agentId" element={<AgentProfileScreen />} />
-        <Route path="reviewers" element={<ReviewersDirectoryScreen />} />
+        <Route path="reviewers" element={<Navigate to="/projects" replace />} />
         <Route path="locations" element={<LocationsScreen />} />
+        <Route path="contacts" element={<ContactsListsScreen />} />
+        <Route path="contacts/:listId" element={<ContactListDetailScreen />} />
+        <Route
+          path="contacts/:listId/upload"
+          element={<ContactListDetailScreen />}
+        />
         <Route path="settings" element={<SettingsScreen />} />
         <Route path="my" element={<MyProjectsScreen />} />
         <Route path="my/projects/:projectId" element={<MyProjectScreen />} />

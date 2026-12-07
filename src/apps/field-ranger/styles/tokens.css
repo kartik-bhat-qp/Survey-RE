@@ -39,6 +39,7 @@ body.fr-app {
   --fr-page-bg: #f3f3f3;
   --fr-card-radius: 8px;
   --fr-card-radius-lg: 12px;
-  --fr-page-max: 1440px;
+  /* Kept for reference; Field pages use full-width + --fr-page-pad. */
+  --fr-page-max: none;
   --fr-page-pad: 32px;
 }

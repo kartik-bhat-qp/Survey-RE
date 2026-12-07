@@ -52,7 +52,7 @@ export function ProjectAgentDetailTab() {
         className={styles.backLink}
         onClick={() => navigate(`/projects/${project.id}/agents`)}
       >
-        Back to project agents
+        Back to Field Team
       </button>
 
       <div className={styles.headerRow}>

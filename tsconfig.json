@@ -20,7 +20,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@field-ranger/*": ["./src/apps/field-ranger/*"]
+      "@field-ranger/*": ["./src/apps/field-ranger/*"],
+      "@listenai-contacts/*": ["./src/apps/listenai-contacts/*"]
     }
   },
   "include": [

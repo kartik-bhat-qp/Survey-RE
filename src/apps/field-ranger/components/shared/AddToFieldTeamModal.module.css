@@ -1,0 +1,95 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: #8a8a8a;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roleGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.roleCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  text-align: left;
+  min-height: 64px;
+  padding: 12px;
+  border: 1px solid #d8d8d8;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.roleCard:hover {
+  border-color: #bdbdbd;
+}
+
+.roleCard:focus-visible {
+  outline: 2px solid #1b87e6;
+  outline-offset: 2px;
+}
+
+.roleCardSelected {
+  border-color: #1b87e6 !important;
+  background: #f5f9ff !important;
+}
+
+.roleTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: #545e6b;
+}
+
+.roleDesc {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: #9b9b9b;
+}
+
+.contactRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.statusPending {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fr-gray-600, #6b6b6b);
+}
+
+.statusFailed {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fr-red-600, #c62828);
+}
+
+@media (max-width: 560px) {
+  .roleGrid,
+  .contactRow {
+    grid-template-columns: 1fr;
+  }
+}

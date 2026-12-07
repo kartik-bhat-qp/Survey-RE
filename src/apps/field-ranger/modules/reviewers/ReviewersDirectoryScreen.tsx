@@ -6,17 +6,13 @@ import { useNavigate } from 'react-router-dom';
 import type { IWuTableColumnDef } from '@npm-questionpro/wick-ui-lib';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
+import { AddToFieldTeamModal } from '@field-ranger/components/shared/AddToFieldTeamModal';
 import { AgentStatusBadge } from '@field-ranger/components/shared/AgentStatusBadge';
 import { ConfirmModal } from '@field-ranger/components/shared/ConfirmModal';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { PageContainer } from '@field-ranger/components/shared/PageContainer';
 import { SkeletonBar } from '@field-ranger/components/shared/SkeletonBar';
-import {
-  addAgent,
-  deactivateAgent,
-  delay,
-  resendInvitation,
-} from '@field-ranger/data/mock-store';
+import { deactivateAgent, delay, resendInvitation } from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import { REVIEWER_AVATAR_COLOR, agentInitials } from '@field-ranger/lib/agentDisplay';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
@@ -40,30 +36,9 @@ const WuTable = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuTable })),
   { ssr: false },
 );
-const WuModal = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModal })),
-  { ssr: false },
-);
-const WuModalHeader = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalHeader })),
-  { ssr: false },
-);
-const WuModalContent = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalContent })),
-  { ssr: false },
-);
-const WuModalFooter = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalFooter })),
-  { ssr: false },
-);
-const WuModalClose = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalClose })),
-  { ssr: false },
-);
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INVITED' | 'UNASSIGNED';
 type ProjectFilterOption = { value: string; label: string };
-type AddModalPhase = 'form' | 'syncing' | 'sync_failed' | 'sync_done';
 
 const STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
   { id: 'ALL', label: 'Total reviewers' },
@@ -389,14 +364,8 @@ export function ReviewersDirectoryScreen() {
                   onClick={(e) => {
                     e.stopPropagation();
                     setDeactivateTarget(agent);
-                  }}
-                >
-                  <span className="wm-block" aria-hidden />
-                </button>
-              </div>
-            );
-          },
-        },
+          <WuButton variant="primary" onClick={() => setAddOpen(true)}>
+            Add
       ] as IWuTableColumnDef<Agent>[],
     [
       assignmentMap,
@@ -435,12 +404,9 @@ export function ReviewersDirectoryScreen() {
     );
   }, [projectFilter.value, search, statusFilter]);
 
-  if (loading) {
-    return (
-      <PageContainer>
-        <div className={styles.skeletonHeader}>
-          <SkeletonBar height={28} width="160px" />
-          <div style={{ marginTop: 8 }}>
+          onClick={() => setAddOpen(true)}
+        >
+          Add
             <SkeletonBar height={16} width="420px" />
           </div>
         </div>
@@ -527,88 +493,11 @@ export function ReviewersDirectoryScreen() {
         </div>
       </div>
 
-      <div className={styles.tableWrap}>
-        <WuTable
-          data={filtered as unknown[]}
-          columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="unstyled"
-          size="default"
-          tableLayout="fixed"
-          sort={{ enabled: true }}
-          NoDataContent={emptyState}
-        />
-      </div>
-
-      <ConfirmModal
-        open={deactivateTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeactivateTarget(null);
-        }}
-        title="Deactivate reviewer"
-        description={
-          deactivateTarget
-            ? `${deactivateTarget.name} will lose access to Field and be removed from project QC.`
-            : ''
-        }
-        confirmLabel="Deactivate"
-        destructive
-        onConfirm={() => {
-          if (!deactivateTarget) return;
-          deactivateAgent(deactivateTarget.id);
-          showToast({ message: 'Reviewer deactivated', variant: 'success' });
-        }}
+      <AddToFieldTeamModal
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        defaultRole="QC_REVIEWER"
       />
-
-      {addOpen ? (
-        <WuModal
-          open={addOpen}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAddOpen(false);
-              resetAddModal();
-            }
-          }}
-          variant="action"
-          size="sm"
-        >
-          <WuModalHeader>Add reviewer</WuModalHeader>
-          <WuModalContent>
-            {addPhase === 'form' ? (
-              <>
-                <p className={styles.modalIntro}>
-                  Invite a QC reviewer. We will create their QuestionPro subaccount, then email them
-                  how to sign in. Assign them to projects from project Settings.
-                </p>
-                <div className={styles.modalField}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="Reviewer name"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                  />
-                </div>
-                <div className={styles.modalField}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="reviewer@example.com"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                  />
-                </div>
-                <div className={styles.modalField}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="555-0100"
-                    value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
-                  />
-                </div>
-              </>
-            ) : null}
-            {addPhase === 'syncing' ? (
-              <p className={styles.syncPending}>QP sync pending</p>
-            ) : null}
-            {addPhase === 'sync_failed' ? (
               <p className={styles.syncFailed}>QP sync failed</p>
             ) : null}
             {addPhase === 'sync_done' ? (

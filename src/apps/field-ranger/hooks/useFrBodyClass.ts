@@ -8,7 +8,8 @@ export type FrPageBodyClass =
   | 'fr-projects-page'
   | 'fr-project-detail-page'
   | 'fr-create-project-page'
-  | 'fr-agent-profile-page';
+  | 'fr-agent-profile-page'
+  | 'fr-contacts-page';
 
 export function useFrBodyClass(): void {
   useEffect(() => {

@@ -265,8 +265,17 @@ export function LocationsScreen() {
   return (
     <PageContainer>
       <div className={styles.pageHeader}>
-        <h1 className={styles.pageTitle}>Locations</h1>
-        <WuButton variant="primary" onClick={openAdd}>
+        <div className={styles.pageHeaderText}>
+          <h1 className={styles.pageTitle}>Locations</h1>
+          <p className={styles.pageSubtitle}>
+            Organisation places used for field interviews and check-in.
+          </p>
+        </div>
+        <WuButton
+          variant="primary"
+          Icon={<span className="wm-add" aria-hidden />}
+          onClick={openAdd}
+        >
           Add location
         </WuButton>
       </div>

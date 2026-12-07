@@ -10,10 +10,6 @@ const WuSidebarContent = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSidebarContent })),
   { ssr: false },
 );
-const WuSidebarFooter = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSidebarFooter })),
-  { ssr: false },
-);
 const WuSidebarMenu = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSidebarMenu })),
   { ssr: false },
@@ -40,16 +36,9 @@ const MAIN_NAV: NavItem[] = [
     roles: ['MANAGER', 'QC_REVIEWER'],
   },
   {
-    label: 'Agents',
+    label: 'Field Team',
     to: '/agents',
     icon: 'wm-group',
-    matchPrefix: true,
-    roles: ['MANAGER'],
-  },
-  {
-    label: 'Reviewers',
-    to: '/reviewers',
-    icon: 'wm-fact-check',
     matchPrefix: true,
     roles: ['MANAGER'],
   },
@@ -57,6 +46,13 @@ const MAIN_NAV: NavItem[] = [
     label: 'Locations',
     to: '/locations',
     icon: 'wm-location-on',
+    matchPrefix: true,
+    roles: ['MANAGER'],
+  },
+  {
+    label: 'Contacts',
+    to: '/contacts',
+    icon: 'wm-contacts',
     matchPrefix: true,
     roles: ['MANAGER'],
   },
@@ -82,30 +78,15 @@ function FrNavItem({ item }: { item: NavItem }) {
 
 export function FrSideNav() {
   const { currentUser } = useMockStore();
-  const location = useLocation();
   const visibleMain = MAIN_NAV.filter((item) => item.roles.includes(currentUser.role));
 
   return (
-    <>
-      <WuSidebarContent>
-        <WuSidebarMenu>
-          {visibleMain.map((item) => (
-            <FrNavItem key={item.to} item={item} />
-          ))}
-        </WuSidebarMenu>
-      </WuSidebarContent>
-      {currentUser.isAdmin ? (
-        <WuSidebarFooter>
-          <WuSidebarMenu>
-            <WuSidebarItem
-              Icon={<span className="wc-admin" aria-hidden />}
-              isActive={pathActive(location.pathname, '/settings', true)}
-            >
-              <NavLink to="/settings">Settings</NavLink>
-            </WuSidebarItem>
-          </WuSidebarMenu>
-        </WuSidebarFooter>
-      ) : null}
-    </>
+    <WuSidebarContent>
+      <WuSidebarMenu>
+        {visibleMain.map((item) => (
+          <FrNavItem key={item.to} item={item} />
+        ))}
+      </WuSidebarMenu>
+    </WuSidebarContent>
   );
 }

@@ -13,6 +13,7 @@ import { useWickUILib } from '@/components/ui/useWickUILib';
 import { delay, mutate } from '@field-ranger/data/mock-store';
 import { useFrPageClass } from '@field-ranger/hooks/useFrBodyClass';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
+import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
 import type { Agent, Project, ProjectStatus } from '@field-ranger/types/models';
 
 import styles from './ProjectsScreen.module.css';
@@ -55,6 +56,54 @@ function statusLabel(status: ProjectStatus): string {
   }
 }
 
+function modeLabel(mode: Project['collectionMode']): string {
+  return mode === 'OPEN' ? 'Open' : 'Assigned';
+}
+
+function coverClass(status: ProjectStatus): string {
+  switch (status) {
+    case 'ACTIVE':
+      return styles.coverActive;
+    case 'DRAFT':
+      return styles.coverDraft;
+    case 'PAUSED':
+      return styles.coverPaused;
+    case 'COMPLETED':
+      return styles.coverCompleted;
+    default:
+      return styles.coverDraft;
+  }
+}
+
+function statusChipClass(status: ProjectStatus): string {
+  switch (status) {
+    case 'ACTIVE':
+      return styles.statusActive;
+    case 'DRAFT':
+      return styles.statusDraft;
+    case 'PAUSED':
+      return styles.statusPaused;
+    case 'COMPLETED':
+      return styles.statusCompleted;
+    default:
+      return styles.statusDraft;
+  }
+}
+
+function submissionsLabel(count: number): string {
+  if (count <= 0) return '0 submissions';
+  return `${count} ${count === 1 ? 'submission' : 'submissions'}`;
+}
+
+function agentsLabel(count: number): string {
+  if (count <= 0) return '0 agents';
+  return `${count} ${count === 1 ? 'agent' : 'agents'}`;
+}
+
+function footerActionLabel(status: ProjectStatus): string {
+  return status === 'DRAFT' ? 'Continue setup →' : 'Open project →';
+}
+
 /** Keep Active projects first when sorting by Status. */
 const STATUS_SORT_ORDER: Record<ProjectStatus, number> = {
   ACTIVE: 0,
@@ -85,6 +134,17 @@ type DeleteTarget =
   | { mode: 'single'; project: Project }
   | { mode: 'bulk'; projects: Project[] };
 
+type ProjectsViewMode = 'list' | 'card';
+type StatusFilter = 'ALL' | ProjectStatus;
+
+const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
+  { id: 'ALL', label: 'All' },
+  { id: 'DRAFT', label: 'Draft' },
+  { id: 'ACTIVE', label: 'Active' },
+  { id: 'PAUSED', label: 'Paused' },
+  { id: 'COMPLETED', label: 'Completed' },
+];
+
 export function ProjectsScreen() {
   useFrPageClass('fr-projects-page');
   const navigate = useNavigate();
@@ -94,6 +154,8 @@ export function ProjectsScreen() {
 
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [viewMode, setViewMode] = useState<ProjectsViewMode>('card');
   const [selectedRows, setSelectedRows] = useState<Project[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
@@ -123,20 +185,51 @@ export function ProjectsScreen() {
     return [];
   }, [projects, isManager, isQc, viewerAgentId]);
 
-  const filteredProjects = useMemo(() => {
+  const searchedProjects = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const matched = !term
-      ? roleScopedProjects
-      : roleScopedProjects.filter((p) => {
-          const haystack = [p.name, p.description, p.questionproSurveyName ?? '']
-            .join(' ')
-            .toLowerCase();
-          return haystack.includes(term);
-        });
+    if (!term) return roleScopedProjects;
+    return roleScopedProjects.filter((p) => {
+      const haystack = [
+        p.name,
+        p.description,
+        p.questionproSurveyName ?? '',
+        statusLabel(p.status),
+        modeLabel(p.collectionMode),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(term);
+    });
+  }, [roleScopedProjects, search]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<StatusFilter, number> = {
+      ALL: searchedProjects.length,
+      DRAFT: 0,
+      ACTIVE: 0,
+      PAUSED: 0,
+      COMPLETED: 0,
+    };
+    for (const project of searchedProjects) {
+      counts[project.status] += 1;
+    }
+    return counts;
+  }, [searchedProjects]);
+
+  const filteredProjects = useMemo(() => {
+    const matched =
+      statusFilter === 'ALL'
+        ? searchedProjects
+        : searchedProjects.filter((p) => p.status === statusFilter);
     return [...matched].sort(
       (a, b) => STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status],
     );
-  }, [roleScopedProjects, search]);
+  }, [searchedProjects, statusFilter]);
+
+  const clearFilters = useCallback(() => {
+    setSearch('');
+    setStatusFilter('ALL');
+  }, []);
 
   const openProject = useCallback(
     (project: Project) => {
@@ -159,6 +252,10 @@ export function ProjectsScreen() {
           draft.contacts = draft.contacts.filter((c) => !ids.includes(c.projectId));
         });
         setSelectedRows((prev) => prev.filter((row) => !ids.includes(row.id)));
+        showToast({
+          message: ids.length === 1 ? 'Project deleted.' : 'Projects deleted.',
+          variant: 'success',
+        });
       } catch {
         showToast({ message: 'Failed to delete project(s).', variant: 'error' });
       }
@@ -172,6 +269,22 @@ export function ProjectsScreen() {
     },
     [],
   );
+
+  const editProject = useCallback(
+    (project: Project) => {
+      if (project.status === 'DRAFT') {
+        navigate(`/projects/create?draft=${project.id}`);
+        return;
+      }
+      navigate(`/projects/${project.id}/settings`);
+    },
+    [navigate],
+  );
+
+  const setProjectsViewMode = useCallback((mode: ProjectsViewMode) => {
+    setViewMode(mode);
+    if (mode === 'card') setSelectedRows([]);
+  }, []);
 
   const rowSelection = useMemo<IWuTableRowSelection<Project> | undefined>(() => {
     if (!isManager) return undefined;
@@ -236,9 +349,7 @@ export function ProjectsScreen() {
         minSize: 90,
         maxSize: 110,
         cell: ({ row }) => (
-          <span className={styles.typeText}>
-            {row.original.collectionMode === 'OPEN' ? 'Open' : 'Assigned'}
-          </span>
+          <span className={styles.typeText}>{modeLabel(row.original.collectionMode)}</span>
         ),
       },
       {
@@ -289,7 +400,7 @@ export function ProjectsScreen() {
       },
       {
         accessorKey: 'agentCount',
-        header: 'Agents',
+        header: 'Field Team',
         enableSorting: true,
         cellAlign: 'right' as const,
         headerAlign: 'right' as const,
@@ -320,25 +431,27 @@ export function ProjectsScreen() {
             {
               id: 'actions',
               accessorKey: 'id',
-              header: 'Actions',
+              header: '',
               enableSorting: false,
               cellAlign: 'center' as const,
               headerAlign: 'center' as const,
-              size: 64,
-              minSize: 56,
-              maxSize: 72,
+              size: 56,
+              minSize: 48,
+              maxSize: 64,
               cell: ({ row }: { row: { original: Project } }) => (
-                <button
-                  type="button"
-                  className={styles.deleteBtn}
-                  aria-label={`Delete ${row.original.name}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDeleteTarget({ mode: 'single', project: row.original });
-                  }}
-                >
-                  <span className="wm-delete" aria-hidden />
-                </button>
+                <div className={styles.rowDeleteAction}>
+                  <button
+                    type="button"
+                    className={styles.deleteBtn}
+                    aria-label={`Delete ${row.original.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteTarget({ mode: 'single', project: row.original });
+                    }}
+                  >
+                    <span className="wm-delete" aria-hidden />
+                  </button>
+                </div>
               ),
             },
           ]
@@ -348,11 +461,11 @@ export function ProjectsScreen() {
 
   const deleteDescription = useMemo(() => {
     if (!deleteTarget) return '';
-    const names =
-      deleteTarget.mode === 'single'
-        ? deleteTarget.project.name
-        : deleteTarget.projects.map((p) => p.name).join(', ');
-    return `${names}\nThis cannot be undone.`;
+    if (deleteTarget.mode === 'single') {
+      return `Delete “${deleteTarget.project.name}”? This cannot be undone.`;
+    }
+    const names = deleteTarget.projects.map((p) => p.name).join(', ');
+    return `Delete ${deleteTarget.projects.length} projects (${names})? This cannot be undone.`;
   }, [deleteTarget]);
 
   if (loading || !wick) {
@@ -374,11 +487,29 @@ export function ProjectsScreen() {
 
   const { WuButton, WuInput, WuTable } = wick;
 
+  const hasActiveFilters = Boolean(search.trim()) || statusFilter !== 'ALL';
   const emptyState =
-    search.trim() && filteredProjects.length === 0 ? (
+    filteredProjects.length === 0 && (hasActiveFilters || roleScopedProjects.length > 0) ? (
       <EmptyState
-        title="No projects match your search"
-        description="Try a different search term."
+        title={
+          search.trim()
+            ? 'No projects match your search'
+            : statusFilter === 'ALL'
+              ? 'No projects match these filters'
+              : `No ${statusLabel(statusFilter).toLowerCase()} projects`
+        }
+        description={
+          search.trim()
+            ? `Nothing for “${search.trim()}”.`
+            : statusFilter === 'ALL'
+              ? 'Try clearing your filters.'
+              : `No projects in ${statusLabel(statusFilter)}.`
+        }
+        action={
+          <WuButton variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </WuButton>
+        }
       />
     ) : isQc ? (
       <EmptyState
@@ -418,21 +549,63 @@ export function ProjectsScreen() {
       </div>
 
       <div className={styles.toolbar}>
-        <div className={styles.toolbarStart}>
-          <h2 className={styles.sectionTitle}>Your projects</h2>
+        <div className={styles.searchWrap}>
+          <WuInput
+            variant="outlined"
+            placeholder="Search projects..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            Icon={<span className="wm-search" aria-hidden />}
+            iconPosition="left"
+          />
+          {search ? (
+            <button
+              type="button"
+              className={styles.searchClear}
+              aria-label="Clear search"
+              onClick={() => setSearch('')}
+            >
+              <span className="wm-close" aria-hidden />
+            </button>
+          ) : null}
         </div>
-        <div className={styles.toolbarEnd}>
-          <div className={styles.searchWrap}>
-            <WuInput
-              variant="outlined"
-              placeholder="Search projects"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              Icon={<span className="wm-search" aria-hidden />}
-              iconPosition="left"
-            />
-          </div>
+        <div className={styles.viewToggle} role="group" aria-label="View">
+          <button
+            type="button"
+            className={viewMode === 'card' ? styles.viewBtnActive : styles.viewBtn}
+            aria-label="Card view"
+            aria-pressed={viewMode === 'card'}
+            onClick={() => setProjectsViewMode('card')}
+          >
+            <span className="wm-grid-view" aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={viewMode === 'list' ? styles.viewBtnActive : styles.viewBtn}
+            aria-label="List view"
+            aria-pressed={viewMode === 'list'}
+            onClick={() => setProjectsViewMode('list')}
+          >
+            <span className="wm-view-list" aria-hidden />
+          </button>
         </div>
+      </div>
+
+      <div className={styles.filterRow} role="group" aria-label="Filter by status">
+        {STATUS_FILTERS.map((filter) => {
+          const active = statusFilter === filter.id;
+          return (
+            <button
+              key={filter.id}
+              type="button"
+              className={active ? styles.filterChipActive : styles.filterChip}
+              aria-pressed={active}
+              onClick={() => setStatusFilter(filter.id)}
+            >
+              {filter.label} {statusCounts[filter.id]}
+            </button>
+          );
+        })}
       </div>
 
       {isManager && selectedRows.length > 0 ? (
@@ -448,22 +621,147 @@ export function ProjectsScreen() {
         </div>
       ) : null}
 
-      <div className={styles.tableWrap}>
-        <WuTable
-          data={filteredProjects as unknown[]}
-          columns={columns as unknown as IWuTableColumnDef<unknown>[]}
-          variant="unstyled"
-          size="default"
-          tableLayout="fixed"
-          sort={{ enabled: true, defaultSort: { id: 'status', desc: false } }}
-          rowSelection={
-            rowSelection
-              ? (rowSelection as unknown as IWuTableRowSelection<unknown>)
-              : undefined
-          }
-          NoDataContent={emptyState}
-        />
-      </div>
+      {viewMode === 'list' ? (
+        <div className={styles.tableWrap}>
+          <WuTable
+            data={filteredProjects as unknown[]}
+            columns={columns as unknown as IWuTableColumnDef<unknown>[]}
+            variant="unstyled"
+            size="default"
+            tableLayout="fixed"
+            sort={{ enabled: true, defaultSort: { id: 'status', desc: false } }}
+            rowSelection={
+              rowSelection
+                ? (rowSelection as unknown as IWuTableRowSelection<unknown>)
+                : undefined
+            }
+            NoDataContent={emptyState}
+          />
+        </div>
+      ) : filteredProjects.length === 0 ? (
+        <div className={styles.emptyWrap}>{emptyState}</div>
+      ) : (
+        <div className={styles.cardGrid}>
+          {filteredProjects.map((project) => {
+            const muted = project.status === 'DRAFT' || project.status === 'PAUSED';
+            const mode = modeLabel(project.collectionMode);
+
+            return (
+              <article
+                key={project.id}
+                role="button"
+                tabIndex={0}
+                className={styles.projectCard}
+                onClick={() => openProject(project)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openProject(project);
+                  }
+                }}
+              >
+                <div className={`${styles.cardCover} ${coverClass(project.status)}`} />
+                <div className={styles.cardBody}>
+                  <div className={styles.cardTop}>
+                    <div className={styles.cardChips}>
+                      <span
+                        className={`${styles.statusChip} ${statusChipClass(project.status)}`}
+                      >
+                        <span className={styles.statusChipDot} aria-hidden />
+                        {statusLabel(project.status)}
+                      </span>
+                      <span className={styles.modeChip}>
+                        <span
+                          className={`${styles.modeChipIcon} ${
+                            project.collectionMode === 'OPEN' ? 'wm-public' : 'wm-assignment'
+                          }`}
+                          aria-hidden
+                        />
+                        {mode}
+                      </span>
+                    </div>
+
+                    {isManager ? (
+                      <div
+                        className={styles.quickActions}
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className={styles.quickActionBtn}
+                          aria-label={`Open ${project.name}`}
+                          title="Open"
+                          onClick={() => openProject(project)}
+                        >
+                          <span className="wm-open-in-new" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.quickActionBtn}
+                          aria-label={`Edit ${project.name}`}
+                          title="Edit"
+                          onClick={() => editProject(project)}
+                        >
+                          <span className="wm-edit" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.quickActionBtn} ${styles.quickActionDanger}`}
+                          aria-label={`Delete ${project.name}`}
+                          title="Delete"
+                          onClick={() => setDeleteTarget({ mode: 'single', project })}
+                        >
+                          <span className="wm-delete" aria-hidden />
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <h3
+                    className={`${styles.cardName} ${muted ? styles.cardNameMuted : ''}`}
+                  >
+                    {project.name}
+                  </h3>
+
+                  <p className={styles.cardMeta}>
+                    <span
+                      className={`${styles.cardMetaIcon} ${
+                        project.collectionMode === 'OPEN' ? 'wm-groups' : 'wm-contacts'
+                      }`}
+                      aria-hidden
+                    />
+                    <span>{agentsLabel(project.agentCount)}</span>
+                    <span className={styles.cardMetaDot} aria-hidden>
+                      ·
+                    </span>
+                    <span>{submissionsLabel(project.completedSubmissionCount)}</span>
+                  </p>
+
+                  <div className={styles.cardFooter}>
+                    <span className={styles.cardUpdated}>
+                      <span className={`${styles.cardUpdatedIcon} wm-schedule`} aria-hidden />
+                      Updated {formatRelativeTime(project.updatedAt)}
+                    </span>
+                    <button
+                      type="button"
+                      className={`${styles.cardFooterAction} ${
+                        project.status === 'DRAFT' ? styles.cardFooterActionMuted : ''
+                      }`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openProject(project);
+                      }}
+                    >
+                      {footerActionLabel(project.status)}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <ConfirmModal
         open={deleteTarget !== null}

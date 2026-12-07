@@ -1,7 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+
 import styles from './MetricCard.module.css';
 import { SkeletonBar } from './SkeletonBar';
+
+const WuCard = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuCard })),
+  { ssr: false },
+);
 
 export type MetricAccent =
   | 'indigo'
@@ -50,20 +57,20 @@ export function MetricCard({
 }: MetricCardProps) {
   if (loading) {
     return (
-      <div className={styles.card}>
+      <WuCard rounded className={styles.card}>
         <SkeletonBar height={8} width={40} />
         <SkeletonBar height={24} width="40%" />
         <SkeletonBar height={14} width="55%" />
-      </div>
+      </WuCard>
     );
   }
 
   return (
-    <div className={styles.card}>
+    <WuCard rounded className={styles.card}>
       <div className={`${styles.accent} ${accentClass[accent]}`} aria-hidden />
       <div className={`${styles.value} ${valueToneClass[valueTone] ?? ''}`}>{value}</div>
       <div className={styles.label}>{label}</div>
       {subLabel ? <div className={styles.sub}>{subLabel}</div> : null}
-    </div>
+    </WuCard>
   );
 }

@@ -59,9 +59,9 @@ const WuTextarea = dynamic(
 );
 
 const STATUS_TABS = [
-  { id: 'UNVERIFIED', label: 'Unverified' },
+  { id: 'UNVERIFIED', label: 'Flagged / waiting' },
   { id: 'APPROVED', label: 'Approved' },
-  { id: 'REJECTED', label: 'Rejected' },
+  { id: 'REJECTED', label: 'Not approved' },
   { id: 'ALL', label: 'All' },
 ];
 
@@ -86,8 +86,8 @@ const MOCK_ANSWERS = [
 
 function statusLabel(status: ReviewStatus): string {
   if (status === 'APPROVED') return 'Approved';
-  if (status === 'REJECTED') return 'Rejected';
-  return 'Unverified';
+  if (status === 'REJECTED') return 'Not approved';
+  return 'Flagged / waiting';
 }
 
 function agentInitials(name: string): string {
@@ -238,10 +238,10 @@ export function ProjectReviewTab() {
                     rejectionReason: null,
                     rejectionNote: null,
                   });
-                  showToast({ message: 'Decision undone.', variant: 'info' });
+                  showToast({ message: 'Response reflagged for review.', variant: 'info' });
                 }}
               >
-                Undo decision
+                Reflag
               </WuButton>
             ) : null}
           </div>
@@ -310,7 +310,7 @@ export function ProjectReviewTab() {
       <div className={styles.metrics}>
         <MetricCard label="Collected" value={String(metrics.collected)} accent="indigo" />
         <MetricCard label="Approved" value={String(metrics.approved)} accent="green" valueTone="green" />
-        <MetricCard label="Pending review" value={String(metrics.pending)} accent="amber" />
+        <MetricCard label="Flagged / waiting" value={String(metrics.pending)} accent="amber" />
         <MetricCard
           label="Replacements needed"
           value={String(metrics.replacements)}

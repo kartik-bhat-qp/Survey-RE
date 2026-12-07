@@ -6,11 +6,26 @@
   margin-bottom: 24px;
 }
 
+.pageHeaderText {
+  min-width: 0;
+}
+
 .pageTitle {
   margin: 0;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
-  color: var(--fr-gray-900);
+  color: #545e6b;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.pageSubtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: #8b939e;
+  max-width: 640px;
+  line-height: 1.4;
 }
 
 .tableWrap {

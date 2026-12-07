@@ -10,10 +10,23 @@ import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { MetricCard } from '@field-ranger/components/shared/MetricCard';
 import { PageContainer } from '@field-ranger/components/shared/PageContainer';
 import { SkeletonBar } from '@field-ranger/components/shared/SkeletonBar';
-import { delay, fileAgentDispute } from '@field-ranger/data/mock-store';
+import {
+  agentCheckIn,
+  agentCheckOut,
+  agentStartCollecting,
+  delay,
+  fileAgentDispute,
+  markAgentSurveyReady,
+} from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
-import type { Agent, FieldAgentResponse, RejectionReason } from '@field-ranger/types/models';
+import type {
+  Agent,
+  FieldAgentResponse,
+  Location,
+  ProjectAgentFielding,
+  RejectionReason,
+} from '@field-ranger/types/models';
 
 import styles from './MyProjectScreen.module.css';
 
@@ -63,9 +76,9 @@ const REJECTION_LABEL: Record<RejectionReason, string> = {
 };
 
 const STATUS_LABEL: Record<FieldAgentResponse['status'], string> = {
-  UNVERIFIED: 'Waiting for review',
+  UNVERIFIED: 'Flagged / waiting',
   APPROVED: 'Approved',
-  REJECTED: 'Rejected',
+  REJECTED: 'Not approved',
 };
 
 function resolveAgent(agents: Agent[], email: string): Agent | null {
@@ -76,7 +89,8 @@ export function MyProjectScreen() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { showToast } = useWuShowToast();
-  const { projects, fieldAgentResponses, agents, currentUser } = useMockStore();
+  const { projects, fieldAgentResponses, agents, currentUser, fielding, locations } =
+    useMockStore();
 
   const [loading, setLoading] = useState(true);
   const [disputeTarget, setDisputeTarget] = useState<FieldAgentResponse | null>(null);
@@ -91,6 +105,37 @@ export function MyProjectScreen() {
     () => resolveAgent(agents, currentUser.email),
     [agents, currentUser.email],
   );
+
+  const myFielding: ProjectAgentFielding | null = useMemo(() => {
+    if (!project || !agent) return null;
+    return (
+      fielding.find((f) => f.projectId === project.id && f.agentId === agent.id) ?? {
+        projectId: project.id,
+        agentId: agent.id,
+        activeLocationId: null,
+        status: 'NOT_CHECKED_IN',
+        connectivity: 'OFFLINE',
+        geofence: 'UNKNOWN',
+        surveyReady: false,
+        lastSeenAt: null,
+        lastSyncAt: null,
+        checkedInAt: null,
+        checkedOutAt: null,
+        responsesToday: 0,
+        responsesInGeofence: 0,
+        responsesOutGeofence: 0,
+      }
+    );
+  }, [agent, fielding, project]);
+
+  const assignedLocations = useMemo((): Location[] => {
+    if (!project || !agent) return [];
+    const ids = project.agentLocationMap?.[agent.id] ?? [];
+    const source = ids.length > 0 ? ids : project.locationIds;
+    return source
+      .map((id) => locations.find((l) => l.id === id))
+      .filter((l): l is Location => Boolean(l));
+  }, [agent, locations, project]);
 
   const responses = useMemo(
     () => fieldAgentResponses.filter((r) => r.projectId === projectId),
@@ -210,12 +255,95 @@ export function MyProjectScreen() {
       </button>
       <h1 className={styles.title}>{project.name}</h1>
 
+      {agent && myFielding && project.status === 'ACTIVE' ? (
+        <section className={styles.checkInCard}>
+          <div className={styles.checkInHead}>
+            <h2 className={styles.checkInTitle}>Field day</h2>
+            <span className={styles.checkInStatus}>
+              {myFielding.status === 'NOT_CHECKED_IN'
+                ? 'Not checked in'
+                : myFielding.status === 'CHECKED_IN'
+                  ? 'Checked in'
+                  : myFielding.status === 'COLLECTING'
+                    ? 'Collecting'
+                    : 'Checked out'}
+            </span>
+          </div>
+          <ul className={styles.readyList}>
+            <li className={myFielding.surveyReady ? styles.readyDone : undefined}>
+              Survey downloaded on device
+            </li>
+            <li className={myFielding.status !== 'NOT_CHECKED_IN' ? styles.readyDone : undefined}>
+              Checked in at site
+            </li>
+            <li className={myFielding.status === 'COLLECTING' ? styles.readyDone : undefined}>
+              Collecting responses
+            </li>
+          </ul>
+          <div className={styles.checkInActions}>
+            {myFielding.status === 'NOT_CHECKED_IN' ? (
+              <>
+                <WuButton
+                  variant="outlined"
+                  onClick={() => {
+                    markAgentSurveyReady(project.id, agent.id, true);
+                    showToast({ message: 'Survey marked ready on device', variant: 'success' });
+                  }}
+                >
+                  Mark survey ready
+                </WuButton>
+                <WuButton
+                  variant="primary"
+                  disabled={assignedLocations.length === 0}
+                  onClick={() => {
+                    const locId =
+                      assignedLocations[0]?.id ?? project.locationIds[0] ?? null;
+                    agentCheckIn(project.id, agent.id, locId);
+                    markAgentSurveyReady(project.id, agent.id, true);
+                    showToast({
+                      message: locId
+                        ? `Checked in at ${assignedLocations[0]?.name ?? 'site'}`
+                        : 'Checked in',
+                      variant: 'success',
+                    });
+                  }}
+                >
+                  Check in
+                </WuButton>
+              </>
+            ) : null}
+            {myFielding.status === 'CHECKED_IN' ? (
+              <WuButton
+                variant="primary"
+                onClick={() => {
+                  agentStartCollecting(project.id, agent.id);
+                  showToast({ message: 'Collection started', variant: 'success' });
+                }}
+              >
+                Start collecting
+              </WuButton>
+            ) : null}
+            {myFielding.status === 'COLLECTING' || myFielding.status === 'CHECKED_IN' ? (
+              <WuButton
+                variant="outlined"
+                onClick={() => {
+                  agentCheckOut(project.id, agent.id);
+                  showToast({ message: 'Checked out for the day', variant: 'success' });
+                }}
+              >
+                Check out
+              </WuButton>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       <div className={styles.metricRow}>
         <MetricCard label="Collected" value={String(metrics.collected)} accent="blue" />
         <MetricCard label="Approved" value={String(metrics.approved)} accent="green" valueTone="green" />
-        <MetricCard label="Rejected" value={String(metrics.rejected)} accent="red" valueTone="red" />
+        <MetricCard label="Not approved" value={String(metrics.rejected)} accent="red" valueTone="red" />
         <MetricCard
-          label="Waiting for review"
+          label="Flagged / waiting"
           value={String(metrics.waiting)}
           accent="gray"
         />

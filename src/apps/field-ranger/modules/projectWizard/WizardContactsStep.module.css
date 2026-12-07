@@ -1,0 +1,217 @@
+.wrap {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.toolbarLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.toolbarRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.listCount {
+  margin: 0;
+  font-size: 13px;
+  color: #8b939e;
+  white-space: nowrap;
+}
+
+.helperText {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #8b939e;
+}
+
+.tableWrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  background: #fff;
+}
+
+.tableWrap :global(table) {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.nameCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.contactName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #545e6b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unassignedBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.agentSelect {
+  width: 100%;
+  max-width: 168px;
+  min-width: 0;
+}
+
+.agentSelect :global(button),
+.agentSelect :global([role='combobox']) {
+  max-width: 100%;
+}
+
+.metaCell {
+  font-size: 13px;
+  color: #545e6b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.removeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #8b939e;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.removeBtn:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fromListEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.fromListBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.listPickToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modalCopy {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #8b939e;
+}
+
+.textBtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1b87e6;
+  cursor: pointer;
+}
+
+.textBtn:hover {
+  text-decoration: underline;
+}
+
+.listPick {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--fr-gray-200, #e5e9ef);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.checkRow:hover {
+  background: #f7f8fa;
+}
+
+.checkCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #545e6b;
+}
+
+.checkMeta {
+  font-size: 12px;
+  color: #8b939e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

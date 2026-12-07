@@ -14,6 +14,8 @@ export type StudyType = 'SINGLE' | 'LONGITUDINAL';
 
 export type CollectionMode = 'OPEN' | 'ASSIGNED';
 
+export type ResponseMode = 'NONE' | 'OPEN' | 'QUOTA';
+
 export type AuditCapturePoint = 'SURVEY_START' | 'SURVEY_END' | 'SURVEY_START_AND_END';
 
 export interface AuditConfig {
@@ -75,9 +77,40 @@ export interface Project {
   agentIds: string[];
   qcReviewerIds: string[];
   locationIds: string[];
+  /** agentId → assigned locationIds. Empty array = unassigned (reserve pool). */
+  agentLocationMap: Record<string, string[]>;
   auditConfig: AuditConfig;
   qcConfig: QcConfig;
   wizardStep?: number;
+}
+
+export type FieldingStatus =
+  | 'NOT_CHECKED_IN'
+  | 'CHECKED_IN'
+  | 'COLLECTING'
+  | 'CHECKED_OUT';
+
+export type ConnectivityStatus = 'ONLINE' | 'OFFLINE';
+
+export type GeofencePresence = 'IN' | 'OUT' | 'UNKNOWN';
+
+/** Day-of fielding presence for one agent on one project. */
+export interface ProjectAgentFielding {
+  projectId: string;
+  agentId: string;
+  /** Location they checked into; null until check-in. */
+  activeLocationId: string | null;
+  status: FieldingStatus;
+  connectivity: ConnectivityStatus;
+  geofence: GeofencePresence;
+  surveyReady: boolean;
+  lastSeenAt: string | null;
+  lastSyncAt: string | null;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  responsesToday: number;
+  responsesInGeofence: number;
+  responsesOutGeofence: number;
 }
 
 export interface ProjectDashboardMetrics {
@@ -203,6 +236,9 @@ export interface Contact {
   waveName: string | null;
   status: ContactStatus;
   lastActivityAt: string | null;
+  /** Present when imported from an org contact list. */
+  listName?: string | null;
+  sourceListId?: string | null;
 }
 
 export type ReviewStatus = 'UNVERIFIED' | 'APPROVED' | 'REJECTED';
@@ -326,6 +362,14 @@ export interface WizardContactDraft {
   assignedAgentId: string | null;
 }
 
+export type MockSurveyFolderId =
+  | 'my-surveys'
+  | 'academic'
+  | 'demo'
+  | 'product'
+  | 'question-types'
+  | 'temporary';
+
 export interface MockSurveyOption {
   id: string;
   name: string;
@@ -334,7 +378,7 @@ export interface MockSurveyOption {
   completedResponses: number;
   questionCount: number;
   estimatedMinutes: number;
-  folder: 'my-surveys' | 'temporary';
+  folder: MockSurveyFolderId;
 }
 
 export interface CreateProjectWizardDraft {
@@ -345,6 +389,8 @@ export interface CreateProjectWizardDraft {
     description: string;
     studyType: StudyType;
     collectionMode: CollectionMode;
+    responseMode: ResponseMode;
+    responseTarget: number | null;
     startDate: string | null;
     endDate: string | null;
   };
@@ -370,4 +416,5 @@ export interface FieldRangerMockState {
   disputes: Dispute[];
   quotas: QuotaSet;
   fieldAgentResponses: FieldAgentResponse[];
+  fielding: ProjectAgentFielding[];
 }

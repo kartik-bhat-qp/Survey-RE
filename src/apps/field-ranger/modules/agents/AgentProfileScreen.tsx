@@ -123,7 +123,7 @@ export function AgentProfileScreen() {
           description="Return to the agents directory."
           action={
             <WuButton variant="outlined" onClick={() => navigate('/agents')}>
-              Back to Agents
+              Back to Field Team
             </WuButton>
           }
         />
@@ -151,7 +151,7 @@ export function AgentProfileScreen() {
     <PageContainer>
       <div className={styles.page}>
         <button type="button" className={styles.backLink} onClick={() => navigate('/agents')}>
-          ← Agents
+          ← Field Team
         </button>
 
         <div className={styles.stack}>

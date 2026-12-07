@@ -1,6 +1,7 @@
 import type {
   AuditCapturePoint,
   AuditConfig,
+  CollectionMode,
   CreateProjectWizardDraft,
   QcConfig,
 } from '@field-ranger/types/models';
@@ -11,10 +12,13 @@ export type WizardStepId =
   | 'audit'
   | 'agents'
   | 'locations'
+  | 'contacts'
   | 'qc'
   | 'review';
 
-export const WIZARD_STEPS: { id: WizardStepId; label: string; subtitle: string }[] = [
+export type WizardStepDef = { id: WizardStepId; label: string; subtitle: string };
+
+export const WIZARD_STEPS: WizardStepDef[] = [
   {
     id: 'basic',
     label: 'Basic Details',
@@ -32,13 +36,19 @@ export const WIZARD_STEPS: { id: WizardStepId; label: string; subtitle: string }
   },
   {
     id: 'agents',
-    label: 'Agents',
-    subtitle: 'Select field agents to assign to this project.',
+    label: 'Field Team',
+    subtitle: 'Select field agents and QC reviewers to assign to this project.',
   },
   {
     id: 'locations',
     label: 'Locations',
     subtitle: 'Choose where interviews happen. Optional.',
+  },
+  {
+    id: 'contacts',
+    label: 'Contacts',
+    subtitle:
+      'Add people from your Contacts lists, then assign them to Field Agents. Unassigned contacts are allowed.',
   },
   {
     id: 'qc',
@@ -51,6 +61,12 @@ export const WIZARD_STEPS: { id: WizardStepId; label: string; subtitle: string }
     subtitle: 'Review your project configuration before creating.',
   },
 ];
+
+/** Contacts is only available for Assigned collection mode. */
+export function getVisibleWizardSteps(collectionMode: CollectionMode): WizardStepDef[] {
+  if (collectionMode === 'ASSIGNED') return WIZARD_STEPS;
+  return WIZARD_STEPS.filter((step) => step.id !== 'contacts');
+}
 
 export const DEFAULT_AUDIT: AuditConfig = {
   enabled: false,
@@ -90,6 +106,8 @@ export const EMPTY_BASIC: CreateProjectWizardDraft['basicDetails'] = {
   description: '',
   studyType: 'SINGLE',
   collectionMode: 'OPEN',
+  responseMode: 'NONE',
+  responseTarget: null,
   startDate: null,
   endDate: null,
 };

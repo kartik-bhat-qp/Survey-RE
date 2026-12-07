@@ -1,16 +1,18 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { format, isValid, parseISO } from 'date-fns';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { IWuTableColumnDef, IWuTableRowSelection } from '@npm-questionpro/wick-ui-lib';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
+import { AddToFieldTeamModal } from '@field-ranger/components/shared/AddToFieldTeamModal';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { Stepper, type StepperStep } from '@field-ranger/components/shared/Stepper';
 import {
   MOCK_SURVEYS,
-  addAgent,
+  SURVEY_FOLDERS,
   clearWizardDraft,
   delay,
   generateProjectId,
@@ -27,14 +29,18 @@ import type {
   AuditConfig,
   CollectionMode,
   CreateProjectWizardDraft,
+  MockSurveyFolderId,
   MockSurveyOption,
   Project,
   QcAutonomy,
   QcConfig,
+  ResponseMode,
   StudyType,
+  WizardContactDraft,
 } from '@field-ranger/types/models';
 
 import { AddLocationModal } from './AddLocationModal';
+import { WizardContactsStep } from './WizardContactsStep';
 import {
   AUDIO_START_OPTIONS,
   CAPTURE_POINT_OPTIONS,
@@ -48,6 +54,7 @@ import {
   capturePreviewCount,
   formatDuration,
   formatRadiusLabel,
+  getVisibleWizardSteps,
   initials,
   normalizeAudit,
   normalizeQc,
@@ -92,26 +99,6 @@ const WuChip = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuChip })),
   { ssr: false },
 );
-const WuModal = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModal })),
-  { ssr: false },
-);
-const WuModalHeader = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalHeader })),
-  { ssr: false },
-);
-const WuModalContent = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalContent })),
-  { ssr: false },
-);
-const WuModalFooter = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalFooter })),
-  { ssr: false },
-);
-const WuModalClose = dynamic(
-  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuModalClose })),
-  { ssr: false },
-);
 const WuSelect = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSelect })),
   { ssr: false },
@@ -120,22 +107,131 @@ const WuTooltip = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuTooltip })),
   { ssr: false },
 );
+const WuDatePicker = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuDatePicker })),
+  { ssr: false },
+);
+const WuCard = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuCard })),
+  { ssr: false },
+);
 
-type SurveyFolder = MockSurveyOption['folder'];
+type SurveyFolder = MockSurveyFolderId;
+
+const SURVEY_PAGE_SIZE = 100;
+
+function surveyStatusClass(status: MockSurveyOption['status']): string {
+  switch (status) {
+    case 'Active':
+    case 'Published':
+      return styles.statusActive;
+    case 'Draft':
+      return styles.statusDraft;
+    case 'Paused':
+      return styles.statusPaused;
+    case 'Completed':
+      return styles.statusCompleted;
+    default:
+      return styles.statusDraft;
+  }
+}
+
+function surveyStatusLabel(status: MockSurveyOption['status']): string {
+  return status === 'Published' ? 'Active' : status;
+}
 
 type SelectOption = { value: string; label: string };
 
-function stepIndexForId(id: WizardStepId): number {
-  return WIZARD_STEPS.findIndex((s) => s.id === id);
+function parseWizardDate(value: string | null | undefined): Date | undefined {
+  if (!value) return undefined;
+  const parsed = parseISO(value.length === 10 ? `${value}T00:00:00` : value);
+  return isValid(parsed) ? parsed : undefined;
 }
 
-function initFromProject(project: Project): {
+function formatWizardDate(date?: Date): string | null {
+  if (!date || !isValid(date)) return null;
+  return format(date, 'yyyy-MM-dd');
+}
+
+const STUDY_TYPE_OPTIONS: {
+  value: StudyType;
+  title: string;
+  description: string;
+}[] = [
+  {
+    value: 'SINGLE',
+    title: 'Single survey',
+    description: 'One response per contact',
+  },
+  {
+    value: 'LONGITUDINAL',
+    title: 'Longitudinal / Case-Based',
+    description: 'Multiple visits per contact',
+  },
+];
+
+const COLLECTION_MODE_OPTIONS: {
+  value: CollectionMode;
+  title: string;
+  description: string;
+}[] = [
+  {
+    value: 'OPEN',
+    title: 'Open / Intercept',
+    description: 'Anyone in the field',
+  },
+  {
+    value: 'ASSIGNED',
+    title: 'Assigned',
+    description: 'Predefined contacts',
+  },
+];
+
+const RESPONSE_MODE_OPTIONS: {
+  value: ResponseMode;
+  title: string;
+  description: string;
+  comingSoon?: boolean;
+}[] = [
+  {
+    value: 'NONE',
+    title: 'None',
+    description: 'No response target for this project',
+  },
+  {
+    value: 'OPEN',
+    title: 'Open',
+    description: 'Set a total response target',
+  },
+  {
+    value: 'QUOTA',
+    title: 'Quotas',
+    description: 'Question-based or criteria-based quotas from QuestionPro',
+    comingSoon: true,
+  },
+];
+
+const STUDY_TYPE_INFO =
+  'Single survey collects one response per contact. Longitudinal / Case-Based tracks multiple visits for the same contact over time.';
+
+const COLLECTION_MODE_INFO =
+  'Open / Intercept lets agents interview anyone in the field without a contact list. Assigned uses predefined contacts for recruitment.';
+
+const RESPONSES_INFO =
+  'None skips a target. Open sets one overall target for completed responses. Quotas balance sample by question answers or multi-question criteria in QuestionPro Quota Management.';
+
+function initFromProject(
+  project: Project,
+  projectContacts: WizardContactDraft[],
+): {
   basic: CreateProjectWizardDraft['basicDetails'];
   surveyId: string | null;
   agentIds: string[];
   locationIds: string[];
+  agentLocationMap: Record<string, string[]>;
   auditConfig: AuditConfig;
   qcConfig: QcConfig;
+  wizardContacts: WizardContactDraft[];
 } {
   return {
     basic: {
@@ -143,34 +239,18 @@ function initFromProject(project: Project): {
       description: project.description,
       studyType: project.studyType,
       collectionMode: project.collectionMode,
+      responseMode: 'NONE',
+      responseTarget: null,
       startDate: project.startDate,
       endDate: project.endDate,
     },
     surveyId: project.questionproSurveyId,
     agentIds: [...project.agentIds],
     locationIds: [...project.locationIds],
+    agentLocationMap: { ...(project.agentLocationMap ?? {}) },
     auditConfig: normalizeAudit(project.auditConfig),
     qcConfig: normalizeQc(project.qcConfig),
-  };
-}
-
-function resetWizardState(): {
-  basic: CreateProjectWizardDraft['basicDetails'];
-  surveyId: string | null;
-  auditConfig: AuditConfig;
-  qcConfig: QcConfig;
-  agentIds: string[];
-  locationIds: string[];
-  agentLocationMap: Record<string, string[]>;
-} {
-  return {
-    basic: { ...EMPTY_BASIC },
-    surveyId: null,
-    auditConfig: { ...DEFAULT_AUDIT },
-    qcConfig: { ...DEFAULT_QC },
-    agentIds: [],
-    locationIds: [],
-    agentLocationMap: {},
+    wizardContacts: projectContacts,
   };
 }
 
@@ -179,7 +259,7 @@ export function CreateProjectScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { showToast } = useWuShowToast();
-  const { projects, agents, locations } = useMockStore();
+  const { projects, agents, locations, contacts: storeContacts } = useMockStore();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const draftParam = searchParams.get('draft');
@@ -193,7 +273,6 @@ export function CreateProjectScreen() {
   const [invalidSteps, setInvalidSteps] = useState<Set<WizardStepId>>(new Set());
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
-  const [showDraftNotice, setShowDraftNotice] = useState(false);
 
   const [basic, setBasic] = useState<CreateProjectWizardDraft['basicDetails']>({ ...EMPTY_BASIC });
   const [surveyId, setSurveyId] = useState<string | null>(null);
@@ -202,17 +281,25 @@ export function CreateProjectScreen() {
   const [agentIds, setAgentIds] = useState<string[]>([]);
   const [locationIds, setLocationIds] = useState<string[]>([]);
   const [agentLocationMap, setAgentLocationMap] = useState<Record<string, string[]>>({});
+  const [wizardContacts, setWizardContacts] = useState<WizardContactDraft[]>([]);
 
   const [surveyFolder, setSurveyFolder] = useState<SurveyFolder>('my-surveys');
   const [surveySearch, setSurveySearch] = useState('');
+  const [surveyPage, setSurveyPage] = useState(0);
   const [agentSearch, setAgentSearch] = useState('');
   const [addAgentOpen, setAddAgentOpen] = useState(false);
   const [addLocationOpen, setAddLocationOpen] = useState(false);
-  const [newAgent, setNewAgent] = useState({ name: '', email: '', phone: '' });
 
-  const currentStepId = WIZARD_STEPS[stepIndex]?.id ?? 'basic';
-  const currentMeta = WIZARD_STEPS[stepIndex] ?? WIZARD_STEPS[0];
+  const visibleSteps = useMemo(
+    () => getVisibleWizardSteps(basic.collectionMode),
+    [basic.collectionMode],
+  );
+  const currentStepId = visibleSteps[stepIndex]?.id ?? 'basic';
   const isReview = currentStepId === 'review';
+  const stepIndexForId = useCallback(
+    (id: WizardStepId) => visibleSteps.findIndex((s) => s.id === id),
+    [visibleSteps],
+  );
 
   const selectedSurvey = useMemo(
     () => MOCK_SURVEYS.find((s) => s.id === surveyId) ?? null,
@@ -221,29 +308,67 @@ export function CreateProjectScreen() {
 
   useEffect(() => {
     const stored = readWizardDraft();
-    const hydrated = existingProject ? initFromProject(existingProject) : null;
+    const projectContactDrafts: WizardContactDraft[] = existingProject
+      ? storeContacts
+          .filter((c) => c.projectId === existingProject.id)
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            phone: c.phone,
+            email: c.email,
+            assignedAgentId: c.assignedAgentId,
+          }))
+      : [];
+    const hydrated = existingProject
+      ? initFromProject(existingProject, projectContactDrafts)
+      : null;
 
     if (stored && (stored.projectId === draftParam || !draftParam)) {
       setProjectId(stored.projectId ?? projectId);
-      setBasic(stored.basicDetails ?? { ...EMPTY_BASIC });
+      setBasic({
+        ...EMPTY_BASIC,
+        ...(stored.basicDetails ?? {}),
+        responseMode: stored.basicDetails?.responseMode ?? EMPTY_BASIC.responseMode,
+        responseTarget:
+          stored.basicDetails?.responseTarget === undefined
+            ? EMPTY_BASIC.responseTarget
+            : stored.basicDetails.responseTarget,
+      });
       setSurveyId(stored.surveyId);
       setAgentIds(stored.agentIds ?? []);
       setLocationIds(stored.locationIds ?? []);
       setAgentLocationMap(stored.agentLocationMap ?? {});
+      setWizardContacts(stored.wizardContacts ?? []);
       setAuditConfig(normalizeAudit(stored.auditConfig));
       setQcConfig(normalizeQc(stored.qcConfig));
-      setStepIndex(Math.min(Math.max(0, stored.currentStep), WIZARD_STEPS.length - 1));
-      setShowDraftNotice(true);
+      const mode = stored.basicDetails?.collectionMode ?? EMPTY_BASIC.collectionMode;
+      const stepsForDraft = getVisibleWizardSteps(mode);
+      const draftStepId = WIZARD_STEPS[stored.currentStep]?.id;
+      const mappedIndex = draftStepId
+        ? stepsForDraft.findIndex((s) => s.id === draftStepId)
+        : stored.currentStep;
+      setStepIndex(
+        Math.min(
+          Math.max(0, mappedIndex >= 0 ? mappedIndex : stored.currentStep),
+          Math.max(0, stepsForDraft.length - 1),
+        ),
+      );
     } else if (hydrated) {
       setBasic(hydrated.basic);
       setSurveyId(hydrated.surveyId);
       setAgentIds(hydrated.agentIds);
       setLocationIds(hydrated.locationIds);
+      setAgentLocationMap(hydrated.agentLocationMap);
+      setWizardContacts(hydrated.wizardContacts);
       setAuditConfig(hydrated.auditConfig);
       setQcConfig(hydrated.qcConfig);
+      const stepsForProject = getVisibleWizardSteps(hydrated.basic.collectionMode);
       setStepIndex(
         existingProject?.wizardStep
-          ? Math.min(Math.max(0, existingProject.wizardStep - 1), WIZARD_STEPS.length - 1)
+          ? Math.min(
+              Math.max(0, existingProject.wizardStep - 1),
+              Math.max(0, stepsForProject.length - 1),
+            )
           : 0,
       );
     }
@@ -254,10 +379,35 @@ export function CreateProjectScreen() {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [stepIndex]);
 
+  useEffect(() => {
+    setSurveyPage(0);
+  }, [surveyFolder, surveySearch]);
+
+  const applyCollectionMode = (mode: CollectionMode) => {
+    const currentId = visibleSteps[stepIndex]?.id ?? 'basic';
+    setBasic((b) => ({ ...b, collectionMode: mode }));
+    if (mode === 'OPEN') {
+      setWizardContacts([]);
+      setInvalidSteps((prev) => {
+        const next = new Set(prev);
+        next.delete('contacts');
+        return next;
+      });
+    }
+    const nextSteps = getVisibleWizardSteps(mode);
+    const keepId = currentId === 'contacts' && mode === 'OPEN' ? 'qc' : currentId;
+    const nextIdx = nextSteps.findIndex((s) => s.id === keepId);
+    setStepIndex(nextIdx >= 0 ? nextIdx : 0);
+  };
+
   const persistDraft = useCallback(() => {
+    const absoluteStep = Math.max(
+      0,
+      WIZARD_STEPS.findIndex((s) => s.id === currentStepId),
+    );
     const draft: CreateProjectWizardDraft = {
       projectId,
-      currentStep: stepIndex,
+      currentStep: absoluteStep,
       basicDetails: basic,
       surveyId,
       auditConfig,
@@ -265,7 +415,7 @@ export function CreateProjectScreen() {
       agentIds,
       locationIds,
       agentLocationMap,
-      wizardContacts: [],
+      wizardContacts,
       savedAt: new Date().toISOString(),
     };
     saveWizardDraft(draft);
@@ -274,11 +424,12 @@ export function CreateProjectScreen() {
     agentLocationMap,
     auditConfig,
     basic,
+    currentStepId,
     locationIds,
     projectId,
     qcConfig,
-    stepIndex,
     surveyId,
+    wizardContacts,
   ]);
 
   const validateStep = useCallback(
@@ -294,16 +445,16 @@ export function CreateProjectScreen() {
     if (currentStepId === 'basic') return Boolean(basic.name.trim());
     if (currentStepId === 'survey') return Boolean(surveyId);
     return true;
-  }, [basic.name, currentStepId, surveyId]);
+  }, [basic.collectionMode, basic.name, currentStepId, surveyId, wizardContacts]);
 
   const stepperSteps = useMemo((): StepperStep[] => {
-    return WIZARD_STEPS.map((step, index) => {
+    return visibleSteps.map((step, index) => {
       let state: StepperStep['state'] = 'pending';
       if (index < stepIndex) state = invalidSteps.has(step.id) ? 'invalid' : 'completed';
       if (index === stepIndex) state = invalidSteps.has(step.id) ? 'invalid' : 'active';
       return { id: step.id, label: step.label, state, stepNumber: index + 1 };
     });
-  }, [invalidSteps, stepIndex]);
+  }, [invalidSteps, stepIndex, visibleSteps]);
 
   const folderSurveys = useMemo(() => {
     const term = surveySearch.trim().toLowerCase();
@@ -313,6 +464,21 @@ export function CreateProjectScreen() {
       return s.name.toLowerCase().includes(term);
     });
   }, [surveyFolder, surveySearch]);
+
+  const surveyPageCount = Math.max(1, Math.ceil(folderSurveys.length / SURVEY_PAGE_SIZE));
+  const pagedSurveys = useMemo(() => {
+    const start = surveyPage * SURVEY_PAGE_SIZE;
+    return folderSurveys.slice(start, start + SURVEY_PAGE_SIZE);
+  }, [folderSurveys, surveyPage]);
+
+  const surveyRangeLabel = useMemo(() => {
+    if (folderSurveys.length === 0) return '0-0';
+    const start = surveyPage * SURVEY_PAGE_SIZE + 1;
+    const end = Math.min(folderSurveys.length, (surveyPage + 1) * SURVEY_PAGE_SIZE);
+    return `${start}-${end}`;
+  }, [folderSurveys.length, surveyPage]);
+
+  const currentStepMeta = visibleSteps[stepIndex] ?? WIZARD_STEPS[0];
 
   const filteredAgents = useMemo(() => {
     const term = agentSearch.trim().toLowerCase();
@@ -356,7 +522,8 @@ export function CreateProjectScreen() {
           surveyId,
           agentIds,
           locationIds,
-          wizardContacts: [],
+          agentLocationMap,
+          wizardContacts,
           auditConfig,
           qcConfig,
           wizardStep: stepIndex + 1,
@@ -369,6 +536,7 @@ export function CreateProjectScreen() {
     },
     [
       agentIds,
+      agentLocationMap,
       auditConfig,
       basic,
       locationIds,
@@ -379,6 +547,7 @@ export function CreateProjectScreen() {
       showToast,
       stepIndex,
       surveyId,
+      wizardContacts,
     ],
   );
 
@@ -400,27 +569,42 @@ export function CreateProjectScreen() {
         surveyId,
         agentIds,
         locationIds,
-        wizardContacts: [],
+        agentLocationMap,
+        wizardContacts,
         auditConfig,
         qcConfig,
-        wizardStep: WIZARD_STEPS.length,
+        wizardStep: visibleSteps.length,
       });
       clearWizardDraft();
       setBusy(false);
-      showToast({ message: 'Project created successfully', variant: 'success' });
-      navigate(`/projects/${projectId}/overview`);
+      const unassignedCount =
+        basic.collectionMode === 'ASSIGNED'
+          ? wizardContacts.filter((c) => !c.assignedAgentId).length
+          : 0;
+      showToast({
+        message:
+          unassignedCount > 0
+            ? `Project created. ${unassignedCount} contact${unassignedCount === 1 ? '' : 's'} still need a Field Agent.`
+            : 'Project created successfully',
+        variant: unassignedCount > 0 ? 'info' : 'success',
+      });
+      navigate(`/projects/${projectId}/locations`);
     });
   }, [
     agentIds,
+    agentLocationMap,
     auditConfig,
+    wizardContacts,
     basic,
     locationIds,
     navigate,
     projectId,
     qcConfig,
     showToast,
+    stepIndexForId,
     surveyId,
     validateStep,
+    visibleSteps.length,
   ]);
 
   const goNext = () => {
@@ -437,7 +621,7 @@ export function CreateProjectScreen() {
       return next;
     });
     persistDraft();
-    setStepIndex((i) => Math.min(i + 1, WIZARD_STEPS.length - 1));
+    setStepIndex((i) => Math.min(i + 1, visibleSteps.length - 1));
   };
 
   const goBack = () => {
@@ -446,30 +630,11 @@ export function CreateProjectScreen() {
   };
 
   const jumpToStep = (id: string) => {
-    const index = WIZARD_STEPS.findIndex((s) => s.id === id);
+    const index = visibleSteps.findIndex((s) => s.id === id);
     if (index >= 0 && index < stepIndex) {
       setStepError(null);
       setStepIndex(index);
     }
-  };
-
-  const handleStartOver = () => {
-    clearWizardDraft();
-    const fresh = resetWizardState();
-    setProjectId(generateProjectId());
-    setBasic(fresh.basic);
-    setSurveyId(fresh.surveyId);
-    setAuditConfig(fresh.auditConfig);
-    setQcConfig(fresh.qcConfig);
-    setAgentIds(fresh.agentIds);
-    setLocationIds(fresh.locationIds);
-    setAgentLocationMap(fresh.agentLocationMap);
-    setStepIndex(0);
-    setInvalidSteps(new Set());
-    setStepError(null);
-    setShowDraftNotice(false);
-    setSurveySearch('');
-    setAgentSearch('');
   };
 
   const toggleAgent = (id: string) => {
@@ -488,16 +653,6 @@ export function CreateProjectScreen() {
       });
       return next;
     });
-  };
-
-  const submitNewAgent = () => {
-    const name = newAgent.name.trim() || 'New Field Agent';
-    const email = newAgent.email.trim() || `agent.${Date.now()}@example.in`;
-    const agent = addAgent({ name, email, phone: newAgent.phone, roles: ['FIELD_AGENT'] });
-    setAgentIds((ids) => [...ids, agent.id]);
-    setAddAgentOpen(false);
-    setNewAgent({ name: '', email: '', phone: '' });
-    showToast({ message: 'Agent added.', variant: 'success' });
   };
 
   const agentColumns = useMemo(
@@ -631,176 +786,353 @@ export function CreateProjectScreen() {
 
   const renderStepContent = () => {
     switch (currentStepId) {
-      case 'basic':
+      case 'basic': {
+        const startDateValue = parseWizardDate(basic.startDate);
+        const endDateValue = parseWizardDate(basic.endDate);
+        const nameInvalid = stepError === 'Project name is required.';
         return (
-          <div className={styles.formCard}>
+          <WuCard rounded className={`${styles.formCard} ${styles.formCardCompact}`}>
             <div className={styles.fieldStack}>
               <WuFormGroup
                 Label={
                   <WuLabel>
-                    Project Name
+                    Project name
                     <span className={styles.requiredMark} aria-hidden>
                       *
                     </span>
                   </WuLabel>
                 }
+                Error={nameInvalid ? stepError : undefined}
                 Input={
                   <WuInput
                     variant="outlined"
                     placeholder="e.g. Urban Customer Satisfaction Q1"
                     value={basic.name}
-                    onChange={(e) => setBasic((b) => ({ ...b, name: e.target.value }))}
+                    invalid={nameInvalid}
+                    onChange={(e) => {
+                      setBasic((b) => ({ ...b, name: e.target.value }));
+                      if (nameInvalid) setStepError(null);
+                    }}
                   />
                 }
               />
+
               <WuFormGroup
-                Label={<WuLabel>Description (optional)</WuLabel>}
+                Label={<WuLabel>Description</WuLabel>}
                 Input={
                   <WuTextarea
-                    placeholder="Briefly describe the goals and scope of this project..."
-                    rows={4}
+                    variant="outlined"
+                    placeholder="Briefly describe goals and scope…"
+                    rows={3}
                     value={basic.description}
                     onChange={(e) => setBasic((b) => ({ ...b, description: e.target.value }))}
                   />
                 }
               />
-            </div>
 
-            <div className={styles.sectionTitle}>Study Type</div>
-            <p className={styles.sectionHint}>
-              Choose whether this project is one-time or longitudinal.
-            </p>
-            <div className={styles.radioGrid}>
-              <button
-                type="button"
-                className={`${styles.radioCard} ${basic.studyType === 'SINGLE' ? styles.radioCardActive : ''}`}
-                onClick={() => setBasic((b) => ({ ...b, studyType: 'SINGLE' as StudyType }))}
-              >
-                <span className={styles.radioDot} aria-hidden />
-                <span className={styles.radioBody}>
-                  <div className={styles.optionTitle}>Single Survey Collection</div>
-                  <div className={styles.optionDesc}>Collect one response per contact.</div>
-                  <div className={styles.badgeRow}>
-                    <span className={styles.oneTimeChip}>ONE-TIME</span>
-                  </div>
-                </span>
-              </button>
-              <div className={`${styles.radioCard} ${styles.radioCardDisabled}`} aria-disabled>
-                <span className={styles.radioDot} aria-hidden />
-                <span className={styles.radioBody}>
-                  <div className={styles.optionTitle}>Longitudinal / Case-Based Study</div>
-                  <div className={styles.optionDesc}>
-                    Track the same contact across multiple visits.
-                  </div>
-                  <div className={styles.badgeRow}>
-                    <WuChip variant="secondary" size="sm">
-                      COMING SOON
-                    </WuChip>
-                  </div>
-                </span>
+              <div className={styles.dateGrid}>
+                <WuFormGroup
+                  Label={<WuLabel>Start date</WuLabel>}
+                  Input={
+                    <WuDatePicker
+                      variant="outlined"
+                      placeholder="Select start date"
+                      value={startDateValue}
+                      maxDate={endDateValue}
+                      onChange={(date) =>
+                        setBasic((b) => ({ ...b, startDate: formatWizardDate(date) }))
+                      }
+                      onReset={() => setBasic((b) => ({ ...b, startDate: null }))}
+                    />
+                  }
+                />
+                <WuFormGroup
+                  Label={<WuLabel>End date</WuLabel>}
+                  Input={
+                    <WuDatePicker
+                      variant="outlined"
+                      placeholder="Select end date"
+                      value={endDateValue}
+                      minDate={startDateValue}
+                      onChange={(date) =>
+                        setBasic((b) => ({ ...b, endDate: formatWizardDate(date) }))
+                      }
+                      onReset={() => setBasic((b) => ({ ...b, endDate: null }))}
+                    />
+                  }
+                />
               </div>
-            </div>
 
-            <div className={styles.sectionTitle}>Collection Mode</div>
-            <p className={styles.sectionHint}>
-              Choose assigned contacts or open/intercept collection.
-            </p>
-            <div className={styles.radioGrid}>
-              {(['OPEN', 'ASSIGNED'] as CollectionMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`${styles.radioCard} ${basic.collectionMode === mode ? styles.radioCardActive : ''}`}
-                  onClick={() => setBasic((b) => ({ ...b, collectionMode: mode }))}
-                >
-                  <span className={styles.radioDot} aria-hidden />
-                  <span className={styles.radioBody}>
-                    <div className={styles.optionTitle}>
-                      {mode === 'OPEN' ? 'Open / Intercept' : 'Assigned'}
-                    </div>
-                    <div className={styles.optionDesc}>
-                      {mode === 'OPEN'
-                        ? 'Collect from anyone in the field'
-                        : 'Use predefined contacts and assign to agents'}
-                    </div>
+              <WuFormGroup
+                Label={
+                  <span className={styles.labelWithInfo}>
+                    <WuLabel>Study type</WuLabel>
+                    <WuTooltip Content={STUDY_TYPE_INFO} position={{ side: 'top' }}>
+                      <button
+                        type="button"
+                        className={styles.infoButton}
+                        aria-label="About study type"
+                      >
+                        <span className="wm-info" aria-hidden />
+                      </button>
+                    </WuTooltip>
                   </span>
-                </button>
-              ))}
-            </div>
-            {basic.collectionMode === 'OPEN' ? (
-              <div className={styles.infoNotice}>
-                Contacts step is disabled for Open / Intercept collection
-              </div>
-            ) : null}
+                }
+                Input={
+                  <div className={styles.choiceGrid} role="radiogroup" aria-label="Study type">
+                    {STUDY_TYPE_OPTIONS.map((opt) => {
+                      const selected = basic.studyType === opt.value;
+                      return (
+                        <WuCard
+                          key={opt.value}
+                          rounded
+                          role="radio"
+                          tabIndex={0}
+                          aria-checked={selected}
+                          className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
+                          onClick={() => setBasic((b) => ({ ...b, studyType: opt.value }))}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              setBasic((b) => ({ ...b, studyType: opt.value }));
+                            }
+                          }}
+                        >
+                          <span
+                            className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
+                            aria-hidden
+                          />
+                          <span className={styles.choiceText}>
+                            <span className={styles.choiceTitle}>{opt.title}</span>
+                            <span className={styles.choiceDescription}>{opt.description}</span>
+                          </span>
+                        </WuCard>
+                      );
+                    })}
+                  </div>
+                }
+              />
 
-            <div className={styles.sectionTitle}>Project Timeline</div>
-            <p className={styles.sectionHint}>Set an optional start and end date.</p>
-            <div className={styles.dateGrid}>
               <WuFormGroup
-                Label={<WuLabel>Start Date (optional)</WuLabel>}
+                Label={
+                  <span className={styles.labelWithInfo}>
+                    <WuLabel>Collection mode</WuLabel>
+                    <WuTooltip Content={COLLECTION_MODE_INFO} position={{ side: 'top' }}>
+                      <button
+                        type="button"
+                        className={styles.infoButton}
+                        aria-label="About collection mode"
+                      >
+                        <span className="wm-info" aria-hidden />
+                      </button>
+                    </WuTooltip>
+                  </span>
+                }
                 Input={
-                  <WuInput
-                    type="date"
-                    variant="outlined"
-                    placeholder="dd-mm-yyyy"
-                    value={basic.startDate ?? ''}
-                    onChange={(e) =>
-                      setBasic((b) => ({ ...b, startDate: e.target.value || null }))
-                    }
-                  />
+                  <div
+                    className={styles.choiceGrid}
+                    role="radiogroup"
+                    aria-label="Collection mode"
+                  >
+                    {COLLECTION_MODE_OPTIONS.map((opt) => {
+                      const selected = basic.collectionMode === opt.value;
+                      return (
+                        <WuCard
+                          key={opt.value}
+                          rounded
+                          role="radio"
+                          tabIndex={0}
+                          aria-checked={selected}
+                          className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
+                          onClick={() => applyCollectionMode(opt.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              applyCollectionMode(opt.value);
+                            }
+                          }}
+                        >
+                          <span
+                            className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
+                            aria-hidden
+                          />
+                          <span className={styles.choiceText}>
+                            <span className={styles.choiceTitle}>{opt.title}</span>
+                            <span className={styles.choiceDescription}>{opt.description}</span>
+                          </span>
+                        </WuCard>
+                      );
+                    })}
+                  </div>
                 }
               />
-              <WuFormGroup
-                Label={<WuLabel>End Date (optional)</WuLabel>}
-                Input={
-                  <WuInput
-                    type="date"
-                    variant="outlined"
-                    placeholder="dd-mm-yyyy"
-                    min={basic.startDate ?? undefined}
-                    value={basic.endDate ?? ''}
-                    onChange={(e) => setBasic((b) => ({ ...b, endDate: e.target.value || null }))}
-                  />
-                }
-              />
+
+              <div className={styles.fieldBlock}>
+                <WuFormGroup
+                  Label={
+                    <span className={styles.labelWithInfo}>
+                      <WuLabel>
+                        Response target
+                        <span className={styles.optionalMark}>(optional)</span>
+                      </WuLabel>
+                      <WuTooltip Content={RESPONSES_INFO} position={{ side: 'top' }}>
+                        <button
+                          type="button"
+                          className={styles.infoButton}
+                          aria-label="About response target"
+                        >
+                          <span className="wm-info" aria-hidden />
+                        </button>
+                      </WuTooltip>
+                    </span>
+                  }
+                  Input={
+                    <div
+                      className={styles.choiceGrid3}
+                      role="radiogroup"
+                      aria-label="Response target"
+                    >
+                      {RESPONSE_MODE_OPTIONS.map((opt) => {
+                        const selected = basic.responseMode === opt.value;
+                        const disabled = Boolean(opt.comingSoon);
+                        return (
+                          <WuCard
+                            key={opt.value}
+                            rounded
+                            role="radio"
+                            tabIndex={disabled ? -1 : 0}
+                            aria-checked={selected}
+                            aria-disabled={disabled || undefined}
+                            className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''} ${disabled ? styles.choiceCardDisabled : ''}`}
+                            onClick={() => {
+                              if (disabled) return;
+                              setBasic((b) => ({
+                                ...b,
+                                responseMode: opt.value,
+                                responseTarget: opt.value === 'OPEN' ? b.responseTarget : null,
+                              }));
+                            }}
+                            onKeyDown={(event) => {
+                              if (disabled) return;
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                setBasic((b) => ({
+                                  ...b,
+                                  responseMode: opt.value,
+                                  responseTarget: opt.value === 'OPEN' ? b.responseTarget : null,
+                                }));
+                              }
+                            }}
+                          >
+                            <span
+                              className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
+                              aria-hidden
+                            />
+                            <span className={styles.choiceText}>
+                              <span className={styles.choiceTitleRow}>
+                                <span className={styles.choiceTitle}>{opt.title}</span>
+                                {opt.comingSoon ? (
+                                  <span className={styles.comingSoonChip}>Coming soon</span>
+                                ) : null}
+                              </span>
+                              <span className={styles.choiceDescription}>{opt.description}</span>
+                            </span>
+                          </WuCard>
+                        );
+                      })}
+                    </div>
+                  }
+                />
+                {basic.responseMode === 'OPEN' ? (
+                  <div className={styles.responseTargetField}>
+                    <WuFormGroup
+                      Label={<WuLabel>Target count</WuLabel>}
+                      Input={
+                        <WuInput
+                          variant="outlined"
+                          type="number"
+                          min={1}
+                          placeholder="e.g. 500"
+                          value={basic.responseTarget == null ? '' : String(basic.responseTarget)}
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            if (!raw) {
+                              setBasic((b) => ({ ...b, responseTarget: null }));
+                              return;
+                            }
+                            const next = Number(raw);
+                            setBasic((b) => ({
+                              ...b,
+                              responseTarget:
+                                Number.isFinite(next) && next > 0 ? Math.floor(next) : null,
+                            }));
+                          }}
+                        />
+                      }
+                    />
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
+          </WuCard>
         );
+      }
 
       case 'survey':
         return (
-          <div className={styles.formCard}>
-            <p className={styles.sectionHint}>
-              Select the QuestionPro survey to use for this project.
-            </p>
+          <div className={styles.surveyShell}>
             <div className={styles.surveyLayout}>
-              <div className={styles.folderList}>
-                <button
-                  type="button"
-                  className={`${styles.folderBtn} ${surveyFolder === 'my-surveys' ? styles.folderBtnActive : ''}`}
-                  onClick={() => setSurveyFolder('my-surveys')}
-                >
-                  My Surveys
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.folderBtn} ${surveyFolder === 'temporary' ? styles.folderBtnActive : ''}`}
-                  onClick={() => setSurveyFolder('temporary')}
-                >
-                  Temporary survey
-                </button>
-              </div>
+              <aside className={styles.folderList} aria-label="Survey folders">
+                {SURVEY_FOLDERS.map((folder) => (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    className={`${styles.folderBtn} ${surveyFolder === folder.id ? styles.folderBtnActive : ''}`}
+                    onClick={() => setSurveyFolder(folder.id)}
+                  >
+                    <span className={`wm-folder ${styles.folderIcon}`} aria-hidden />
+                    <span className={styles.folderLabel}>{folder.label}</span>
+                  </button>
+                ))}
+              </aside>
               <div className={styles.surveyPane}>
                 <div className={styles.surveyToolbar}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="Search"
-                    value={surveySearch}
-                    onChange={(e) => setSurveySearch(e.target.value)}
-                  />
-                  <span className={styles.surveyCount}>
-                    {folderSurveys.length} survey{folderSurveys.length === 1 ? '' : 's'}
-                  </span>
+                  <div className={styles.surveySearch}>
+                    <WuInput
+                      variant="outlined"
+                      placeholder="Search"
+                      value={surveySearch}
+                      onChange={(e) => setSurveySearch(e.target.value)}
+                    />
+                  </div>
+                  <div className={styles.surveyToolbarMeta}>
+                    <span className={styles.surveyCount}>
+                      {folderSurveys.length} survey{folderSurveys.length === 1 ? '' : 's'}
+                    </span>
+                    <div className={styles.surveyPager}>
+                      <button
+                        type="button"
+                        className={styles.pagerBtn}
+                        aria-label="Previous page"
+                        disabled={surveyPage <= 0}
+                        onClick={() => setSurveyPage((p) => Math.max(0, p - 1))}
+                      >
+                        ‹
+                      </button>
+                      <span className={styles.pagerRange}>{surveyRangeLabel}</span>
+                      <button
+                        type="button"
+                        className={styles.pagerBtn}
+                        aria-label="Next page"
+                        disabled={surveyPage >= surveyPageCount - 1}
+                        onClick={() =>
+                          setSurveyPage((p) => Math.min(surveyPageCount - 1, p + 1))
+                        }
+                      >
+                        ›
+                      </button>
+                    </div>
+                  </div>
                 </div>
                 <div className={styles.surveyTableWrap}>
                   <div className={`${styles.surveyRow} ${styles.surveyRowHeader}`} aria-hidden>
@@ -808,42 +1140,60 @@ export function CreateProjectScreen() {
                     <span>Survey</span>
                     <span>Status</span>
                     <span>Created on</span>
+                    <span>Completed responses</span>
                   </div>
-                  {folderSurveys.map((survey) => {
-                    const isDraft = survey.status === 'Draft';
-                    const selected = surveyId === survey.id;
-                    return (
-                      <button
-                        key={survey.id}
-                        type="button"
-                        disabled={isDraft}
-                        className={`${styles.surveyRow} ${selected ? styles.surveyRowSelected : ''} ${isDraft ? styles.surveyRowDisabled : ''}`}
-                        onClick={() => {
-                          if (!isDraft) setSurveyId(survey.id);
-                        }}
-                      >
-                        <input
-                          type="radio"
-                          checked={selected}
+                  {pagedSurveys.length === 0 ? (
+                    <div className={styles.surveyEmpty}>No surveys in this folder.</div>
+                  ) : (
+                    pagedSurveys.map((survey) => {
+                      const isDraft = survey.status === 'Draft';
+                      const selected = surveyId === survey.id;
+                      return (
+                        <button
+                          key={survey.id}
+                          type="button"
                           disabled={isDraft}
-                          onChange={() => setSurveyId(survey.id)}
-                          aria-label={`Select ${survey.name}`}
-                        />
-                        <WuTooltip Content={survey.name} position="top">
-                          <span className={styles.surveyName}>{survey.name}</span>
-                        </WuTooltip>
-                        <span>{survey.status}</span>
-                        <span>{survey.createdOn}</span>
-                      </button>
-                    );
-                  })}
+                          className={`${styles.surveyRow} ${selected ? styles.surveyRowSelected : ''} ${isDraft ? styles.surveyRowDisabled : ''}`}
+                          onClick={() => {
+                            if (!isDraft) setSurveyId(survey.id);
+                          }}
+                        >
+                          <input
+                            type="radio"
+                            checked={selected}
+                            disabled={isDraft}
+                            onChange={() => setSurveyId(survey.id)}
+                            aria-label={`Select ${survey.name}`}
+                          />
+                          <WuTooltip Content={survey.name} position={{ side: 'top' }}>
+                            <span className={styles.surveyName}>{survey.name}</span>
+                          </WuTooltip>
+                          <span>
+                            <span
+                              className={`${styles.statusChip} ${surveyStatusClass(survey.status)}`}
+                            >
+                              {surveyStatusLabel(survey.status)}
+                            </span>
+                          </span>
+                          <span className={styles.surveyMeta}>{survey.createdOn}</span>
+                          <span className={styles.surveyMeta}>
+                            {survey.completedResponses.toLocaleString()}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
                 {selectedSurvey ? (
-                  <p className={styles.surveySelected}>
-                    Selected: <strong>{selectedSurvey.name}</strong> · {selectedSurvey.questionCount}{' '}
-                    questions
-                  </p>
-                ) : null}
+                  <div className={styles.surveySelected}>
+                    Selected: <strong>{selectedSurvey.name}</strong>
+                    <span aria-hidden> · </span>
+                    {selectedSurvey.questionCount} question
+                    {selectedSurvey.questionCount === 1 ? '' : 's'}
+                  </div>
+                ) : (
+                  <div className={styles.surveySelectedMuted}>Select a survey to continue</div>
+                )}
               </div>
             </div>
           </div>
@@ -987,19 +1337,27 @@ export function CreateProjectScreen() {
             <div className={styles.agentsToolbar}>
               <WuInput
                 variant="outlined"
-                placeholder="Search agents"
+                placeholder="Search Field Team"
                 value={agentSearch}
                 onChange={(e) => setAgentSearch(e.target.value)}
               />
-              <WuButton variant="primary" onClick={() => setAddAgentOpen(true)}>
-                Add New Agent
+              <WuButton
+                variant="primary"
+                className={styles.agentsAddBtn}
+                onClick={() => setAddAgentOpen(true)}
+              >
+                Add
               </WuButton>
             </div>
             {filteredAgents.length === 0 ? (
               <EmptyState
-                title={agentSearch.trim() ? 'No agents match your search.' : 'No agents yet'}
+                title={
+                  agentSearch.trim() ? 'No one matches your search.' : 'No one on your Field Team yet'
+                }
                 description={
-                  agentSearch.trim() ? '' : 'Add field agents to assign to this project.'
+                  agentSearch.trim()
+                    ? ''
+                    : 'Add field agents or QC reviewers to assign to this project.'
                 }
               />
             ) : (
@@ -1016,8 +1374,7 @@ export function CreateProjectScreen() {
             )}
             <div className={styles.agentMeta}>
               <span className={styles.agentMetaText}>
-                {filteredAgents.length} agent{filteredAgents.length === 1 ? '' : 's'} found ·{' '}
-                {agentIds.length} selected
+                {filteredAgents.length} found · {agentIds.length} selected
               </span>
               <div className={styles.chips}>
                 {selectedAgents.map((agent) => (
@@ -1148,6 +1505,18 @@ export function CreateProjectScreen() {
                 </>
               ) : null}
             </div>
+          </div>
+        );
+
+      case 'contacts':
+        return (
+          <div className={styles.formCard}>
+            <WizardContactsStep
+              collectionMode={basic.collectionMode}
+              contacts={wizardContacts}
+              selectedAgents={selectedAgents}
+              onChange={setWizardContacts}
+            />
           </div>
         );
 
@@ -1343,10 +1712,21 @@ export function CreateProjectScreen() {
                   <div className={styles.reviewRow}>
                     <span className={styles.reviewRowLabel}>Study Type</span>
                     <span className={styles.reviewRowValue}>
-                      Single Survey{' '}
-                      <WuChip variant="secondary" size="sm">
-                        One-time
-                      </WuChip>
+                      {basic.studyType === 'LONGITUDINAL'
+                        ? 'Longitudinal / Case-Based'
+                        : 'Single survey'}
+                    </span>
+                  </div>
+                  <div className={styles.reviewRow}>
+                    <span className={styles.reviewRowLabel}>Response target</span>
+                    <span className={styles.reviewRowValue}>
+                      {basic.responseMode === 'NONE'
+                        ? 'None'
+                        : basic.responseMode === 'QUOTA'
+                          ? 'Quotas (coming soon)'
+                          : basic.responseTarget != null
+                            ? `Open · ${basic.responseTarget.toLocaleString()}`
+                            : 'Open · no target set'}
                     </span>
                   </div>
                 </>,
@@ -1394,6 +1774,17 @@ export function CreateProjectScreen() {
                 'locations',
                 <p className={styles.reviewLine}>{locationSummary}</p>,
               )}
+              {basic.collectionMode === 'ASSIGNED'
+                ? renderReviewCard(
+                    'CONTACTS',
+                    'contacts',
+                    <p className={styles.reviewLine}>
+                      {wizardContacts.length > 0
+                        ? `${wizardContacts.length} contact${wizardContacts.length === 1 ? '' : 's'}`
+                        : 'None added'}
+                    </p>,
+                  )
+                : null}
               {renderReviewCard(
                 'AI QUALITY CONTROL',
                 'qc',
@@ -1431,7 +1822,7 @@ export function CreateProjectScreen() {
                 <>
                   <p className={styles.reviewLine}>
                     <strong>
-                      {agentIds.length} agent{agentIds.length === 1 ? '' : 's'} added
+                      {agentIds.length} selected
                     </strong>
                   </p>
                   {selectedAgents.length > 0 ? (
@@ -1453,7 +1844,7 @@ export function CreateProjectScreen() {
               <div className={styles.sidebarCard}>
                 <h4 className={styles.sidebarTitle}>SUMMARY</h4>
                 <div className={styles.reviewRow}>
-                  <span className={styles.reviewRowLabel}>Total agents</span>
+                  <span className={styles.reviewRowLabel}>Field Team</span>
                   <span className={styles.reviewRowValue}>{agentIds.length}</span>
                 </div>
               </div>
@@ -1468,7 +1859,7 @@ export function CreateProjectScreen() {
                   )}
                 </div>
                 <div className={styles.checkListRow}>
-                  <span>Agents added</span>
+                  <span>Field Team</span>
                   {agentIds.length > 0 ? (
                     <span className={styles.readyChip}>✓ Ready</span>
                   ) : (
@@ -1492,28 +1883,13 @@ export function CreateProjectScreen() {
     <div className={styles.page}>
       <header className={styles.topBar}>
         <div className={styles.headerBlock}>
-          <nav style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <nav className={styles.breadcrumb} aria-label="Breadcrumb">
             <WuButton variant="link" onClick={() => navigate('/projects')}>
               Projects
             </WuButton>
             <span aria-hidden>/</span>
             <span>New Project</span>
           </nav>
-          <h1 className={styles.title}>Create Project</h1>
-          <p className={styles.subtitle}>{currentMeta.subtitle}</p>
-          {showDraftNotice ? (
-            <div className={styles.draftNotice}>
-              <span>Resumed your draft</span>
-              <div className={styles.draftActions}>
-                <WuButton variant="link" onClick={handleStartOver}>
-                  Start over
-                </WuButton>
-                <WuButton variant="link" onClick={() => setShowDraftNotice(false)}>
-                  Dismiss
-                </WuButton>
-              </div>
-            </div>
-          ) : null}
           <div className={styles.stepperWrap}>
             <Stepper
               steps={stepperSteps}
@@ -1524,8 +1900,16 @@ export function CreateProjectScreen() {
       </header>
 
       <div ref={scrollRef} className={styles.scrollBody}>
-        {renderStepContent()}
-        {stepError ? <p className={styles.error}>{stepError}</p> : null}
+        <div className={styles.wizardBody}>
+          <div className={styles.stepIntro}>
+            <h1 className={styles.pageTitle}>{currentStepMeta.label}</h1>
+            <p className={styles.pageSubtitle}>{currentStepMeta.subtitle}</p>
+          </div>
+          <div className={styles.formColumn}>
+            {renderStepContent()}
+            {stepError ? <p className={styles.error}>{stepError}</p> : null}
+          </div>
+        </div>
       </div>
 
       <footer className={styles.footer}>
@@ -1567,39 +1951,16 @@ export function CreateProjectScreen() {
         }}
       />
 
-      {addAgentOpen ? (
-        <WuModal open={addAgentOpen} onOpenChange={setAddAgentOpen} variant="action" size="sm">
-          <WuModalHeader>Add New Agent</WuModalHeader>
-          <WuModalContent>
-            <div className={styles.fieldStack}>
-              <WuInput
-                variant="outlined"
-                placeholder="Agent name"
-                value={newAgent.name}
-                onChange={(e) => setNewAgent((a) => ({ ...a, name: e.target.value }))}
-              />
-              <WuInput
-                variant="outlined"
-                placeholder="agent@example.com"
-                value={newAgent.email}
-                onChange={(e) => setNewAgent((a) => ({ ...a, email: e.target.value }))}
-              />
-              <WuInput
-                variant="outlined"
-                placeholder="555-0100"
-                value={newAgent.phone}
-                onChange={(e) => setNewAgent((a) => ({ ...a, phone: e.target.value }))}
-              />
-            </div>
-          </WuModalContent>
-          <WuModalFooter style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <WuModalClose variant="outlined">Cancel</WuModalClose>
-            <WuButton variant="primary" onClick={submitNewAgent}>
-              Add agent
-            </WuButton>
-          </WuModalFooter>
-        </WuModal>
-      ) : null}
+      <AddToFieldTeamModal
+        open={addAgentOpen}
+        onOpenChange={setAddAgentOpen}
+        defaultRole="FIELD_AGENT"
+        onInvited={(agent) => {
+          if (agent.roles.includes('FIELD_AGENT')) {
+            setAgentIds((ids) => (ids.includes(agent.id) ? ids : [...ids, agent.id]));
+          }
+        }}
+      />
     </div>
   );
 }

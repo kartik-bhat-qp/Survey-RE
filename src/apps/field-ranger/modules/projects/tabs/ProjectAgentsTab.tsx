@@ -6,11 +6,11 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import type { IWuTableColumnDef } from '@npm-questionpro/wick-ui-lib';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
+import { AddToFieldTeamModal } from '@field-ranger/components/shared/AddToFieldTeamModal';
 import { AgentStatusBadge } from '@field-ranger/components/shared/AgentStatusBadge';
 import { ConfirmModal } from '@field-ranger/components/shared/ConfirmModal';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import {
-  addAgent,
   addAgentsToProject,
   delay,
   removeAgentFromProject,
@@ -73,6 +73,7 @@ export function ProjectAgentsTab() {
   const { agents, reviewItems } = useMockStore();
 
   const [addOpen, setAddOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [removeTarget, setRemoveTarget] = useState<Agent | null>(null);
@@ -263,7 +264,10 @@ export function ProjectAgentsTab() {
       setAddOpen(false);
       setPickedIds([]);
       setSearch('');
-      showToast({ message: `${toAdd.length} agent(s) added to project.`, variant: 'success' });
+      showToast({
+        message: `${toAdd.length} team member${toAdd.length === 1 ? '' : 's'} added to project.`,
+        variant: 'success',
+      });
     });
   }, [pickedIds, project.agentIds, project.id, showToast]);
 
@@ -278,17 +282,6 @@ export function ProjectAgentsTab() {
     showToast({ message: 'Agent removed from project.', variant: 'success' });
   };
 
-  const addNewAgent = () => {
-    const agent = addAgent({
-      name: 'New Field Agent',
-      email: `agent.${Date.now()}@example.in`,
-      phone: '+91 98000 00000',
-      roles: ['FIELD_AGENT'],
-    });
-    setPickedIds((prev) => [...prev, agent.id]);
-    showToast({ message: 'Agent created. Select them to add to this project.', variant: 'info' });
-  };
-
   const closeAddModal = (open: boolean) => {
     setAddOpen(open);
     if (!open) {
@@ -301,9 +294,9 @@ export function ProjectAgentsTab() {
     <div>
       <div className={styles.header}>
         <div className={styles.headerCopy}>
-          <h2 className={styles.title}>Agents</h2>
+          <h2 className={styles.title}>Field Team</h2>
           <p className={styles.subtitle}>
-            Field agents assigned to this project. Open an agent for collection detail, or add more
+            Field agents assigned to this project. Open someone for collection detail, or add more
             from your organisation directory.
           </p>
         </div>
@@ -315,17 +308,17 @@ export function ProjectAgentsTab() {
             setAddOpen(true);
           }}
         >
-          Add Agents
+          Add
         </WuButton>
       </div>
 
       {rows.length === 0 ? (
         <EmptyState
-          title="No agents on this project yet."
+          title="No one on this project yet."
           description="Add field agents to start collecting responses."
           action={
             <WuButton variant="primary" onClick={() => setAddOpen(true)}>
-              Add Agents
+              Add
             </WuButton>
           }
         />
@@ -351,7 +344,7 @@ export function ProjectAgentsTab() {
           size="lg"
           maxWidth={720}
         >
-          <WuModalHeader>Add Agents</WuModalHeader>
+          <WuModalHeader>Add to project</WuModalHeader>
           <WuModalContent>
             <div className={styles.modalSearch}>
               <WuInput
@@ -364,16 +357,16 @@ export function ProjectAgentsTab() {
               />
             </div>
             <div className={styles.modalToolbar}>
-              <WuButton variant="outlined" size="sm" onClick={addNewAgent}>
-                Add new agent
+              <WuButton variant="outlined" size="sm" onClick={() => setInviteOpen(true)}>
+                Add
               </WuButton>
             </div>
             <div className={styles.modalList}>
               {filteredPickList.length === 0 ? (
                 <p className={styles.modalEmpty}>
                   {search.trim()
-                    ? 'No agents match your search.'
-                    : 'No field agents available to add. Use “Add new agent” to create one.'}
+                    ? 'No one matches your search.'
+                    : 'No field agents available to add. Use Add to invite someone new.'}
                 </p>
               ) : (
                 filteredPickList.map((agent) => {
@@ -428,6 +421,17 @@ export function ProjectAgentsTab() {
           </WuModalFooter>
         </WuModal>
       ) : null}
+
+      <AddToFieldTeamModal
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        defaultRole="FIELD_AGENT"
+        onInvited={(agent) => {
+          if (agent.roles.includes('FIELD_AGENT')) {
+            setPickedIds((prev) => (prev.includes(agent.id) ? prev : [...prev, agent.id]));
+          }
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(removeTarget)}

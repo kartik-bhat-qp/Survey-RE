@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
 import { Card } from '@field-ranger/components/shared/Card';
@@ -35,6 +35,7 @@ export function ProjectSettingsTab() {
   const { project } = useOutletContext<ProjectOutletContext>();
   const { agents, locations } = useMockStore();
   const { showToast } = useWuShowToast();
+  const navigate = useNavigate();
 
   const [audit, setAudit] = useState<AuditConfig>({ ...project.auditConfig });
   const [qcReviewerIds, setQcReviewerIds] = useState<string[]>([...project.qcReviewerIds]);
@@ -136,7 +137,8 @@ export function ProjectSettingsTab() {
       <Card variant="wizard">
         <h3 className={styles.cardTitle}>Interview locations</h3>
         <p className={styles.cardNote}>
-          Turn the outside-area check on or off in AI Quality Control.
+          Assign and move agents on the Locations tab. Outside-area checks live in AI Quality
+          Control.
         </p>
         {projectLocations.length === 0 ? (
           <p className={styles.cardNote}>No locations linked to this project.</p>
@@ -149,6 +151,11 @@ export function ProjectSettingsTab() {
             ))}
           </div>
         )}
+        <div style={{ marginTop: 12 }}>
+          <WuButton variant="link" onClick={() => navigate(`/projects/${project.id}/locations`)}>
+            Open locations board
+          </WuButton>
+        </div>
       </Card>
 
       <Card variant="wizard">

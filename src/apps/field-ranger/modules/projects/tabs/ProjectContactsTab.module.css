@@ -3,31 +3,238 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+}
+
+.headerCopy {
+  min-width: 0;
 }
 
 .title {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
+  color: #545e6b;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #8b939e;
+  max-width: 560px;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 
-.search {
+.summaryRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin-bottom: 16px;
-  max-width: 360px;
 }
 
-.dropZone {
-  border: 1px dashed var(--fr-gray-300);
+@media (max-width: 720px) {
+  .summaryRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.summaryCard {
+  border: 1px solid #e5e9ef;
   border-radius: 8px;
-  padding: 24px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--fr-gray-500);
+  padding: 14px 16px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.summaryCard:hover {
+  border-color: #1b87e6;
+}
+
+.summaryCardActive {
+  border-color: #1b87e6;
+  box-shadow: 0 0 0 1px #1b87e6;
+}
+
+.summaryValue {
+  font-size: 22px;
+  font-weight: 700;
+  color: #2f3a45;
+  line-height: 1.2;
+}
+
+.summaryLabel {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #8b939e;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
+}
+
+.searchWrap {
+  flex: 1;
+  max-width: 420px;
+  min-width: 12rem;
+}
+
+.selectionHint {
+  margin: 0;
+  font-size: 13px;
+  color: #8b939e;
+}
+
+.tableWrap {
+  background: #fff;
+  overflow: auto;
+  width: 100%;
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.contactName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f3a45;
+  line-height: 1.25;
+}
+
+.listTag {
+  font-size: 12px;
+  color: #8b939e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metaCell {
+  font-size: 13px;
+  color: #545e6b;
+}
+
+.unassigned {
+  font-size: 13px;
+  color: #8b939e;
+}
+
+.rowActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.rowActionBtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1b87e6;
+  cursor: pointer;
+}
+
+.rowActionBtn:hover {
+  text-decoration: underline;
+}
+
+.rowActionDanger {
+  color: #dc2626;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.required {
+  color: #d92d20;
+}
+
+.modalCopy {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #545e6b;
+}
+
+.fromListBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.listPickToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.textBtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1b87e6;
+  cursor: pointer;
+}
+
+.listPick {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid #e5e9ef;
+  border-radius: 8px;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+}
+
+.checkRow:last-child {
+  border-bottom: none;
+}
+
+.checkCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.checkName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f3a45;
+}
+
+.checkMeta {
+  font-size: 12px;
+  color: #8b939e;
 }

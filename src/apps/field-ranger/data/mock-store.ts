@@ -13,12 +13,13 @@ import type {
   Dispute,
   DisputeStatus,
   FieldAgentResponse,
+  FieldingStatus,
   FieldRangerMockState,
   Location,
   LocationInput,
-  MockSurveyOption,
   NewAgentInput,
   Project,
+  ProjectAgentFielding,
   ProjectStatus,
   QcCheck,
   QcConfig,
@@ -31,6 +32,13 @@ import type {
   UserRole,
   WizardContactDraft,
 } from '@field-ranger/types/models';
+import {
+  ensureContactsOnDefaultList,
+  getDefaultContactListMeta,
+} from '@listenai-contacts/api';
+import { MOCK_SURVEYS } from './mock-surveys';
+
+export { MOCK_SURVEYS, SURVEY_FOLDERS } from './mock-surveys';
 
 const NOW = new Date('2026-11-26T10:30:00.000Z');
 
@@ -129,7 +137,7 @@ const AGENTS: Agent[] = [
     joinedAt: isoDaysAgo(200),
     organization: 'Maharashtra Field Research',
     color: AGENT_AVATAR_COLOR,
-    projectIds: ['prj-3', 'prj-4'],
+    projectIds: ['prj-2', 'prj-3', 'prj-4'],
     device: {
       model: 'iPhone 14',
       platform: 'iOS',
@@ -235,7 +243,7 @@ const AGENTS: Agent[] = [
     joinedAt: isoDaysAgo(60),
     organization: 'Pune Insight Collectors',
     color: AGENT_AVATAR_COLOR,
-    projectIds: ['prj-3', 'prj-4'],
+    projectIds: ['prj-2', 'prj-3', 'prj-4'],
   },
   {
     id: 'agt-10',
@@ -263,7 +271,7 @@ const AGENTS: Agent[] = [
     joinedAt: isoDaysAgo(30),
     organization: 'Western Fields Agency',
     color: AGENT_AVATAR_COLOR,
-    projectIds: ['prj-4', 'prj-5'],
+    projectIds: ['prj-2', 'prj-4', 'prj-5'],
   },
   {
     id: 'agt-12',
@@ -349,6 +357,10 @@ const PROJECTS: Project[] = [
     agentIds: ['agt-5', 'agt-6'],
     qcReviewerIds: [],
     locationIds: ['loc-1', 'loc-2'],
+    agentLocationMap: {
+      'agt-5': ['loc-1'],
+      'agt-6': ['loc-2'],
+    },
     auditConfig: defaultAudit,
     qcConfig: { ...defaultQc, enabled: false },
     wizardStep: 4,
@@ -368,11 +380,18 @@ const PROJECTS: Project[] = [
     updatedAt: isoDaysAgo(0, 3),
     lastSyncedAt: isoDaysAgo(0, 1),
     respondentCount: 0,
-    agentCount: 3,
+    agentCount: 5,
     completedSubmissionCount: 186,
-    agentIds: ['agt-1', 'agt-3', 'agt-11'],
+    agentIds: ['agt-1', 'agt-3', 'agt-11', 'agt-2', 'agt-9'],
     qcReviewerIds: ['agt-4'],
-    locationIds: ['loc-1'],
+    locationIds: ['loc-1', 'loc-2'],
+    agentLocationMap: {
+      'agt-1': ['loc-1'],
+      'agt-3': ['loc-1'],
+      'agt-11': ['loc-1'],
+      'agt-2': ['loc-2'],
+      'agt-9': [],
+    },
     auditConfig: defaultAudit,
     qcConfig: defaultQc,
   },
@@ -397,6 +416,12 @@ const PROJECTS: Project[] = [
     agentIds: ['agt-1', 'agt-2', 'agt-9', 'agt-8'],
     qcReviewerIds: ['agt-4', 'agt-8'],
     locationIds: ['loc-3'],
+    agentLocationMap: {
+      'agt-1': ['loc-3'],
+      'agt-2': ['loc-3'],
+      'agt-9': ['loc-3'],
+      'agt-8': [],
+    },
     auditConfig: defaultAudit,
     qcConfig: { ...defaultQc, autonomy: 'SHADOW' },
   },
@@ -420,6 +445,11 @@ const PROJECTS: Project[] = [
     agentIds: ['agt-2', 'agt-9', 'agt-11'],
     qcReviewerIds: ['agt-4'],
     locationIds: ['loc-4'],
+    agentLocationMap: {
+      'agt-2': ['loc-4'],
+      'agt-9': ['loc-4'],
+      'agt-11': [],
+    },
     auditConfig: { ...defaultAudit, recordAudio: false },
     qcConfig: defaultQc,
   },
@@ -443,6 +473,10 @@ const PROJECTS: Project[] = [
     agentIds: ['agt-1', 'agt-3'],
     qcReviewerIds: [],
     locationIds: ['loc-2'],
+    agentLocationMap: {
+      'agt-1': ['loc-2'],
+      'agt-3': ['loc-2'],
+    },
     auditConfig: defaultAudit,
     qcConfig: defaultQc,
   },
@@ -466,6 +500,7 @@ const PROJECTS: Project[] = [
     agentIds: [],
     qcReviewerIds: [],
     locationIds: [],
+    agentLocationMap: {},
     auditConfig: { ...defaultAudit, enabled: false },
     qcConfig: { ...defaultQc, enabled: false },
     wizardStep: 2,
@@ -526,7 +561,8 @@ function buildContacts(): Contact[] {
     const projectId = assignedProjectIds[i % assignedProjectIds.length];
     const first = CONTACT_FIRST[i % CONTACT_FIRST.length];
     const last = CONTACT_LAST[(i + 3) % CONTACT_LAST.length];
-    const assigned = i % 7 === 0 ? null : agentPool[i % agentPool.length];
+    // Field Ranger rule: project contacts must always be assigned to a Field Agent.
+    const assigned = agentPool[i % agentPool.length];
     const status =
       i % 5 === 0 ? 'COMPLETED' : i % 9 === 0 ? 'IN_PROGRESS' : 'NOT_STARTED';
 
@@ -751,6 +787,153 @@ const FIELD_AGENT_RESPONSES: FieldAgentResponse[] = [
   },
 ];
 
+const FIELDING: ProjectAgentFielding[] = [
+  {
+    projectId: 'prj-2',
+    agentId: 'agt-1',
+    activeLocationId: 'loc-1',
+    status: 'COLLECTING',
+    connectivity: 'ONLINE',
+    geofence: 'IN',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 0),
+    lastSyncAt: isoDaysAgo(0, 1),
+    checkedInAt: isoDaysAgo(0, 3),
+    checkedOutAt: null,
+    responsesToday: 12,
+    responsesInGeofence: 11,
+    responsesOutGeofence: 1,
+  },
+  {
+    projectId: 'prj-2',
+    agentId: 'agt-3',
+    activeLocationId: 'loc-1',
+    status: 'CHECKED_IN',
+    connectivity: 'ONLINE',
+    geofence: 'IN',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 0),
+    lastSyncAt: isoDaysAgo(0, 2),
+    checkedInAt: isoDaysAgo(0, 2),
+    checkedOutAt: null,
+    responsesToday: 4,
+    responsesInGeofence: 4,
+    responsesOutGeofence: 0,
+  },
+  {
+    projectId: 'prj-2',
+    agentId: 'agt-11',
+    activeLocationId: null,
+    status: 'NOT_CHECKED_IN',
+    connectivity: 'OFFLINE',
+    geofence: 'UNKNOWN',
+    surveyReady: false,
+    lastSeenAt: isoDaysAgo(0, 6),
+    lastSyncAt: isoDaysAgo(1),
+    checkedInAt: null,
+    checkedOutAt: null,
+    responsesToday: 0,
+    responsesInGeofence: 0,
+    responsesOutGeofence: 0,
+  },
+  {
+    projectId: 'prj-2',
+    agentId: 'agt-2',
+    activeLocationId: 'loc-2',
+    status: 'COLLECTING',
+    connectivity: 'ONLINE',
+    geofence: 'OUT',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 0),
+    lastSyncAt: isoDaysAgo(0, 1),
+    checkedInAt: isoDaysAgo(0, 4),
+    checkedOutAt: null,
+    responsesToday: 7,
+    responsesInGeofence: 3,
+    responsesOutGeofence: 4,
+  },
+  {
+    projectId: 'prj-2',
+    agentId: 'agt-9',
+    activeLocationId: null,
+    status: 'NOT_CHECKED_IN',
+    connectivity: 'OFFLINE',
+    geofence: 'UNKNOWN',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 8),
+    lastSyncAt: isoDaysAgo(2),
+    checkedInAt: null,
+    checkedOutAt: null,
+    responsesToday: 0,
+    responsesInGeofence: 0,
+    responsesOutGeofence: 0,
+  },
+  {
+    projectId: 'prj-3',
+    agentId: 'agt-1',
+    activeLocationId: 'loc-3',
+    status: 'COLLECTING',
+    connectivity: 'ONLINE',
+    geofence: 'IN',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 1),
+    lastSyncAt: isoDaysAgo(0, 2),
+    checkedInAt: isoDaysAgo(0, 5),
+    checkedOutAt: null,
+    responsesToday: 9,
+    responsesInGeofence: 8,
+    responsesOutGeofence: 1,
+  },
+  {
+    projectId: 'prj-3',
+    agentId: 'agt-2',
+    activeLocationId: 'loc-3',
+    status: 'CHECKED_IN',
+    connectivity: 'OFFLINE',
+    geofence: 'IN',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 3),
+    lastSyncAt: isoDaysAgo(0, 4),
+    checkedInAt: isoDaysAgo(0, 4),
+    checkedOutAt: null,
+    responsesToday: 2,
+    responsesInGeofence: 2,
+    responsesOutGeofence: 0,
+  },
+  {
+    projectId: 'prj-3',
+    agentId: 'agt-9',
+    activeLocationId: null,
+    status: 'NOT_CHECKED_IN',
+    connectivity: 'OFFLINE',
+    geofence: 'UNKNOWN',
+    surveyReady: false,
+    lastSeenAt: isoDaysAgo(1),
+    lastSyncAt: isoDaysAgo(1),
+    checkedInAt: null,
+    checkedOutAt: null,
+    responsesToday: 0,
+    responsesInGeofence: 0,
+    responsesOutGeofence: 0,
+  },
+  {
+    projectId: 'prj-3',
+    agentId: 'agt-8',
+    activeLocationId: null,
+    status: 'NOT_CHECKED_IN',
+    connectivity: 'ONLINE',
+    geofence: 'UNKNOWN',
+    surveyReady: true,
+    lastSeenAt: isoDaysAgo(0, 1),
+    lastSyncAt: isoDaysAgo(0, 5),
+    checkedInAt: null,
+    checkedOutAt: null,
+    responsesToday: 0,
+    responsesInGeofence: 0,
+    responsesOutGeofence: 0,
+  },
+];
+
 function pushActivity(
   map: Record<string, AgentActivity[]>,
   agentId: string,
@@ -878,7 +1061,40 @@ function buildInitialState(): FieldRangerMockState {
     disputes: DISPUTES,
     quotas: QUOTAS,
     fieldAgentResponses: FIELD_AGENT_RESPONSES,
+    fielding: FIELDING.map((row) => ({ ...row })),
   };
+}
+
+function emptyFielding(projectId: string, agentId: string): ProjectAgentFielding {
+  return {
+    projectId,
+    agentId,
+    activeLocationId: null,
+    status: 'NOT_CHECKED_IN',
+    connectivity: 'OFFLINE',
+    geofence: 'UNKNOWN',
+    surveyReady: false,
+    lastSeenAt: null,
+    lastSyncAt: null,
+    checkedInAt: null,
+    checkedOutAt: null,
+    responsesToday: 0,
+    responsesInGeofence: 0,
+    responsesOutGeofence: 0,
+  };
+}
+
+function ensureFieldingRow(
+  draft: FieldRangerMockState,
+  projectId: string,
+  agentId: string,
+): ProjectAgentFielding {
+  let row = draft.fielding.find((f) => f.projectId === projectId && f.agentId === agentId);
+  if (!row) {
+    row = emptyFielding(projectId, agentId);
+    draft.fielding.push(row);
+  }
+  return row;
 }
 
 let state: FieldRangerMockState = buildInitialState();
@@ -912,6 +1128,7 @@ export function mutate(recipe: (draft: FieldRangerMockState) => void): void {
     qcChecks: [...state.qcChecks],
     disputes: [...state.disputes],
     fieldAgentResponses: [...state.fieldAgentResponses],
+    fielding: state.fielding.map((row) => ({ ...row })),
     quotas: { ...state.quotas, quotas: [...state.quotas.quotas] },
     currentUser: { ...state.currentUser },
   };
@@ -1037,6 +1254,14 @@ export function archiveLocation(locationId: string): void {
     loc.isArchived = true;
     draft.projects.forEach((project) => {
       project.locationIds = project.locationIds.filter((id) => id !== locationId);
+      Object.keys(project.agentLocationMap ?? {}).forEach((agentId) => {
+        project.agentLocationMap[agentId] = (project.agentLocationMap[agentId] ?? []).filter(
+          (id) => id !== locationId,
+        );
+      });
+    });
+    draft.fielding.forEach((row) => {
+      if (row.activeLocationId === locationId) row.activeLocationId = null;
     });
   });
 }
@@ -1121,89 +1346,6 @@ export function clearWizardDraft(): void {
   window.localStorage.removeItem(CREATE_PROJECT_STORAGE_KEY);
 }
 
-export const MOCK_SURVEYS: MockSurveyOption[] = [
-  {
-    id: 'qp-srv-suggestion',
-    name: 'QuestionPro : Suggestion Box',
-    status: 'Published',
-    createdOn: 'Nov 19 2026',
-    completedResponses: 42,
-    questionCount: 3,
-    estimatedMinutes: 4,
-    folder: 'my-surveys',
-  },
-  {
-    id: 'qp-srv-customer',
-    name: 'QuestionPro : Customer Interest',
-    status: 'Draft',
-    createdOn: 'Nov 19 2026',
-    completedResponses: 0,
-    questionCount: 8,
-    estimatedMinutes: 7,
-    folder: 'my-surveys',
-  },
-  {
-    id: 'qp-srv-event',
-    name: 'QuestionPro : Basic Event Planning',
-    status: 'Published',
-    createdOn: 'Nov 19 2026',
-    completedResponses: 18,
-    questionCount: 12,
-    estimatedMinutes: 9,
-    folder: 'my-surveys',
-  },
-  {
-    id: 'qp-srv-audience',
-    name: 'QuestionPro : Understanding Your Audience',
-    status: 'Published',
-    createdOn: 'Nov 19 2026',
-    completedResponses: 65,
-    questionCount: 15,
-    estimatedMinutes: 11,
-    folder: 'my-surveys',
-  },
-  {
-    id: 'qp-srv-nps',
-    name: 'QuestionPro : NPS Follow-up Pulse',
-    status: 'Published',
-    createdOn: 'Nov 12 2026',
-    completedResponses: 120,
-    questionCount: 6,
-    estimatedMinutes: 5,
-    folder: 'my-surveys',
-  },
-  {
-    id: 'qp-srv-retail',
-    name: 'QuestionPro : Retail Intercept Screener',
-    status: 'Published',
-    createdOn: 'Nov 05 2026',
-    completedResponses: 88,
-    questionCount: 10,
-    estimatedMinutes: 8,
-    folder: 'my-surveys',
-  },
-  {
-    id: 'qp-srv-temp-1',
-    name: 'Temporary : Field Pilot Draft',
-    status: 'Draft',
-    createdOn: 'Nov 18 2026',
-    completedResponses: 0,
-    questionCount: 4,
-    estimatedMinutes: 3,
-    folder: 'temporary',
-  },
-  {
-    id: 'qp-srv-temp-2',
-    name: 'Temporary : Camp Walkthrough',
-    status: 'Published',
-    createdOn: 'Nov 10 2026',
-    completedResponses: 9,
-    questionCount: 5,
-    estimatedMinutes: 4,
-    folder: 'temporary',
-  },
-];
-
 export function surveyNameById(surveyId: string | null): string | null {
   if (!surveyId) return null;
   return MOCK_SURVEYS.find((s) => s.id === surveyId)?.name ?? null;
@@ -1228,6 +1370,7 @@ export interface UpsertProjectFromWizardInput {
   surveyId: string | null;
   agentIds: string[];
   locationIds: string[];
+  agentLocationMap?: Record<string, string[]>;
   wizardContacts: WizardContactDraft[];
   auditConfig: AuditConfig;
   qcConfig: QcConfig;
@@ -1238,6 +1381,13 @@ export function upsertProjectFromWizard(input: UpsertProjectFromWizardInput): Pr
   const now = new Date().toISOString();
   const existing = state.projects.find((p) => p.id === input.id);
   const surveyName = surveyNameById(input.surveyId);
+  const agentLocationMap: Record<string, string[]> = {};
+  input.agentIds.forEach((agentId) => {
+    const locs = (input.agentLocationMap?.[agentId] ?? []).filter((id) =>
+      input.locationIds.includes(id),
+    );
+    agentLocationMap[agentId] = locs;
+  });
 
   const project: Project = {
     id: input.id,
@@ -1260,10 +1410,24 @@ export function upsertProjectFromWizard(input: UpsertProjectFromWizardInput): Pr
     agentIds: [...input.agentIds],
     qcReviewerIds: existing?.qcReviewerIds ? [...existing.qcReviewerIds] : [],
     locationIds: [...input.locationIds],
+    agentLocationMap,
     auditConfig: { ...input.auditConfig },
     qcConfig: { ...input.qcConfig },
     wizardStep: input.wizardStep,
   };
+
+  const defaultList =
+    input.basic.collectionMode === 'ASSIGNED' ? getDefaultContactListMeta() : null;
+  if (defaultList && input.wizardContacts.length > 0) {
+    ensureContactsOnDefaultList(
+      input.wizardContacts.map((contact) => ({
+        name: contact.name,
+        email: contact.email,
+        phone: contact.phone,
+      })),
+      'respondents',
+    );
+  }
 
   mutate((draft) => {
     const idx = draft.projects.findIndex((p) => p.id === input.id);
@@ -1278,7 +1442,12 @@ export function upsertProjectFromWizard(input: UpsertProjectFromWizardInput): Pr
       if (agent && !agent.projectIds.includes(input.id)) {
         agent.projectIds = [...agent.projectIds, input.id];
       }
+      ensureFieldingRow(draft, input.id, agentId);
     });
+
+    draft.fielding = draft.fielding.filter(
+      (row) => row.projectId !== input.id || input.agentIds.includes(row.agentId),
+    );
 
     if (input.basic.collectionMode === 'ASSIGNED') {
       draft.contacts = draft.contacts.filter((c) => c.projectId !== input.id);
@@ -1293,6 +1462,8 @@ export function upsertProjectFromWizard(input: UpsertProjectFromWizardInput): Pr
           waveName: null,
           status: 'NOT_STARTED',
           lastActivityAt: null,
+          listName: defaultList?.name ?? 'Default',
+          sourceListId: defaultList?.id ?? null,
         });
       });
     }
@@ -1389,11 +1560,16 @@ export function addAgentsToProject(projectId: string, agentIds: string[]): void 
     project.agentIds = [...merged];
     project.agentCount = project.agentIds.length;
     project.updatedAt = new Date().toISOString();
+    if (!project.agentLocationMap) project.agentLocationMap = {};
     agentIds.forEach((agentId) => {
       const agent = draft.agents.find((a) => a.id === agentId);
       if (agent && !agent.projectIds.includes(projectId)) {
         agent.projectIds = [...agent.projectIds, projectId];
       }
+      if (!(agentId in project.agentLocationMap)) {
+        project.agentLocationMap[agentId] = [];
+      }
+      ensureFieldingRow(draft, projectId, agentId);
     });
   });
 }
@@ -1404,13 +1580,183 @@ export function removeAgentFromProject(projectId: string, agentId: string): void
     if (!project) return;
     project.agentIds = project.agentIds.filter((id) => id !== agentId);
     project.agentCount = project.agentIds.length;
+    if (project.agentLocationMap) {
+      delete project.agentLocationMap[agentId];
+    }
     project.updatedAt = new Date().toISOString();
     const agent = draft.agents.find((a) => a.id === agentId);
     if (agent) {
       agent.projectIds = agent.projectIds.filter((id) => id !== projectId);
     }
+    draft.fielding = draft.fielding.filter(
+      (row) => !(row.projectId === projectId && row.agentId === agentId),
+    );
   });
 }
+
+/** Assign an agent to a location (adds location; keeps other assignments). */
+export function assignAgentToLocation(
+  projectId: string,
+  agentId: string,
+  locationId: string,
+): void {
+  mutate((draft) => {
+    const project = draft.projects.find((p) => p.id === projectId);
+    if (!project) return;
+    if (!project.agentIds.includes(agentId) || !project.locationIds.includes(locationId)) return;
+    if (!project.agentLocationMap) project.agentLocationMap = {};
+    const current = project.agentLocationMap[agentId] ?? [];
+    if (!current.includes(locationId)) {
+      project.agentLocationMap[agentId] = [...current, locationId];
+    }
+    project.updatedAt = new Date().toISOString();
+    ensureFieldingRow(draft, projectId, agentId);
+  });
+}
+
+/** Move agent to exactly one location (or unassign if locationId is null). */
+export function setAgentLocations(
+  projectId: string,
+  agentId: string,
+  locationIds: string[],
+): void {
+  mutate((draft) => {
+    const project = draft.projects.find((p) => p.id === projectId);
+    if (!project || !project.agentIds.includes(agentId)) return;
+    if (!project.agentLocationMap) project.agentLocationMap = {};
+    project.agentLocationMap[agentId] = locationIds.filter((id) =>
+      project.locationIds.includes(id),
+    );
+    project.updatedAt = new Date().toISOString();
+    const row = ensureFieldingRow(draft, projectId, agentId);
+    if (
+      row.activeLocationId &&
+      !project.agentLocationMap[agentId].includes(row.activeLocationId)
+    ) {
+      row.activeLocationId = project.agentLocationMap[agentId][0] ?? null;
+    }
+  });
+}
+
+export function deployAgentToLocation(
+  projectId: string,
+  agentId: string,
+  locationId: string,
+): void {
+  setAgentLocations(projectId, agentId, [locationId]);
+}
+
+export function addLocationToProject(projectId: string, locationId: string): void {
+  mutate((draft) => {
+    const project = draft.projects.find((p) => p.id === projectId);
+    if (!project) return;
+    if (!project.locationIds.includes(locationId)) {
+      project.locationIds = [...project.locationIds, locationId];
+      project.updatedAt = new Date().toISOString();
+    }
+  });
+}
+
+export function removeLocationFromProject(projectId: string, locationId: string): void {
+  mutate((draft) => {
+    const project = draft.projects.find((p) => p.id === projectId);
+    if (!project) return;
+    project.locationIds = project.locationIds.filter((id) => id !== locationId);
+    Object.keys(project.agentLocationMap ?? {}).forEach((agentId) => {
+      project.agentLocationMap[agentId] = (project.agentLocationMap[agentId] ?? []).filter(
+        (id) => id !== locationId,
+      );
+    });
+    draft.fielding.forEach((row) => {
+      if (row.projectId === projectId && row.activeLocationId === locationId) {
+        row.activeLocationId = null;
+      }
+    });
+    project.updatedAt = new Date().toISOString();
+  });
+}
+
+export function updateAgentFielding(
+  projectId: string,
+  agentId: string,
+  patch: Partial<
+    Pick<
+      ProjectAgentFielding,
+      | 'status'
+      | 'activeLocationId'
+      | 'connectivity'
+      | 'geofence'
+      | 'surveyReady'
+      | 'lastSeenAt'
+      | 'lastSyncAt'
+      | 'checkedInAt'
+      | 'checkedOutAt'
+      | 'responsesToday'
+      | 'responsesInGeofence'
+      | 'responsesOutGeofence'
+    >
+  >,
+): void {
+  mutate((draft) => {
+    const row = ensureFieldingRow(draft, projectId, agentId);
+    Object.assign(row, patch);
+  });
+}
+
+export function agentCheckIn(
+  projectId: string,
+  agentId: string,
+  locationId: string | null,
+): void {
+  const now = new Date().toISOString();
+  updateAgentFielding(projectId, agentId, {
+    status: 'CHECKED_IN',
+    activeLocationId: locationId,
+    connectivity: 'ONLINE',
+    geofence: locationId ? 'IN' : 'UNKNOWN',
+    surveyReady: true,
+    checkedInAt: now,
+    checkedOutAt: null,
+    lastSeenAt: now,
+  });
+}
+
+export function agentStartCollecting(projectId: string, agentId: string): void {
+  const now = new Date().toISOString();
+  updateAgentFielding(projectId, agentId, {
+    status: 'COLLECTING',
+    connectivity: 'ONLINE',
+    lastSeenAt: now,
+  });
+}
+
+export function agentCheckOut(projectId: string, agentId: string): void {
+  const now = new Date().toISOString();
+  updateAgentFielding(projectId, agentId, {
+    status: 'CHECKED_OUT',
+    checkedOutAt: now,
+    lastSeenAt: now,
+    lastSyncAt: now,
+  });
+}
+
+export function markAgentSurveyReady(
+  projectId: string,
+  agentId: string,
+  ready: boolean,
+): void {
+  updateAgentFielding(projectId, agentId, { surveyReady: ready });
+}
+
+export function simulateManagerCheckIn(
+  projectId: string,
+  agentId: string,
+  locationId: string,
+): void {
+  agentCheckIn(projectId, agentId, locationId);
+}
+
+export type { FieldingStatus };
 
 export function addContactsToProject(projectId: string, contacts: Contact[]): void {
   mutate((draft) => {
@@ -1457,6 +1803,77 @@ export function bulkAssignContacts(contactIds: string[], agentId: string | null)
       }
     });
   });
+}
+
+/** Round-robin assignment across the given field agents. */
+export function autoAssignContacts(contactIds: string[], agentIds: string[]): number {
+  if (agentIds.length === 0 || contactIds.length === 0) return 0;
+  let assigned = 0;
+  mutate((draft) => {
+    const targets = draft.contacts.filter((contact) => contactIds.includes(contact.id));
+    targets.forEach((contact, index) => {
+      contact.assignedAgentId = agentIds[index % agentIds.length];
+      assigned += 1;
+    });
+  });
+  return assigned;
+}
+
+export function importListContactsToProject(
+  projectId: string,
+  list: { id: string; name: string },
+  rows: Array<{ name: string; phone: string; email: string | null }>,
+  agentIdsForAssignment?: string[],
+): { added: number; skipped: number; addedContactIds: string[] } {
+  let added = 0;
+  let skipped = 0;
+  const addedContactIds: string[] = [];
+  mutate((draft) => {
+    const project = draft.projects.find((p) => p.id === projectId);
+    if (!project) return;
+
+    const existing = draft.contacts.filter((c) => c.projectId === projectId);
+    const seen = new Set(
+      existing.map((c) => `${(c.email ?? '').toLowerCase()}|${c.phone.replace(/\s+/g, '')}`),
+    );
+
+    let addedIndex = 0;
+    const assignmentAgentIds =
+      agentIdsForAssignment && agentIdsForAssignment.length > 0 ? agentIdsForAssignment : null;
+
+    rows.forEach((row) => {
+      const key = `${(row.email ?? '').toLowerCase()}|${row.phone.replace(/\s+/g, '')}`;
+      if (seen.has(key) && (row.email || row.phone)) {
+        skipped += 1;
+        return;
+      }
+      seen.add(key);
+      const newId = generateContactId();
+      draft.contacts.push({
+        id: newId,
+        projectId,
+        name: row.name,
+        phone: row.phone || '—',
+        email: row.email,
+        assignedAgentId:
+          assignmentAgentIds?.[addedIndex % assignmentAgentIds.length] ?? null,
+        waveName: null,
+        status: 'NOT_STARTED',
+        lastActivityAt: null,
+        listName: list.name,
+        sourceListId: list.id,
+      });
+      added += 1;
+      addedContactIds.push(newId);
+      addedIndex += 1;
+    });
+
+    if (project.collectionMode === 'ASSIGNED') {
+      project.respondentCount = draft.contacts.filter((c) => c.projectId === projectId).length;
+      project.updatedAt = new Date().toISOString();
+    }
+  });
+  return { added, skipped, addedContactIds };
 }
 
 export function updateQcCheck(

@@ -5,18 +5,14 @@ import { useNavigate } from 'react-router-dom';
 import type { IWuTableColumnDef } from '@npm-questionpro/wick-ui-lib';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
+import { AddToFieldTeamModal } from '@field-ranger/components/shared/AddToFieldTeamModal';
 import { AgentStatusBadge } from '@field-ranger/components/shared/AgentStatusBadge';
 import { ConfirmModal } from '@field-ranger/components/shared/ConfirmModal';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { PageContainer } from '@field-ranger/components/shared/PageContainer';
 import { SkeletonBar } from '@field-ranger/components/shared/SkeletonBar';
 import { useWickUILib } from '@/components/ui/useWickUILib';
-import {
-  addAgent,
-  deactivateAgent,
-  delay,
-  resendInvitation,
-} from '@field-ranger/data/mock-store';
+import { deactivateAgent, delay, resendInvitation } from '@field-ranger/data/mock-store';
 import { useMockStore } from '@field-ranger/hooks/useMockStore';
 import {
   AGENT_AVATAR_COLOR,
@@ -25,21 +21,11 @@ import {
   primaryAgentRole,
 } from '@field-ranger/lib/agentDisplay';
 import { formatRelativeTime } from '@field-ranger/lib/relativeTime';
-import type { Agent, AgentOrgRole, AgentStatus } from '@field-ranger/types/models';
+import type { Agent } from '@field-ranger/types/models';
 
 import styles from './AgentsDirectoryScreen.module.css';
 
-type StatusFilter = 'ALL' | AgentStatus;
 type ProjectFilterOption = { value: string; label: string };
-
-const STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
-  { id: 'ALL', label: 'Total agents' },
-  { id: 'ACTIVE', label: 'Active' },
-  { id: 'INVITED', label: 'Invited' },
-  { id: 'DEACTIVATED', label: 'Deactivated' },
-];
-
-type AddModalPhase = 'form' | 'syncing' | 'sync_failed' | 'sync_done';
 
 function formatProjectNames(names: string[]): { label: string; title: string } {
   if (names.length === 0) return { label: '—', title: '' };
@@ -59,19 +45,12 @@ export function AgentsDirectoryScreen() {
 
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [projectFilter, setProjectFilter] = useState<ProjectFilterOption>({
     value: 'ALL',
     label: 'All projects',
   });
   const [deactivateTarget, setDeactivateTarget] = useState<Agent | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [addPhase, setAddPhase] = useState<AddModalPhase>('form');
-  const [newName, setNewName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [newRole, setNewRole] = useState<AgentOrgRole>('FIELD_AGENT');
-  const [addBusy, setAddBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -91,20 +70,9 @@ export function AgentsDirectoryScreen() {
     [projects],
   );
 
-  const counts = useMemo(
-    () => ({
-      ALL: agents.length,
-      ACTIVE: agents.filter((a) => a.status === 'ACTIVE').length,
-      INVITED: agents.filter((a) => a.status === 'INVITED').length,
-      DEACTIVATED: agents.filter((a) => a.status === 'DEACTIVATED').length,
-    }),
-    [agents],
-  );
-
   const filteredAgents = useMemo(() => {
     const term = search.trim().toLowerCase();
     return agents.filter((agent) => {
-      if (statusFilter !== 'ALL' && agent.status !== statusFilter) return false;
       if (projectFilter.value !== 'ALL' && !agent.projectIds.includes(projectFilter.value)) {
         return false;
       }
@@ -112,7 +80,7 @@ export function AgentsDirectoryScreen() {
       const haystack = [agent.name, agent.email, agent.phone ?? ''].join(' ').toLowerCase();
       return haystack.includes(term);
     });
-  }, [agents, projectFilter.value, search, statusFilter]);
+  }, [agents, projectFilter.value, search]);
 
   const projectNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -127,34 +95,6 @@ export function AgentsDirectoryScreen() {
     [navigate],
   );
 
-  const resetAddModal = () => {
-    setNewName('');
-    setNewEmail('');
-    setNewPhone('');
-    setNewRole('FIELD_AGENT');
-    setAddPhase('form');
-    setAddBusy(false);
-  };
-
-  const submitNewAgent = async () => {
-    if (!newName.trim() || !newEmail.trim()) return;
-    setAddBusy(true);
-    setAddPhase('syncing');
-    await delay(600);
-    const qpSyncFailed = newEmail.toLowerCase().includes('fail');
-    addAgent(
-      {
-        name: newName,
-        email: newEmail,
-        phone: newPhone,
-        roles: [newRole],
-      },
-      qpSyncFailed,
-    );
-    setAddPhase(qpSyncFailed ? 'sync_failed' : 'sync_done');
-    setAddBusy(false);
-  };
-
   const columns = useMemo(() => {
     if (!wick) return [] as IWuTableColumnDef<Agent>[];
     const { WuChip } = wick;
@@ -163,7 +103,7 @@ export function AgentsDirectoryScreen() {
       {
         id: 'agent',
         accessorKey: 'name',
-        header: 'Agent',
+        header: 'Name',
         enableSorting: true,
         cellAlign: 'left' as const,
         headerAlign: 'left' as const,
@@ -328,70 +268,52 @@ export function AgentsDirectoryScreen() {
           <SkeletonBar height={28} width="120px" />
           <SkeletonSubtitle />
         </div>
-        <SkeletonBar height={88} />
         <SkeletonBar height={320} />
       </PageContainer>
     );
   }
 
-  const {
-    WuButton,
-    WuInput,
-    WuSelect,
-    WuTable,
-    WuModal,
-    WuModalHeader,
-    WuModalContent,
-    WuModalFooter,
-    WuModalClose,
-  } = wick;
+  const { WuButton, WuInput, WuSelect, WuTable } = wick;
 
   return (
     <PageContainer>
       <div className={styles.pageHeader}>
-        <div>
-          <h1 className={styles.pageTitle}>Agents</h1>
+        <div className={styles.pageHeaderText}>
+          <h1 className={styles.pageTitle}>Field Team</h1>
           <p className={styles.pageSubtitle}>
-            Organisation directory. Filter by status, then open an agent for details.
+            Manage field agents and QC reviewers. Open someone for details.
           </p>
         </div>
         <WuButton
           variant="primary"
-          onClick={() => {
-            resetAddModal();
-            setAddOpen(true);
-          }}
+          Icon={<span className="wm-add" aria-hidden />}
+          onClick={() => setAddOpen(true)}
         >
-          Add agent
+          Add
         </WuButton>
       </div>
 
-      <div className={styles.summaryRow}>
-        {STATUS_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            className={`${styles.summaryCard} ${
-              statusFilter === option.id ? styles.summaryCardActive : ''
-            }`}
-            onClick={() => setStatusFilter(option.id)}
-          >
-            <div className={styles.summaryValue}>{counts[option.id]}</div>
-            <div className={styles.summaryLabel}>{option.label}</div>
-          </button>
-        ))}
-      </div>
-
       <div className={styles.toolbar}>
-        <WuInput
-          className={styles.searchInput}
-          variant="outlined"
-          placeholder="Search name, email, phone"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          Icon={<span className="wm-search" aria-hidden />}
-          iconPosition="left"
-        />
+        <div className={styles.searchWrap}>
+          <WuInput
+            variant="outlined"
+            placeholder="Search by name, email, or phone..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            Icon={<span className="wm-search" aria-hidden />}
+            iconPosition="left"
+          />
+          {search ? (
+            <button
+              type="button"
+              className={styles.searchClear}
+              aria-label="Clear search"
+              onClick={() => setSearch('')}
+            >
+              <span className="wm-close" aria-hidden />
+            </button>
+          ) : null}
+        </div>
         <div className={styles.projectSelect}>
           <WuSelect
             data={projectOptions}
@@ -420,9 +342,7 @@ export function AgentsDirectoryScreen() {
           size="default"
           tableLayout="fixed"
           sort={{ enabled: true }}
-          NoDataContent={
-            <EmptyState title="No agents match these filters." />
-          }
+          NoDataContent={<EmptyState title="No team members match these filters." />}
         />
       </div>
 
@@ -443,108 +363,11 @@ export function AgentsDirectoryScreen() {
           if (!deactivateTarget) return;
           deactivateAgent(deactivateTarget.id);
           showToast({ message: 'Agent deactivated', variant: 'success' });
+          setDeactivateTarget(null);
         }}
       />
 
-      {addOpen ? (
-        <WuModal
-          open={addOpen}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAddOpen(false);
-              resetAddModal();
-            }
-          }}
-          variant="action"
-          size="sm"
-        >
-          <WuModalHeader>Add New Agent</WuModalHeader>
-          <WuModalContent>
-            {addPhase === 'form' ? (
-              <>
-                <p style={{ fontSize: 14, color: 'var(--fr-gray-600)', marginBottom: 16 }}>
-                  Add a field agent or a QC reviewer. We will create their QuestionPro subaccount,
-                  then email them how to sign in.
-                </p>
-                <div className={styles.modalField}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="Agent name"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                  />
-                </div>
-                <div className={styles.modalField}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="agent@example.com"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                  />
-                </div>
-                <div className={styles.modalField}>
-                  <WuInput
-                    variant="outlined"
-                    placeholder="555-0100"
-                    value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <span style={{ fontSize: 14, color: 'var(--fr-gray-700)' }}>Role</span>
-                  <div className={styles.modalRoles}>
-                    {(['FIELD_AGENT', 'QC_REVIEWER'] as AgentOrgRole[]).map((role) => (
-                      <button
-                        key={role}
-                        type="button"
-                        className={`${styles.roleToggle} ${
-                          newRole === role ? styles.roleToggleOn : ''
-                        }`}
-                        onClick={() => setNewRole(role)}
-                      >
-                        {AGENT_ROLE_LABEL[role]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : null}
-            {addPhase === 'syncing' ? (
-              <p className={styles.syncPending}>QP sync pending</p>
-            ) : null}
-            {addPhase === 'sync_failed' ? (
-              <p className={styles.syncFailed}>QP sync failed</p>
-            ) : null}
-            {addPhase === 'sync_done' ? (
-              <p className={styles.syncPending}>Subaccount created. Invitation email sent.</p>
-            ) : null}
-          </WuModalContent>
-          <WuModalFooter style={{ display: 'flex', gap: 8 }}>
-            {addPhase === 'form' ? (
-              <>
-                <WuModalClose variant="outline">Cancel</WuModalClose>
-                <WuButton
-                  variant="primary"
-                  disabled={addBusy || !newName.trim() || !newEmail.trim()}
-                  onClick={() => void submitNewAgent()}
-                >
-                  {addBusy ? 'Please wait...' : 'Add agent'}
-                </WuButton>
-              </>
-            ) : (
-              <WuButton
-                variant="primary"
-                onClick={() => {
-                  setAddOpen(false);
-                  resetAddModal();
-                }}
-              >
-                Done
-              </WuButton>
-            )}
-          </WuModalFooter>
-        </WuModal>
-      ) : null}
+      <AddToFieldTeamModal open={addOpen} onOpenChange={setAddOpen} />
     </PageContainer>
   );
 }

@@ -1,11 +1,9 @@
 .card {
-  background: #fff;
-  border: 1px solid var(--fr-gray-200);
-  border-radius: 12px;
   padding: 20px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
 
 .accent {

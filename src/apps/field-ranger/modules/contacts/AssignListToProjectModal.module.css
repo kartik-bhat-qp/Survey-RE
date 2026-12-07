@@ -1,0 +1,19 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #545e6b;
+}
+
+.empty {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #8b939e;
+}

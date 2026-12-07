@@ -24,6 +24,10 @@ const WuButton = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
   { ssr: false },
 );
+const WuTooltip = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuTooltip })),
+  { ssr: false },
+);
 const WuInput = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuInput })),
   { ssr: false },
@@ -63,7 +67,8 @@ const WuLabel = dynamic(
 
 const MANAGER_TABS: UnderlineTabItem[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'agents', label: 'Agents' },
+  { id: 'locations', label: 'Locations' },
+  { id: 'agents', label: 'Field Team' },
   { id: 'quality-control', label: 'Quality Control' },
   { id: 'disputes', label: 'Disputes' },
   { id: 'contacts', label: 'Contacts' },
@@ -304,10 +309,10 @@ export function ProjectLayout() {
         <div className={styles.headerLeft}>
           <div className={styles.titleRow}>
             <h1 className={styles.title}>{displayTitle}</h1>
-            <StatusBadge status={project.status} />
           </div>
           {displayDescription ? <p className={styles.description}>{displayDescription}</p> : null}
           <div className={styles.metaRow}>
+            <StatusBadge status={project.status} />
             <MetaPill>{studyTypeLabel(project.studyType)}</MetaPill>
             <MetaPill>{collectionModeLabel(project.collectionMode)}</MetaPill>
             {project.startDate || project.endDate ? (
@@ -338,12 +343,33 @@ export function ProjectLayout() {
         {isManager ? (
           <div className={styles.headerRight}>
             <div className={styles.actionRow}>
-              <WuButton variant="outlined" disabled={syncing} onClick={handleSync}>
-                {syncing ? 'Syncing...' : 'Sync Responses'}
-              </WuButton>
-              <WuButton variant="outlined" onClick={() => setEditOpen(true)}>
-                Edit Project
-              </WuButton>
+              <WuTooltip
+                Content={syncing ? 'Syncing…' : 'Sync Responses'}
+                position={{ side: 'bottom' }}
+              >
+                <WuButton
+                  variant="outlined"
+                  size="md"
+                  iconOnly
+                  shape="rounded"
+                  aria-label={syncing ? 'Syncing responses' : 'Sync Responses'}
+                  Icon={<span className="wm-sync" aria-hidden />}
+                  loading={syncing}
+                  disabled={syncing}
+                  onClick={handleSync}
+                />
+              </WuTooltip>
+              <WuTooltip Content="Edit Project" position={{ side: 'bottom' }}>
+                <WuButton
+                  variant="outlined"
+                  size="md"
+                  iconOnly
+                  shape="rounded"
+                  aria-label="Edit Project"
+                  Icon={<span className="wm-edit" aria-hidden />}
+                  onClick={() => setEditOpen(true)}
+                />
+              </WuTooltip>
               {project.status === 'PAUSED' ? (
                 <WuButton variant="outlined" onClick={resumeProject}>
                   Resume

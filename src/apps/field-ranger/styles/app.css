@@ -30,24 +30,25 @@ body.fr-app.fr-agent-profile-page .authenticated-app-shell {
   background: #fff;
 }
 
-body.fr-app .fr-page-container {
-  width: 100%;
-  max-width: var(--fr-page-max);
-  margin: 0 auto;
-  padding: var(--fr-page-pad);
-  box-sizing: border-box;
-}
-
-body.fr-app.fr-projects-page .fr-page-container {
+/*
+ * Shared page chrome — same as Projects:
+ * full-width content with 32px padding (no 1440px centered column).
+ */
+body.fr-app .fr-page-container,
+body.fr-app .fr-page-container--project-detail {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  height: 100%;
-  padding: 16px 24px 12px;
+  width: 100%;
   max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: var(--fr-page-pad);
+  box-sizing: border-box;
 }
 
+body.fr-app.fr-contacts-page .authenticated-app-shell main > div,
 body.fr-app.fr-projects-page .authenticated-app-shell main > div {
   display: flex;
   flex-direction: column;
@@ -55,6 +56,7 @@ body.fr-app.fr-projects-page .authenticated-app-shell main > div {
   overflow: hidden;
 }
 
+body.fr-app.fr-contacts-page .authenticated-app-shell main > div > *,
 body.fr-app.fr-projects-page .authenticated-app-shell main > div > * {
   flex: 1;
   min-height: 0;
@@ -62,20 +64,8 @@ body.fr-app.fr-projects-page .authenticated-app-shell main > div > * {
   flex-direction: column;
 }
 
-body.fr-app.fr-agent-profile-page .fr-page-container {
-  max-width: none;
-  width: 100%;
-  margin: 0;
-  padding: 20px 24px 16px;
-  box-sizing: border-box;
-}
-
 body.fr-app.fr-agent-profile-page .authenticated-app-shell main > div {
   overflow-x: hidden;
-}
-
-body.fr-app .fr-page-container--project-detail {
-  padding: 32px 32px 16px;
 }
 
 body.fr-app .fr-skeleton-pulse {
