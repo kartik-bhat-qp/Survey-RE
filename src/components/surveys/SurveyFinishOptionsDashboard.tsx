@@ -28,7 +28,9 @@ import {
   type RewardInventoryEntry,
 } from '@/data/mock-reward-orders';
 import {
+  AUTOMATIC_REDIRECT_CRITERIA_SETS_HELP,
   buildSpotlightCompareOptions,
+  DEFAULT_AUTOMATIC_REDIRECT_SET_ID,
   DEFAULT_PANEL_REDIRECT_SET_ID,
   DEFAULT_PANEL_REDIRECTS,
   DEFAULT_QUOTA_OVERLIMIT_MESSAGE,
@@ -71,6 +73,7 @@ import {
   THANK_YOU_MESSAGE_HELP,
   type RewardSelectOption,
   type SpotlightCompareOption,
+  type AutomaticRedirectCriteriaSet,
   type PanelIntegrationCriteriaSet,
   type PanelIntegrationRedirects,
   type SurveyFinishOptions,
@@ -79,7 +82,7 @@ import {
 } from '@/data/mock-survey-finish-options';
 import styles from './SurveyFinishOptionsDashboard.module.css';
 
-type CriteriaModalMode = 'spotlight' | 'thank-you' | 'panel-integration' | null;
+type CriteriaModalMode = 'spotlight' | 'thank-you' | 'panel-integration' | 'automatic-redirect' | null;
 
 const WuSelect = dynamic(
   () =>
@@ -594,7 +597,39 @@ export function SurveyFinishOptionsDashboard({
   const selectedPanelRedirectSet =
     panelRedirectSetOptions.find((option) => option.value === options.activePanelRedirectSetId) ??
     panelRedirectSetOptions[0];
-  const previewCriteriaSet = isPanelIntegration ? activePanelCriteriaSet : activeCriteriaSet;
+  const isAutomaticRedirect = options.finishType === 'automatic-redirect';
+  const activeAutomaticRedirectSet = useMemo(
+    () =>
+      options.automaticRedirectCriteriaSets.find(
+        (set) => set.id === options.activeAutomaticRedirectSetId
+      ) ?? null,
+    [options.activeAutomaticRedirectSetId, options.automaticRedirectCriteriaSets]
+  );
+  const editingDefaultAutomaticRedirect =
+    !isAutomaticRedirect ||
+    options.activeAutomaticRedirectSetId === DEFAULT_AUTOMATIC_REDIRECT_SET_ID;
+  const activeAutomaticRedirectAddress = editingDefaultAutomaticRedirect
+    ? options.redirectWebsiteAddress
+    : (activeAutomaticRedirectSet?.websiteAddress ?? options.redirectWebsiteAddress);
+  const automaticRedirectSetOptions = useMemo(
+    () => [
+      { value: DEFAULT_AUTOMATIC_REDIRECT_SET_ID, label: 'Default redirect' },
+      ...options.automaticRedirectCriteriaSets.map((set) => ({
+        value: set.id,
+        label: set.name,
+      })),
+    ],
+    [options.automaticRedirectCriteriaSets]
+  );
+  const selectedAutomaticRedirectSet =
+    automaticRedirectSetOptions.find(
+      (option) => option.value === options.activeAutomaticRedirectSetId
+    ) ?? automaticRedirectSetOptions[0];
+  const previewCriteriaSet = isPanelIntegration
+    ? activePanelCriteriaSet
+    : isAutomaticRedirect
+      ? activeAutomaticRedirectSet
+      : activeCriteriaSet;
   const [inventoryRaw, setInventory] = usePersistedState<RewardInventoryEntry[]>(
     rewardInventoryStorageKey(surveyId),
     []
@@ -751,6 +786,33 @@ export function SurveyFinishOptionsDashboard({
     });
   }
 
+  function patchActiveAutomaticRedirect(value: string): void {
+    const websiteAddress = withUrlScheme(value);
+    if (editingDefaultAutomaticRedirect || !activeAutomaticRedirectSet) {
+      patchOptions({ redirectWebsiteAddress: websiteAddress });
+      return;
+    }
+    patchOptions({
+      automaticRedirectCriteriaSets: options.automaticRedirectCriteriaSets.map((set) =>
+        set.id === activeAutomaticRedirectSet.id ? { ...set, websiteAddress } : set
+      ),
+    });
+  }
+
+  function removeActiveAutomaticRedirectSet(): void {
+    if (!activeAutomaticRedirectSet) return;
+    patchOptions({
+      automaticRedirectCriteriaSets: options.automaticRedirectCriteriaSets.filter(
+        (set) => set.id !== activeAutomaticRedirectSet.id
+      ),
+      activeAutomaticRedirectSetId: DEFAULT_AUTOMATIC_REDIRECT_SET_ID,
+    });
+    showToast({
+      message: `Redirect set "${activeAutomaticRedirectSet.name}" removed`,
+      variant: 'success',
+    });
+  }
+
   function removeActivePanelCriteriaSet(): void {
     if (!activePanelCriteriaSet) return;
     const nextSets = options.panelCriteriaSets.filter(
@@ -782,6 +844,22 @@ export function SurveyFinishOptionsDashboard({
       });
       setCriteriaModalMode(null);
       showToast({ message: `Message set "${name}" added`, variant: 'success' });
+      return;
+    }
+
+    if (criteriaModalMode === 'automatic-redirect') {
+      const set: AutomaticRedirectCriteriaSet = {
+        id: `redirect-custom-${Date.now()}`,
+        name,
+        criteriaSummary: summary || name,
+        websiteAddress: options.redirectWebsiteAddress,
+      };
+      patchOptions({
+        automaticRedirectCriteriaSets: [...options.automaticRedirectCriteriaSets, set],
+        activeAutomaticRedirectSetId: set.id,
+      });
+      setCriteriaModalMode(null);
+      showToast({ message: `Redirect set "${name}" added`, variant: 'success' });
       return;
     }
 
@@ -840,7 +918,72 @@ export function SurveyFinishOptionsDashboard({
         </div>
 
         {options.finishType === 'automatic-redirect' ? (
-          <section className={styles.messageSection} aria-labelledby="website-address-label">
+          <section className={styles.panelRedirects} aria-labelledby="website-address-label">
+            <section className={styles.messageSetBar} aria-label="Automatic redirect sets">
+              <div className={styles.messageSetHeader}>
+                <span className={styles.messageLabel}>Redirect set</span>
+                <WuTooltip content={AUTOMATIC_REDIRECT_CRITERIA_SETS_HELP} position="top">
+                  <button
+                    type="button"
+                    className={styles.helpBtn}
+                    aria-label={AUTOMATIC_REDIRECT_CRITERIA_SETS_HELP}
+                  >
+                    <span className="wm-help" aria-hidden />
+                  </button>
+                </WuTooltip>
+              </div>
+              <div className={styles.messageSetRow}>
+                <div className={styles.messageSetSelectWrap}>
+                  <div className={styles.typeSelect}>
+                    <WuSelect
+                      data={automaticRedirectSetOptions}
+                      accessorKey={{ value: 'value', label: 'label' }}
+                      value={selectedAutomaticRedirectSet}
+                      onSelect={(item) => {
+                        const selected = item as { value: string } | null;
+                        if (!selected) return;
+                        patchOptions({ activeAutomaticRedirectSetId: selected.value });
+                      }}
+                      variant="outlined"
+                      aria-label="Automatic redirect set"
+                    />
+                  </div>
+                  {activeAutomaticRedirectSet ? (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.previewBtn}
+                        aria-label={`View criteria for ${activeAutomaticRedirectSet.name}`}
+                        onClick={() => setCriteriaPreviewOpen(true)}
+                      >
+                        <span className="wm-visibility" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.removeSetBtn}
+                        onClick={removeActiveAutomaticRedirectSet}
+                      >
+                        Remove set
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className={styles.createCriteriaBtn}
+                  onClick={() => setCriteriaModalMode('automatic-redirect')}
+                >
+                  <span className="wm-add" aria-hidden />
+                  <span className={styles.createCriteriaBtnLabel}>Add criteria-based set</span>
+                </button>
+              </div>
+              {!activeAutomaticRedirectSet ? (
+                <p className={styles.optionDescription}>
+                  The default website address is used when no criteria-based set matches the
+                  respondent.
+                </p>
+              ) : null}
+            </section>
             <label
               id="website-address-label"
               htmlFor="website-address"
@@ -852,10 +995,8 @@ export function SurveyFinishOptionsDashboard({
               id="website-address"
               variant="outlined"
               type="url"
-              value={withUrlScheme(options.redirectWebsiteAddress)}
-              onChange={(event) =>
-                patchOptions({ redirectWebsiteAddress: withUrlScheme(event.target.value) })
-              }
+              value={withUrlScheme(activeAutomaticRedirectAddress)}
+              onChange={(event) => patchActiveAutomaticRedirect(event.target.value)}
             />
           </section>
         ) : options.finishType === 'spotlight-report' ? (
@@ -1644,6 +1785,7 @@ export function SurveyFinishOptionsDashboard({
             Save Changes
           </WuButton>
         </div>
+        {options.finishType === 'rewards' ? (
         <section className={styles.inventory} aria-label="Reward inventory">
             {balances.length > 0 ? (
               <>
@@ -1846,6 +1988,7 @@ export function SurveyFinishOptionsDashboard({
               </wick.WuModal>
             ) : null}
         </section>
+        ) : null}
       </div>
 
       {criteriaModalMode ? (

@@ -44,6 +44,16 @@ export interface PanelIntegrationCriteriaSet {
 
 export const DEFAULT_PANEL_REDIRECT_SET_ID = 'default';
 
+/** Criteria-based automatic redirects. First matching set wins; otherwise the default address is used. */
+export interface AutomaticRedirectCriteriaSet {
+  id: string;
+  name: string;
+  criteriaSummary: string;
+  websiteAddress: string;
+}
+
+export const DEFAULT_AUTOMATIC_REDIRECT_SET_ID = 'default';
+
 export interface SurveyFinishOptions {
   finishType: SurveyFinishOptionType;
   thankYouMessage: string;
@@ -57,6 +67,9 @@ export interface SurveyFinishOptions {
   activePanelRedirectSetId: string;
   panelCriteriaSets: PanelIntegrationCriteriaSet[];
   redirectWebsiteAddress: string;
+  /** Active editor target for Automatic Redirect: default address or a criteria-based set. */
+  activeAutomaticRedirectSetId: string;
+  automaticRedirectCriteriaSets: AutomaticRedirectCriteriaSet[];
   spotlightCompareAgainst: string;
   spotlightCustomCriteria: SpotlightCustomCriteria[];
   reviewPrintEditResponse: boolean;
@@ -132,6 +145,11 @@ export const PANEL_INTEGRATION_HELP =
 
 export const PANEL_CRITERIA_SETS_HELP =
   'Use criteria-based redirect sets to send respondents to different panel redirect URLs when they match conditions such as panel source, country, or gender. The first matching set is used; everyone else uses the default redirects.';
+
+export const AUTOMATIC_REDIRECT_CRITERIA_SETS_HELP =
+  'Use criteria-based redirect sets to send respondents to different website addresses when they match conditions such as gender and country. The first matching set is used; everyone else uses the default website address.';
+
+export const DEFAULT_AUTOMATIC_REDIRECT_CRITERIA_SETS: AutomaticRedirectCriteriaSet[] = [];
 
 export const DEFAULT_PANEL_CRITERIA_SETS: PanelIntegrationCriteriaSet[] = [];
 
@@ -309,6 +327,8 @@ export const DEFAULT_SURVEY_FINISH_OPTIONS: SurveyFinishOptions = {
   activePanelRedirectSetId: DEFAULT_PANEL_REDIRECT_SET_ID,
   panelCriteriaSets: DEFAULT_PANEL_CRITERIA_SETS,
   redirectWebsiteAddress: DEFAULT_REDIRECT_WEBSITE_ADDRESS,
+  activeAutomaticRedirectSetId: DEFAULT_AUTOMATIC_REDIRECT_SET_ID,
+  automaticRedirectCriteriaSets: DEFAULT_AUTOMATIC_REDIRECT_CRITERIA_SETS,
   spotlightCompareAgainst: SPOTLIGHT_OVERALL_RESULTS_VALUE,
   spotlightCustomCriteria: [],
   reviewPrintEditResponse: false,
@@ -378,6 +398,34 @@ function normalizePanelRedirects(value: unknown): PanelIntegrationRedirects {
   };
 }
 
+function normalizeAutomaticRedirectCriteriaSets(
+  value: unknown
+): AutomaticRedirectCriteriaSet[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const candidate = entry as Partial<AutomaticRedirectCriteriaSet>;
+    if (typeof candidate.id !== 'string' || typeof candidate.name !== 'string') return [];
+    const id = candidate.id.trim();
+    const name = candidate.name.trim();
+    if (!id || !name) return [];
+    return [
+      {
+        id,
+        name,
+        criteriaSummary:
+          typeof candidate.criteriaSummary === 'string' && candidate.criteriaSummary.trim()
+            ? candidate.criteriaSummary.trim()
+            : name,
+        websiteAddress:
+          typeof candidate.websiteAddress === 'string'
+            ? candidate.websiteAddress
+            : DEFAULT_REDIRECT_WEBSITE_ADDRESS,
+      },
+    ];
+  });
+}
+
 function normalizePanelCriteriaSets(value: unknown): PanelIntegrationCriteriaSet[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
@@ -425,6 +473,15 @@ export function normalizeSurveyFinishOptions(
     panelCriteriaSets.some((set) => set.id === parsed.activePanelRedirectSetId)
       ? (parsed.activePanelRedirectSetId as string)
       : fallback.activePanelRedirectSetId;
+  const automaticRedirectCriteriaSets =
+    parsed.automaticRedirectCriteriaSets === undefined
+      ? fallback.automaticRedirectCriteriaSets
+      : normalizeAutomaticRedirectCriteriaSets(parsed.automaticRedirectCriteriaSets);
+  const activeAutomaticRedirectSetId =
+    parsed.activeAutomaticRedirectSetId === DEFAULT_AUTOMATIC_REDIRECT_SET_ID ||
+    automaticRedirectCriteriaSets.some((set) => set.id === parsed.activeAutomaticRedirectSetId)
+      ? (parsed.activeAutomaticRedirectSetId as string)
+      : fallback.activeAutomaticRedirectSetId;
   const compareOptions = buildSpotlightCompareOptions(spotlightCustomCriteria);
   return {
     finishType: FINISH_OPTION_TYPE_OPTIONS.some((option) => option.value === parsed.finishType)
@@ -443,6 +500,8 @@ export function normalizeSurveyFinishOptions(
       typeof parsed.redirectWebsiteAddress === 'string'
         ? parsed.redirectWebsiteAddress
         : fallback.redirectWebsiteAddress,
+    activeAutomaticRedirectSetId,
+    automaticRedirectCriteriaSets,
     spotlightCompareAgainst: compareOptions.some(
       (option) => option.value === parsed.spotlightCompareAgainst
     )
