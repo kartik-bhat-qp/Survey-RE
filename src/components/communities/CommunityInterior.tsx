@@ -136,7 +136,11 @@ export function CommunityInterior({ community }: { community: CommunityListItem 
           <CommunityMembers key={community.id} community={community} />
         ) : null}
         {area === 'community' && section === 'profile' ? (
-          <CommunityProfile key={community.id} communityName={community.name} />
+          <CommunityProfile
+            key={community.id}
+            communityId={community.id}
+            communityName={community.name}
+          />
         ) : null}
         {area === 'community' &&
         section !== 'dashboard' &&

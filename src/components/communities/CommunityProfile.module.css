@@ -669,12 +669,24 @@
 }
 
 .fieldDialog {
-  border: 2px solid #2f7de1;
-  border-radius: 6px;
-  box-shadow: none;
+  box-sizing: border-box;
   font-family: 'Fira Sans', sans-serif;
+  max-width: 100%;
+  width: 100%;
+}
+
+.fieldDialog[role='dialog'] {
+  border: 2px solid #2f7de1;
+  border-radius: calc(0.88rem + 2px);
+  box-shadow: none;
   overflow: hidden;
-  width: min(46rem, calc(100vw - 2rem));
+}
+
+.fieldDialog:not([role='dialog']) {
+  border: none;
+  border-radius: 0.88rem;
+  box-shadow: none;
+  overflow: hidden;
 }
 
 .fieldHeader {

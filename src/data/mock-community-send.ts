@@ -1,3 +1,8 @@
+import {
+  communityProfileFilterOptions,
+  readCommunityProfileFields,
+} from '@/data/mock-community-profile';
+
 export type CommunitySendToolId =
   | 'send'
   | 'history'
@@ -80,6 +85,170 @@ export const COMMUNITY_FILTER_FIELDS: CommunitySendOption[] = [
   { value: 'city', label: 'City' },
   { value: 'country', label: 'Country' },
 ];
+
+/** System fields plus saved community profile fields (including derived DOB ranges). */
+export function getCommunityRecipientFilterFields(
+  communityId: string | number
+): CommunitySendOption[] {
+  const profileOptions = communityProfileFilterOptions(
+    readCommunityProfileFields(communityId)
+  );
+  const seen = new Set(
+    COMMUNITY_FILTER_FIELDS.map((field) => field.label.trim().toLowerCase())
+  );
+  const extras = profileOptions.filter((option) => {
+    const key = option.label.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...COMMUNITY_FILTER_FIELDS, ...extras];
+}
+
+export const COMMUNITY_FILTER_OPERATORS: CommunitySendOption[] = [
+  { value: 'equals', label: 'Equals' },
+  { value: 'not-equals', label: 'Not equals' },
+  { value: 'not-answered', label: 'Not answered' },
+];
+
+export const COMMUNITY_FILTER_VALUE_PLACEHOLDER: CommunitySendOption = {
+  value: '',
+  label: 'Select an option',
+};
+
+const COMMUNITY_SYSTEM_FILTER_VALUES: Record<string, CommunitySendOption[]> = {
+  'first-name': [
+    { value: 'priya', label: 'Priya' },
+    { value: 'james', label: 'James' },
+    { value: 'sofia', label: 'Sofia' },
+    { value: 'wei', label: 'Wei' },
+    { value: 'amelia', label: 'Amelia' },
+  ],
+  'last-name': [
+    { value: 'nair', label: 'Nair' },
+    { value: 'okonkwo', label: 'Okonkwo' },
+    { value: 'alvarez', label: 'Alvarez' },
+    { value: 'chen', label: 'Chen' },
+    { value: 'brooks', label: 'Brooks' },
+  ],
+  email: [
+    { value: 'priya.nair@example.com', label: 'priya.nair@example.com' },
+    { value: 'james.okonkwo@example.com', label: 'james.okonkwo@example.com' },
+    { value: 'sofia.alvarez@example.com', label: 'sofia.alvarez@example.com' },
+  ],
+  'points-balance': [
+    { value: '0-99', label: '0–99' },
+    { value: '100-499', label: '100–499' },
+    { value: '500-999', label: '500–999' },
+    { value: '1000-plus', label: '1,000+' },
+  ],
+  'member-status': [
+    { value: 'active', label: 'Active' },
+    { value: 'inactive', label: 'Inactive' },
+    { value: 'pending', label: 'Pending verification' },
+    { value: 'unsubscribed', label: 'Unsubscribed' },
+  ],
+  'last-login': [
+    { value: '7d', label: 'Last 7 days' },
+    { value: '30d', label: 'Last 30 days' },
+    { value: '90d', label: 'Last 90 days' },
+    { value: 'never', label: 'Never logged in' },
+  ],
+  'join-date': [
+    { value: '7d', label: 'Joined in last 7 days' },
+    { value: '30d', label: 'Joined in last 30 days' },
+    { value: '90d', label: 'Joined in last 90 days' },
+    { value: 'older', label: 'Joined more than 90 days ago' },
+  ],
+  city: [
+    { value: 'mumbai', label: 'Mumbai' },
+    { value: 'london', label: 'London' },
+    { value: 'new-york', label: 'New York' },
+    { value: 'toronto', label: 'Toronto' },
+    { value: 'sydney', label: 'Sydney' },
+  ],
+  country: [
+    { value: 'in', label: 'India' },
+    { value: 'gb', label: 'United Kingdom' },
+    { value: 'us', label: 'United States' },
+    { value: 'ca', label: 'Canada' },
+    { value: 'au', label: 'Australia' },
+  ],
+};
+
+/** True when the custom filter should use an "in between" date range (DOB / date profile fields). */
+export function isCommunityFilterDateField(
+  fieldValue: string,
+  communityId: string | number
+): boolean {
+  if (!fieldValue.startsWith('profile:')) return false;
+  const profileId = fieldValue.slice('profile:'.length);
+  const field = readCommunityProfileFields(communityId).find((item) => item.id === profileId);
+  if (!field) return false;
+  return /date|birthday/i.test(field.type);
+}
+
+export type CommunityDateFilterMode = 'date' | 'age';
+
+/** Birthday / DOB fields start on age; other date fields start on calendar dates. */
+export function defaultCommunityDateFilterMode(
+  fieldValue: string,
+  communityId: string | number
+): CommunityDateFilterMode {
+  if (!isCommunityFilterDateField(fieldValue, communityId)) return 'date';
+  const profileId = fieldValue.slice('profile:'.length);
+  const field = readCommunityProfileFields(communityId).find((item) => item.id === profileId);
+  if (!field) return 'date';
+  const label = `${field.label} ${field.title ?? ''}`.toLowerCase();
+  if (
+    field.type === 'Date/ Birthday' ||
+    /birthday|date of birth|\bdob\b/.test(label)
+  ) {
+    return 'age';
+  }
+  return 'date';
+}
+
+/** Value options for the custom filter row after a field is chosen. */
+export function getCommunityFilterValueOptions(
+  fieldValue: string,
+  communityId: string | number
+): CommunitySendOption[] {
+  if (!fieldValue) return [COMMUNITY_FILTER_VALUE_PLACEHOLDER];
+  if (isCommunityFilterDateField(fieldValue, communityId)) {
+    return [COMMUNITY_FILTER_VALUE_PLACEHOLDER];
+  }
+
+  if (fieldValue.startsWith('profile:')) {
+    const profileId = fieldValue.slice('profile:'.length);
+    const field = readCommunityProfileFields(communityId).find((item) => item.id === profileId);
+    if (field?.choices.length) {
+      return [
+        COMMUNITY_FILTER_VALUE_PLACEHOLDER,
+        ...field.choices.map((choice, index) => ({
+          value: `${profileId}-${index}`,
+          label: choice,
+        })),
+      ];
+    }
+    return [
+      COMMUNITY_FILTER_VALUE_PLACEHOLDER,
+      { value: 'has-value', label: 'Has a value' },
+      { value: 'empty', label: 'Is empty' },
+    ];
+  }
+
+  const system = COMMUNITY_SYSTEM_FILTER_VALUES[fieldValue];
+  if (system?.length) {
+    return [COMMUNITY_FILTER_VALUE_PLACEHOLDER, ...system];
+  }
+
+  return [
+    COMMUNITY_FILTER_VALUE_PLACEHOLDER,
+    { value: 'has-value', label: 'Has a value' },
+    { value: 'empty', label: 'Is empty' },
+  ];
+}
 
 export interface CommunityExistingFilter {
   id: string;

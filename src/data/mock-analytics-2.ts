@@ -1,6 +1,7 @@
 export type Analytics2ScreenId =
   | 'overview'
   | 'responses'
+  | 'dashboard'
   | 'crosstab'
   | 'crosstabDetail'
   | 'trend'
@@ -51,6 +52,7 @@ export const ANALYTICS_2_NAV: Analytics2NavSection[] = [
   {
     label: 'Reports',
     items: [
+      { id: 'dashboard', label: 'Dashboard', icon: 'wm-pie-chart' },
       { id: 'crosstab', label: 'Cross-Tabulation', icon: 'wm-table-chart' },
       { id: 'trend', label: 'Trend Analysis', icon: 'wm-show-chart' },
       { id: 'comparison', label: 'Survey Comparison', icon: 'wm-compare-arrows' },
@@ -104,6 +106,7 @@ export const ANALYTICS_2_NAV: Analytics2NavSection[] = [
 export const ANALYTICS_2_SCREEN_LABELS: Record<Analytics2ScreenId, string> = {
   overview: 'Overview',
   responses: 'Responses',
+  dashboard: 'Dashboard',
   crosstab: 'Cross-Tabulation',
   crosstabDetail: 'Cross-Tabulation',
   trend: 'Trend Analysis',
@@ -195,6 +198,189 @@ export const ANALYTICS_2_DROPOUT_ROWS = [
 export const ANALYTICS_2_CROSSTAB_REPORTS = [
   { id: 'ct-1', name: 'Demo survey 2026 — Sample Crosstabulation Report', created: 'Aug 14, 2026 · Today' },
 ];
+
+/** Shared-style analytics dashboard report (prototype of questionpro.com/t/… links). */
+export interface Analytics2DashboardStat {
+  value: string;
+  label: string;
+}
+
+export interface Analytics2DashboardCountry {
+  code: string;
+  name: string;
+  pct: number;
+}
+
+export interface Analytics2DashboardAnswer {
+  label: string;
+  count: number;
+  pct: number;
+}
+
+export interface Analytics2DashboardQuestion {
+  id: string;
+  title: string;
+  chart: 'bars' | 'empty';
+  answers: Analytics2DashboardAnswer[];
+  total: number;
+}
+
+export interface Analytics2DashboardPage {
+  id: number;
+  questions: Analytics2DashboardQuestion[];
+}
+
+export const ANALYTICS_2_DASHBOARD_REPORT = {
+  title: 'Phones research 2026 - Dashboard',
+  shareUrl: 'https://questionpro.com/t/7BuEkpZ98CA',
+  stats: [
+    { value: '2,344', label: 'Viewed' },
+    { value: '656', label: 'Total Responses' },
+    { value: '577', label: 'Completed' },
+    { value: '87.96%', label: 'Completion Rate' },
+    { value: '79', label: 'Dropouts' },
+    { value: '8 min', label: 'Average Time' },
+  ] satisfies Analytics2DashboardStat[],
+  countries: [
+    { code: 'IN', name: 'India', pct: 73.93 },
+    { code: 'IE', name: 'Ireland', pct: 11.43 },
+    { code: 'GB', name: 'United Kingdom', pct: 10.98 },
+    { code: 'US', name: 'United States', pct: 1.22 },
+    { code: 'BD', name: 'Bangladesh', pct: 0.76 },
+    { code: 'BR', name: 'Brazil', pct: 0.3 },
+    { code: 'AU', name: 'Australia', pct: 0.15 },
+    { code: 'CA', name: 'Canada', pct: 0.15 },
+    { code: 'DE', name: 'Germany', pct: 0.15 },
+    { code: 'EG', name: 'Egypt', pct: 0.15 },
+    { code: 'IT', name: 'Italy', pct: 0.15 },
+    { code: 'MX', name: 'Mexico', pct: 0.15 },
+    { code: 'NL', name: 'Netherlands', pct: 0.15 },
+    { code: 'SA', name: 'Saudi Arabia', pct: 0.15 },
+    { code: 'VN', name: 'Vietnam', pct: 0.15 },
+  ] satisfies Analytics2DashboardCountry[],
+  pages: [
+    {
+      id: 1,
+      questions: [
+        {
+          id: 'q29',
+          title: '[Q29] Question 29',
+          chart: 'empty',
+          answers: [
+            { label: 'Option 1', count: 0, pct: 0 },
+            { label: 'Option 2', count: 0, pct: 0 },
+          ],
+          total: 0,
+        },
+        {
+          id: 's1',
+          title: '[S1] What is your age?',
+          chart: 'bars',
+          answers: [
+            { label: 'Under 18', count: 9, pct: 1.38 },
+            { label: '18–24', count: 160, pct: 24.62 },
+            { label: '25–34', count: 219, pct: 33.69 },
+            { label: '35–44', count: 140, pct: 21.54 },
+            { label: '45–54', count: 52, pct: 8 },
+            { label: '55–64', count: 34, pct: 5.23 },
+            { label: '65+', count: 33, pct: 5.08 },
+            { label: 'Prefer not to say', count: 3, pct: 0.46 },
+          ],
+          total: 650,
+        },
+        {
+          id: 's2',
+          title: '[S2] Which country do you currently live in?',
+          chart: 'bars',
+          answers: [
+            { label: 'India', count: 473, pct: 74.14 },
+            { label: 'United States', count: 4, pct: 0.63 },
+            { label: 'United Kingdom', count: 74, pct: 11.6 },
+            { label: 'Canada', count: 1, pct: 0.16 },
+            { label: 'Australia', count: 1, pct: 0.16 },
+            { label: 'Other', count: 85, pct: 13.32 },
+          ],
+          total: 638,
+        },
+        {
+          id: 's3',
+          title: '[S3] Do you currently use a smartphone?',
+          chart: 'bars',
+          answers: [
+            { label: 'Yes', count: 633, pct: 99.22 },
+            { label: 'No', count: 5, pct: 0.78 },
+          ],
+          total: 638,
+        },
+        {
+          id: 's4',
+          title: '[S4] How involved are you in deciding which smartphone you personally use?',
+          chart: 'bars',
+          answers: [
+            { label: 'I make the decision myself', count: 551, pct: 87.32 },
+            { label: 'I share the decision with someone else', count: 63, pct: 9.98 },
+            {
+              label: 'Someone else mainly decides for me (Like a friend who is an expert)',
+              count: 17,
+              pct: 2.69,
+            },
+          ],
+          total: 631,
+        },
+      ],
+    },
+    {
+      id: 2,
+      questions: [
+        {
+          id: 's5',
+          title: '[S5] Which smartphone brand do you use most often?',
+          chart: 'bars',
+          answers: [
+            { label: 'Apple', count: 214, pct: 33.7 },
+            { label: 'Samsung', count: 198, pct: 31.18 },
+            { label: 'Xiaomi', count: 96, pct: 15.12 },
+            { label: 'OnePlus', count: 54, pct: 8.5 },
+            { label: 'Google', count: 41, pct: 6.46 },
+            { label: 'Other', count: 32, pct: 5.04 },
+          ],
+          total: 635,
+        },
+        {
+          id: 's6',
+          title: '[S6] How satisfied are you with your current smartphone?',
+          chart: 'bars',
+          answers: [
+            { label: 'Very satisfied', count: 248, pct: 39.3 },
+            { label: 'Somewhat satisfied', count: 221, pct: 35.02 },
+            { label: 'Neutral', count: 92, pct: 14.58 },
+            { label: 'Somewhat dissatisfied', count: 47, pct: 7.45 },
+            { label: 'Very dissatisfied', count: 23, pct: 3.65 },
+          ],
+          total: 631,
+        },
+      ],
+    },
+    {
+      id: 3,
+      questions: [
+        {
+          id: 's7',
+          title: '[S7] What matters most when choosing a smartphone?',
+          chart: 'bars',
+          answers: [
+            { label: 'Battery life', count: 188, pct: 29.7 },
+            { label: 'Camera quality', count: 164, pct: 25.91 },
+            { label: 'Price', count: 121, pct: 19.12 },
+            { label: 'Performance', count: 98, pct: 15.48 },
+            { label: 'Design', count: 62, pct: 9.79 },
+          ],
+          total: 633,
+        },
+      ],
+    },
+  ] satisfies Analytics2DashboardPage[],
+};
 
 export const ANALYTICS_2_CT_COL_LABELS = [
   'Under 18',

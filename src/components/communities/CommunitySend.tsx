@@ -16,6 +16,8 @@ import {
   COMMUNITY_EMAIL_TEMPLATES,
   COMMUNITY_EXISTING_FILTERS,
   COMMUNITY_FILTER_FIELDS,
+  COMMUNITY_FILTER_OPERATORS,
+  COMMUNITY_FILTER_VALUE_PLACEHOLDER,
   COMMUNITY_POINTS_TAGS,
   COMMUNITY_RECIPIENT_FILTER_TABS,
   COMMUNITY_REPLACEMENT_VARIABLES,
@@ -29,6 +31,11 @@ import {
   REMINDER_DEFAULT_RULES,
   REMINDER_EMAIL_BODY,
   REMINDER_SMS_BODY,
+  getCommunityFilterValueOptions,
+  getCommunityRecipientFilterFields,
+  defaultCommunityDateFilterMode,
+  isCommunityFilterDateField,
+  type CommunityDateFilterMode,
   type CommunityIncentivePoints,
   type CommunityIncentiveRule,
   type CommunityRecipientFilterTab,
@@ -55,6 +62,33 @@ const WuButton = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuButton })),
   { ssr: false }
 );
+const WuDatePicker = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuDatePicker })),
+  { ssr: false }
+);
+
+function parseFilterDate(value: string): Date | undefined {
+  if (!value) return undefined;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function formatFilterDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatFilterDateLabel(value: string): string {
+  const date = parseFilterDate(value);
+  if (!date) return value;
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 const DEFAULT_COMPOSE_TEMPLATE_OPTION: CommunitySendOption = {
   value: 'default-compose',
@@ -145,13 +179,58 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
   >({});
   const [multipleResponses, setMultipleResponses] = useState(false);
   const [recipientTab, setRecipientTab] = useState<CommunityRecipientFilterTab>('custom');
+  const filterFields = useMemo(
+    () => getCommunityRecipientFilterFields(community.id),
+    [community.id, step]
+  );
   const [filterField, setFilterField] = useState<CommunitySendOption>(COMMUNITY_FILTER_FIELDS[0]);
+  const [filterOperator, setFilterOperator] = useState<CommunitySendOption>(
+    COMMUNITY_FILTER_OPERATORS[0]
+  );
+  const [filterValues, setFilterValues] = useState<CommunitySendOption[]>([]);
   const [existingFilterId, setExistingFilterId] = useState(COMMUNITY_EXISTING_FILTERS[0].id);
   const [emailFilter, setEmailFilter] = useState(COMMUNITY_EMAIL_FILTERS[0]);
   const [viewRecipientsOpen, setViewRecipientsOpen] = useState(false);
+  const [filterStartDate, setFilterStartDate] = useState('');
+  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterRangeMode, setFilterRangeMode] = useState<CommunityDateFilterMode>('date');
+  const [filterAgeFrom, setFilterAgeFrom] = useState('');
+  const [filterAgeTo, setFilterAgeTo] = useState('');
   const [tagsMenuOpen, setTagsMenuOpen] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const tagsMenuRef = useRef<HTMLDivElement>(null);
+
+  const filterValueOptions = useMemo(
+    () => getCommunityFilterValueOptions(filterField.value, community.id),
+    [community.id, filterField.value]
+  );
+  const selectableFilterValues = useMemo(
+    () => filterValueOptions.filter((option) => option.value),
+    [filterValueOptions]
+  );
+  const showFilterCriteria = Boolean(filterField.value);
+  const isDateFilterField = useMemo(
+    () => isCommunityFilterDateField(filterField.value, community.id),
+    [community.id, filterField.value]
+  );
+  const valueSelectDisabled = filterOperator.value === 'not-answered';
+
+  useEffect(() => {
+    setFilterField((current) => {
+      const stillAvailable = filterFields.some((field) => field.value === current.value);
+      return stillAvailable ? current : filterFields[0] ?? COMMUNITY_FILTER_FIELDS[0];
+    });
+  }, [filterFields]);
+
+  useEffect(() => {
+    setFilterValues((current) => {
+      if (valueSelectDisabled) return [];
+      return current.filter((item) =>
+        filterValueOptions.some((option) => option.value === item.value)
+      );
+    });
+  }, [filterValueOptions, valueSelectDisabled]);
+
   const usedPointsTags = COMMUNITY_POINTS_TAGS.filter(
     ({ tag }) => emailBody.includes(tag) || smsBody.includes(tag)
   );
@@ -198,7 +277,20 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
                   ? 640
                   : 1198
           : filterField.value
-            ? Math.max(12, COMMUNITY_DEFAULT_VERIFIED_RECIPIENTS + filterField.value.length * 7)
+            ? Math.max(
+                8,
+                COMMUNITY_DEFAULT_VERIFIED_RECIPIENTS +
+                  filterField.value.length * 3 +
+                  (isDateFilterField
+                    ? filterRangeMode === 'age'
+                      ? (filterAgeFrom ? 6 : 0) + (filterAgeTo ? 6 : 0)
+                      : (filterStartDate ? 5 : 0) + (filterEndDate ? 5 : 0)
+                    : filterOperator.value === 'not-answered'
+                      ? 4
+                      : filterValues.length
+                        ? filterValues.reduce((sum, item) => sum + item.value.length, 0) * 2
+                        : 0)
+              )
             : COMMUNITY_DEFAULT_VERIFIED_RECIPIENTS;
   const recipientSummaryLabel = reminder
     ? filterField.value
@@ -209,7 +301,23 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
       : recipientTab === 'email'
         ? emailFilter.label
         : filterField.value
-          ? `Custom · ${filterField.label}`
+          ? isDateFilterField
+            ? filterRangeMode === 'age'
+              ? filterAgeFrom || filterAgeTo
+                ? `Custom · ${filterField.label} · age ${filterAgeFrom || '…'} to ${filterAgeTo || '…'}`
+                : `Custom · ${filterField.label} · age`
+              : filterStartDate || filterEndDate
+                ? `Custom · ${filterField.label} · in between ${
+                    filterStartDate ? formatFilterDateLabel(filterStartDate) : '…'
+                  } and ${filterEndDate ? formatFilterDateLabel(filterEndDate) : '…'}`
+                : `Custom · ${filterField.label}`
+            : filterOperator.value === 'not-answered'
+              ? `Custom · ${filterField.label} · Not answered`
+              : filterValues.length
+                ? `Custom · ${filterField.label} · ${filterOperator.label} · ${filterValues
+                    .map((item) => item.label)
+                    .join(', ')}`
+                : `Custom · ${filterField.label}`
           : 'Custom filter';
   const stepIndex = COMMUNITY_SEND_STEPS.findIndex((item) => item.id === step);
   const canContinue = survey !== null && subject.trim().length > 0;
@@ -250,7 +358,149 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
     setGroupTemplates({});
     setRecipientTab('custom');
     setFilterField(COMMUNITY_FILTER_FIELDS[0]);
+    setFilterOperator(COMMUNITY_FILTER_OPERATORS[0]);
+    setFilterValues([]);
+    setFilterStartDate('');
+    setFilterEndDate('');
+    setFilterRangeMode('date');
+    setFilterAgeFrom('');
+    setFilterAgeTo('');
     setEditorVersion((version) => version + 1);
+  }
+
+  function selectFilterField(selected: CommunitySendOption): void {
+    setFilterField(selected);
+    setFilterOperator(COMMUNITY_FILTER_OPERATORS[0]);
+    setFilterValues([]);
+    setFilterStartDate('');
+    setFilterEndDate('');
+    setFilterAgeFrom('');
+    setFilterAgeTo('');
+    setFilterRangeMode(defaultCommunityDateFilterMode(selected.value, community.id));
+  }
+
+  function setAgeBound(which: 'from' | 'to', raw: string): void {
+    const digits = raw.replace(/\D/g, '').slice(0, 3);
+    if (which === 'from') setFilterAgeFrom(digits);
+    else setFilterAgeTo(digits);
+  }
+
+  function renderFilterCriteriaExtras(): ReactNode {
+    if (!showFilterCriteria) return null;
+    if (isDateFilterField) {
+      return (
+        <div className={styles.criteriaDateRange}>
+          <div className={styles.rangeMode} role="group" aria-label="Filter by date or age">
+            <button
+              type="button"
+              className={filterRangeMode === 'date' ? styles.rangeModeActive : styles.rangeModeBtn}
+              aria-pressed={filterRangeMode === 'date'}
+              onClick={() => setFilterRangeMode('date')}
+            >
+              Date
+            </button>
+            <button
+              type="button"
+              className={filterRangeMode === 'age' ? styles.rangeModeActive : styles.rangeModeBtn}
+              aria-pressed={filterRangeMode === 'age'}
+              onClick={() => setFilterRangeMode('age')}
+            >
+              Age
+            </button>
+          </div>
+          {filterRangeMode === 'age' ? (
+            <>
+              <span className={styles.criteriaDateLabel}>from</span>
+              <input
+                className={styles.ageInput}
+                type="text"
+                inputMode="numeric"
+                value={filterAgeFrom}
+                placeholder="44"
+                aria-label={`${filterField.label} minimum age`}
+                onChange={(event) => setAgeBound('from', event.target.value)}
+              />
+              <span className={styles.criteriaDateLabel}>to</span>
+              <input
+                className={styles.ageInput}
+                type="text"
+                inputMode="numeric"
+                value={filterAgeTo}
+                placeholder="88"
+                aria-label={`${filterField.label} maximum age`}
+                onChange={(event) => setAgeBound('to', event.target.value)}
+              />
+            </>
+          ) : (
+            <>
+              <span className={styles.criteriaDateLabel}>in between</span>
+              <div className={styles.criteriaDateField}>
+                <WuDatePicker
+                  value={parseFilterDate(filterStartDate)}
+                  onChange={(date) => setFilterStartDate(date ? formatFilterDate(date) : '')}
+                  formatString="MM/dd/yyyy"
+                  placeholder="Start date"
+                  variant="outlined"
+                  aria-label={`${filterField.label} start date`}
+                />
+              </div>
+              <span className={styles.criteriaDateLabel}>and</span>
+              <div className={styles.criteriaDateField}>
+                <WuDatePicker
+                  value={parseFilterDate(filterEndDate)}
+                  onChange={(date) => setFilterEndDate(date ? formatFilterDate(date) : '')}
+                  formatString="MM/dd/yyyy"
+                  placeholder="End date"
+                  variant="outlined"
+                  aria-label={`${filterField.label} end date`}
+                />
+              </div>
+            </>
+          )}
+        </div>
+      );
+    }
+    return (
+      <>
+        <div className={styles.criteriaOperator}>
+          <WuSelect
+            data={COMMUNITY_FILTER_OPERATORS}
+            accessorKey={{ value: 'value', label: 'label' }}
+            value={filterOperator}
+            onSelect={(item) => {
+              const selected = item as CommunitySendOption | null;
+              if (selected) setFilterOperator(selected);
+            }}
+            aria-label="Filter operator"
+          />
+        </div>
+        <div className={styles.criteriaValue}>
+          <WuSelect
+            key={`${filterField.value}-${filterOperator.value}`}
+            multiple
+            data={selectableFilterValues}
+            accessorKey={{ value: 'value', label: 'label' }}
+            value={filterValues}
+            placeholder={COMMUNITY_FILTER_VALUE_PLACEHOLDER.label}
+            onSelect={(item) => {
+              if (valueSelectDisabled) return;
+              const selected = (Array.isArray(item) ? item : item ? [item] : []) as CommunitySendOption[];
+              const next = selected.filter((option) => option?.value);
+              queueMicrotask(() => {
+                setFilterValues((current) => {
+                  const same =
+                    current.length === next.length &&
+                    current.every((option, index) => option.value === next[index]?.value);
+                  return same ? current : next;
+                });
+              });
+            }}
+            aria-label="Filter value"
+            aria-disabled={valueSelectDisabled}
+          />
+        </div>
+      </>
+    );
   }
 
   function beginReminder(target: ReminderTarget): void {
@@ -273,6 +523,13 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
     setGroupTemplates({});
     setRecipientTab('custom');
     setFilterField(COMMUNITY_FILTER_FIELDS[0]);
+    setFilterOperator(COMMUNITY_FILTER_OPERATORS[0]);
+    setFilterValues([]);
+    setFilterStartDate('');
+    setFilterEndDate('');
+    setFilterRangeMode('date');
+    setFilterAgeFrom('');
+    setFilterAgeTo('');
     setMultipleResponses(false);
     setEditorVersion((version) => version + 1);
     setStep('compose');
@@ -830,17 +1087,20 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
                             : '.'}{' '}
                           Optionally narrow that list with an additional field.
                         </p>
-                        <div className={styles.criteriaField}>
-                          <WuSelect
-                            data={COMMUNITY_FILTER_FIELDS}
-                            accessorKey={{ value: 'value', label: 'label' }}
-                            value={filterField}
-                            onSelect={(item) => {
-                              const selected = item as CommunitySendOption | null;
-                              if (selected) setFilterField(selected);
-                            }}
-                            aria-label="Narrow not completed recipients"
-                          />
+                        <div className={styles.criteriaRow}>
+                          <div className={styles.criteriaSelect}>
+                            <WuSelect
+                              data={filterFields}
+                              accessorKey={{ value: 'value', label: 'label' }}
+                              value={filterField}
+                              onSelect={(item) => {
+                                const selected = item as CommunitySendOption | null;
+                                if (selected) selectFilterField(selected);
+                              }}
+                              aria-label="Narrow not completed recipients"
+                            />
+                          </div>
+                          {renderFilterCriteriaExtras()}
                         </div>
                       </>
                     ) : null}
@@ -848,17 +1108,20 @@ export function CommunitySend({ community, portal }: CommunitySendProps) {
                     {!reminder && recipientTab === 'custom' ? (
                       <>
                         <h3 className={styles.criteriaTitle}>Apply criteria to filter recipients</h3>
-                        <div className={styles.criteriaField}>
-                          <WuSelect
-                            data={COMMUNITY_FILTER_FIELDS}
-                            accessorKey={{ value: 'value', label: 'label' }}
-                            value={filterField}
-                            onSelect={(item) => {
-                              const selected = item as CommunitySendOption | null;
-                              if (selected) setFilterField(selected);
-                            }}
-                            aria-label="Select field"
-                          />
+                        <div className={styles.criteriaRow}>
+                          <div className={styles.criteriaSelect}>
+                            <WuSelect
+                              data={filterFields}
+                              accessorKey={{ value: 'value', label: 'label' }}
+                              value={filterField}
+                              onSelect={(item) => {
+                                const selected = item as CommunitySendOption | null;
+                                if (selected) selectFilterField(selected);
+                              }}
+                              aria-label="Select field"
+                            />
+                          </div>
+                          {renderFilterCriteriaExtras()}
                         </div>
                       </>
                     ) : null}

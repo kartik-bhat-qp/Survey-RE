@@ -14,12 +14,15 @@ import {
   MOCK_PROFILE_GROUPS,
   MOCK_PROFILING_SURVEYS,
   PROFILE_FIELD_TYPE_GROUPS,
+  cloneCommunityProfileFields,
+  communityProfileFieldsStorageKey,
   type CommunityProfileField,
   type DefaultSurvey,
   type ProfileFieldType,
   type ProfileGroup,
   type ProfilingSurvey,
 } from '@/data/mock-community-profile';
+import { usePersistedState } from '@/hooks/usePersistedState';
 import styles from './CommunityProfile.module.css';
 
 const WuTooltip = dynamic(
@@ -261,14 +264,23 @@ function nextId(prefix: string, ids: string[]): string {
   return `${prefix}-${max + 1}`;
 }
 
-export function CommunityProfile({ communityName }: { communityName: string }) {
+const DEFAULT_PROFILE_FIELDS = cloneCommunityProfileFields(MOCK_PROFILE_FIELDS);
+
+export function CommunityProfile({
+  communityId,
+  communityName,
+}: {
+  communityId: string | number;
+  communityName: string;
+}) {
   const { showToast } = useWuShowToast();
   const wick = useWickUILib();
   const [view, setView] = useState<ProfileView>('fields');
   const [showInPortal, setShowInPortal] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [fields, setFields] = useState<CommunityProfileField[]>(() =>
-    MOCK_PROFILE_FIELDS.map((field) => ({ ...field, choices: [...field.choices] })),
+  const [fields, setFields] = usePersistedState<CommunityProfileField[]>(
+    communityProfileFieldsStorageKey(communityId),
+    DEFAULT_PROFILE_FIELDS,
   );
   const [groups, setGroups] = useState<ProfileGroup[]>(() =>
     MOCK_PROFILE_GROUPS.map((group) => ({ ...group })),
@@ -1154,7 +1166,6 @@ function FieldModal({
       variant="action"
       size="md"
       maxWidth="46rem"
-      spotlight={false}
       className={styles.fieldDialog}
       onOpenChange={(open) => !open && onClose()}
     >
@@ -1414,7 +1425,6 @@ function AgeRangesModal({
       variant="action"
       size="md"
       maxWidth="40rem"
-      spotlight={false}
       className={styles.fieldDialog}
       onOpenChange={(open) => !open && onClose()}
     >

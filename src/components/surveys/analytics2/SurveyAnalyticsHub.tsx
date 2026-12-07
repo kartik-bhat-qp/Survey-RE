@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { AnalyticsDashboardReport } from '@/components/surveys/analytics2/AnalyticsDashboardReport';
 import { AnalyticsOverview } from '@/components/surveys/analytics2/AnalyticsOverview';
 import { AnalyticsRespondentIntegrity } from '@/components/surveys/analytics2/AnalyticsRespondentIntegrity';
 import {
@@ -51,10 +52,9 @@ export function SurveyAnalyticsHub({ detail }: SurveyAnalyticsHubProps) {
   const [navSearch, setNavSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(
-      ANALYTICS_2_NAV.filter((section) => section.label !== 'Insights').map((section) => [
-        section.label,
-        true,
-      ])
+      ANALYTICS_2_NAV.filter(
+        (section) => section.label !== 'Insights' && section.label !== 'Reports'
+      ).map((section) => [section.label, true])
     )
   );
   const [filterModalOpen, setFilterModalOpen] = useState(false);
@@ -106,6 +106,9 @@ export function SurveyAnalyticsHub({ detail }: SurveyAnalyticsHubProps) {
           <SurveyAnalyticsResponses />
         </div>
       );
+    }
+    if (screen === 'dashboard') {
+      return <AnalyticsDashboardReport onAction={toast} />;
     }
     if (screen === 'crosstab') {
       return <AnalyticsCrosstabList onOpen={() => go('crosstabDetail')} onAction={toast} />;

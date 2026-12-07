@@ -53,7 +53,7 @@
   flex-direction: column;
   gap: 0.75rem;
   margin: 0 auto;
-  max-width: 54rem;
+  max-width: 70.2rem;
   padding: 1.5rem 1.5rem 2.5rem;
 }
 
@@ -80,19 +80,21 @@
 
 .stepper {
   display: flex;
-  justify-content: center;
+  justify-content: stretch;
   list-style: none;
   margin: 0 0 0.5rem;
   padding: 0;
+  width: 100%;
 }
 
 .step {
   align-items: center;
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 0.5rem;
+  min-width: 0;
   position: relative;
-  width: 7.5rem;
 }
 
 .step + .step::before {
@@ -543,6 +545,108 @@
 
 .criteriaField {
   max-width: 16rem;
+}
+
+.criteriaRow {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.criteriaSelect {
+  flex: 1 1 11rem;
+  max-width: 16rem;
+  min-width: 10rem;
+}
+
+.criteriaOperator {
+  flex: 0 0 9.5rem;
+  max-width: 11rem;
+  min-width: 8.5rem;
+}
+
+.criteriaValue {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+  min-width: 12rem;
+}
+
+.criteriaDateRange {
+  align-items: center;
+  display: flex;
+  flex: 1 1 22rem;
+  flex-wrap: wrap;
+  gap: 0.65rem 0.75rem;
+  min-width: 0;
+}
+
+.criteriaDateLabel {
+  color: #475569;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.criteriaDateField {
+  flex: 1 1 10rem;
+  max-width: 12.5rem;
+  min-width: 9.5rem;
+}
+
+.rangeMode {
+  background: #f1f5f9;
+  border-radius: 6px;
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.rangeModeBtn,
+.rangeModeActive {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  height: 1.75rem;
+  padding: 0 0.7rem;
+}
+
+.rangeModeBtn:hover {
+  color: #1b87e6;
+}
+
+.rangeModeActive {
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  color: #1b87e6;
+}
+
+.ageInput {
+  background: #fff;
+  border: 1px solid #d5dde6;
+  border-radius: 6px;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.875rem;
+  height: 2rem;
+  outline: none;
+  padding: 0 0.6rem;
+  width: 4.5rem;
+}
+
+.ageInput:focus {
+  border-color: #1b87e6;
+  box-shadow: 0 0 0 3px rgb(27 135 230 / 12%);
+}
+
+.ageInput::placeholder {
+  color: #94a3b8;
 }
 
 .existingFilters {

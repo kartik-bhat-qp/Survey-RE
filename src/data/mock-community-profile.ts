@@ -216,3 +216,71 @@ export const MOCK_DEFAULT_SURVEYS: DefaultSurvey[] = [
   },
   { id: 'unassigned', name: 'Seasonal shopping diary', audience: '', status: 'Paused' },
 ];
+
+export function communityProfileFieldsStorageKey(communityId: string | number): string {
+  return `community-profile-fields-v1-${communityId}`;
+}
+
+export function cloneCommunityProfileFields(
+  fields: CommunityProfileField[] = MOCK_PROFILE_FIELDS
+): CommunityProfileField[] {
+  return fields.map((field) => ({
+    ...field,
+    choices: [...field.choices],
+    ageRangeEnds: field.ageRangeEnds ? [...field.ageRangeEnds] : undefined,
+    ageRangeSyncedEnds: field.ageRangeSyncedEnds ? [...field.ageRangeSyncedEnds] : undefined,
+  }));
+}
+
+function isProfileField(value: unknown): value is CommunityProfileField {
+  if (!value || typeof value !== 'object') return false;
+  const field = value as Partial<CommunityProfileField>;
+  return (
+    typeof field.id === 'string' &&
+    typeof field.label === 'string' &&
+    typeof field.type === 'string' &&
+    Array.isArray(field.choices)
+  );
+}
+
+/** Reads saved community profile fields, including derived age ranges from DOB. */
+export function readCommunityProfileFields(
+  communityId: string | number
+): CommunityProfileField[] {
+  if (typeof window === 'undefined') return cloneCommunityProfileFields();
+  try {
+    const raw = window.localStorage.getItem(
+      `survey-re:${communityProfileFieldsStorageKey(communityId)}`
+    );
+    if (raw === null || raw.trim() === '') return cloneCommunityProfileFields();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return cloneCommunityProfileFields();
+    const fields = parsed.filter(isProfileField).map((field) => ({
+      ...field,
+      choices: [...field.choices],
+      ageRangeEnds: field.ageRangeEnds ? [...field.ageRangeEnds] : undefined,
+      ageRangeSyncedEnds: field.ageRangeSyncedEnds
+        ? [...field.ageRangeSyncedEnds]
+        : undefined,
+    }));
+    return fields.length > 0 ? fields : cloneCommunityProfileFields();
+  } catch {
+    return cloneCommunityProfileFields();
+  }
+}
+
+export function communityProfileFilterLabel(field: CommunityProfileField): string {
+  const label = field.label.trim() || field.title?.trim() || field.id;
+  if (field.sourceFieldId) return `${label} (derived)`;
+  return label;
+}
+
+/** Profile fields available when filtering Send recipients. */
+export function communityProfileFilterOptions(
+  fields: CommunityProfileField[]
+): Array<{ value: string; label: string }> {
+  return fields.map((field) => ({
+    value: `profile:${field.id}`,
+    label: communityProfileFilterLabel(field),
+  }));
+}
