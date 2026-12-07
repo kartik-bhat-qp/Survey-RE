@@ -103,7 +103,7 @@ export function ProjectContactsTab() {
 
   const [orgLists, setOrgLists] = useState<ContactList[]>([]);
   const [listOption, setListOption] = useState<ListOption | null>(null);
-  const [listContacts, setListContacts] = useState<ListContact[]>([]);
+  const [listContactsData, setListContactsData] = useState<ListContact[]>([]);
   const [pickedListContactIds, setPickedListContactIds] = useState<string[]>([]);
   const [loadingList, setLoadingList] = useState(false);
 
@@ -159,14 +159,14 @@ export function ProjectContactsTab() {
 
   useEffect(() => {
     if (!fromListOpen || !listOption) {
-      setListContacts([]);
+      setListContactsData([]);
       setPickedListContactIds([]);
       return;
     }
     setLoadingList(true);
     void listContacts(listOption.value)
       .then((rows) => {
-        setListContacts(rows);
+        setListContactsData(rows);
         setPickedListContactIds(rows.map((row) => row.id));
       })
       .finally(() => setLoadingList(false));
@@ -351,7 +351,7 @@ export function ProjectContactsTab() {
     if (!listOption) return;
     const list = orgLists.find((item) => item.id === listOption.value);
     if (!list) return;
-    const rows = listContacts
+    const rows = listContactsData
       .filter((contact) => pickedListContactIds.includes(contact.id))
       .map((contact) => ({
         name: contact.name,
@@ -628,26 +628,26 @@ export function ProjectContactsTab() {
                   <span className={styles.modalCopy}>
                     {loadingList
                       ? 'Loading contacts…'
-                      : `${pickedListContactIds.length} of ${listContacts.length} selected`}
+                      : `${pickedListContactIds.length} of ${listContactsData.length} selected`}
                   </span>
                   <button
                     type="button"
                     className={styles.textBtn}
                     onClick={() =>
                       setPickedListContactIds(
-                        pickedListContactIds.length === listContacts.length
+                        pickedListContactIds.length === listContactsData.length
                           ? []
-                          : listContacts.map((c) => c.id),
+                          : listContactsData.map((c) => c.id),
                       )
                     }
                   >
-                    {pickedListContactIds.length === listContacts.length
+                    {pickedListContactIds.length === listContactsData.length
                       ? 'Clear all'
                       : 'Select all'}
                   </button>
                 </div>
                 <div className={styles.listPick}>
-                  {listContacts.map((contact) => {
+                  {listContactsData.map((contact) => {
                     const checked = pickedListContactIds.includes(contact.id);
                     return (
                       <label key={contact.id} className={styles.checkRow}>

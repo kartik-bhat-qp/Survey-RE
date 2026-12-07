@@ -65,11 +65,6 @@ export function ReviewersDirectoryScreen() {
   });
   const [deactivateTarget, setDeactivateTarget] = useState<Agent | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [addPhase, setAddPhase] = useState<AddModalPhase>('form');
-  const [newName, setNewName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [addBusy, setAddBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -173,33 +168,6 @@ export function ReviewersDirectoryScreen() {
     },
     [navigate],
   );
-
-  const resetAddModal = () => {
-    setNewName('');
-    setNewEmail('');
-    setNewPhone('');
-    setAddPhase('form');
-    setAddBusy(false);
-  };
-
-  const submitNewReviewer = async () => {
-    if (!newName.trim() || !newEmail.trim()) return;
-    setAddBusy(true);
-    setAddPhase('syncing');
-    await delay(600);
-    const qpSyncFailed = newEmail.toLowerCase().includes('fail');
-    addAgent(
-      {
-        name: newName,
-        email: newEmail,
-        phone: newPhone,
-        roles: ['QC_REVIEWER'],
-      },
-      qpSyncFailed,
-    );
-    setAddPhase(qpSyncFailed ? 'sync_failed' : 'sync_done');
-    setAddBusy(false);
-  };
 
   const columns = useMemo(
     () =>
@@ -364,8 +332,14 @@ export function ReviewersDirectoryScreen() {
                   onClick={(e) => {
                     e.stopPropagation();
                     setDeactivateTarget(agent);
-          <WuButton variant="primary" onClick={() => setAddOpen(true)}>
-            Add
+                  }}
+                >
+                  <span className="wm-block" aria-hidden />
+                </button>
+              </div>
+            );
+          },
+        },
       ] as IWuTableColumnDef<Agent>[],
     [
       assignmentMap,
@@ -390,13 +364,7 @@ export function ReviewersDirectoryScreen() {
         title="No reviewers yet"
         description="Add a QC reviewer so they can verify flagged responses across your projects."
         action={
-          <WuButton
-            variant="primary"
-            onClick={() => {
-              resetAddModal();
-              setAddOpen(true);
-            }}
-          >
+          <WuButton variant="primary" onClick={() => setAddOpen(true)}>
             Add reviewer
           </WuButton>
         }
@@ -404,9 +372,12 @@ export function ReviewersDirectoryScreen() {
     );
   }, [projectFilter.value, search, statusFilter]);
 
-          onClick={() => setAddOpen(true)}
-        >
-          Add
+  if (loading) {
+    return (
+      <PageContainer>
+        <div className={styles.skeletonHeader}>
+          <SkeletonBar height={28} width="160px" />
+          <div style={{ marginTop: 8 }}>
             <SkeletonBar height={16} width="420px" />
           </div>
         </div>
@@ -433,10 +404,7 @@ export function ReviewersDirectoryScreen() {
         <WuButton
           variant="primary"
           Icon={<span aria-hidden>+</span>}
-          onClick={() => {
-            resetAddModal();
-            setAddOpen(true);
-          }}
+          onClick={() => setAddOpen(true)}
         >
           Add reviewer
         </WuButton>
@@ -493,43 +461,44 @@ export function ReviewersDirectoryScreen() {
         </div>
       </div>
 
+      <div className={styles.tableWrap}>
+        <WuTable
+          data={filtered as unknown[]}
+          columns={columns as unknown as IWuTableColumnDef<unknown>[]}
+          variant="unstyled"
+          size="default"
+          tableLayout="fixed"
+          sort={{ enabled: true }}
+          NoDataContent={emptyState}
+        />
+      </div>
+
+      <ConfirmModal
+        open={deactivateTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeactivateTarget(null);
+        }}
+        title="Deactivate reviewer"
+        description={
+          deactivateTarget
+            ? `${deactivateTarget.name} will lose access to Field and be removed from project QC.`
+            : ''
+        }
+        confirmLabel="Deactivate"
+        destructive
+        onConfirm={() => {
+          if (!deactivateTarget) return;
+          deactivateAgent(deactivateTarget.id);
+          showToast({ message: 'Reviewer deactivated', variant: 'success' });
+          setDeactivateTarget(null);
+        }}
+      />
+
       <AddToFieldTeamModal
         open={addOpen}
         onOpenChange={setAddOpen}
         defaultRole="QC_REVIEWER"
       />
-              <p className={styles.syncFailed}>QP sync failed</p>
-            ) : null}
-            {addPhase === 'sync_done' ? (
-              <p className={styles.syncPending}>Subaccount created. Invitation email sent.</p>
-            ) : null}
-          </WuModalContent>
-          <WuModalFooter style={{ display: 'flex', gap: 8 }}>
-            {addPhase === 'form' ? (
-              <>
-                <WuModalClose variant="outline">Cancel</WuModalClose>
-                <WuButton
-                  variant="primary"
-                  disabled={addBusy || !newName.trim() || !newEmail.trim()}
-                  onClick={() => void submitNewReviewer()}
-                >
-                  {addBusy ? 'Please wait...' : 'Add reviewer'}
-                </WuButton>
-              </>
-            ) : (
-              <WuButton
-                variant="primary"
-                onClick={() => {
-                  setAddOpen(false);
-                  resetAddModal();
-                }}
-              >
-                Done
-              </WuButton>
-            )}
-          </WuModalFooter>
-        </WuModal>
-      ) : null}
     </PageContainer>
   );
 }
