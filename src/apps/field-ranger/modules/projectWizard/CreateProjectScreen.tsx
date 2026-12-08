@@ -875,16 +875,19 @@ export function CreateProjectScreen() {
     onChange: (point: AuditCapturePoint) => void,
     disabled = false,
   ) => (
-    <WuFormGroup Label={<WuLabel>Capture points</WuLabel>}>
-      <WuRadioGroup
-        id={groupName}
-        orientation="vertical"
-        disabled={disabled}
-        options={CAPTURE_POINT_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
-        value={value}
-        onChange={(next) => onChange(next as AuditCapturePoint)}
-      />
-    </WuFormGroup>
+    <WuFormGroup
+      Label={<WuLabel>Capture points</WuLabel>}
+      Input={
+        <WuRadioGroup
+          id={groupName}
+          orientation="vertical"
+          disabled={disabled}
+          options={CAPTURE_POINT_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+          value={value}
+          onChange={(next) => onChange(next as AuditCapturePoint)}
+        />
+      }
+    />
   );
 
   const reviewEdit = (stepId: WizardStepId) => (
@@ -1420,41 +1423,47 @@ export function CreateProjectScreen() {
                     auditDisabled || !auditConfig.recordAudio ? ` ${styles.auditSubDisabled}` : ''
                   }`}
                 >
-                  <WuFormGroup Label={<WuLabel>Start question</WuLabel>}>
-                    <WuSelect
-                      data={audioOptions}
-                      accessorKey={{ value: 'value', label: 'label' }}
-                      value={audioValue}
-                      variant="outlined"
-                      disabled={auditDisabled || !auditConfig.recordAudio}
-                      onSelect={(option) => {
-                        if (
-                          option &&
-                          !Array.isArray(option) &&
-                          typeof option === 'object' &&
-                          'value' in option
-                        ) {
+                  <WuFormGroup
+                    Label={<WuLabel>Start question</WuLabel>}
+                    Input={
+                      <WuSelect
+                        data={audioOptions}
+                        accessorKey={{ value: 'value', label: 'label' }}
+                        value={audioValue}
+                        variant="outlined"
+                        disabled={auditDisabled || !auditConfig.recordAudio}
+                        onSelect={(option) => {
+                          if (
+                            option &&
+                            !Array.isArray(option) &&
+                            typeof option === 'object' &&
+                            'value' in option
+                          ) {
+                            setAuditConfig((a) => ({
+                              ...a,
+                              audioStartQuestionId: (option as SelectOption).value,
+                            }));
+                          }
+                        }}
+                      />
+                    }
+                  />
+                  <WuFormGroup
+                    Label={<WuLabel>Duration</WuLabel>}
+                    Input={
+                      <WuInput
+                        variant="outlined"
+                        disabled={auditDisabled || !auditConfig.recordAudio}
+                        value={formatDuration(auditConfig.audioDurationSeconds)}
+                        onChange={(e) =>
                           setAuditConfig((a) => ({
                             ...a,
-                            audioStartQuestionId: (option as SelectOption).value,
-                          }));
+                            audioDurationSeconds: parseDuration(e.target.value),
+                          }))
                         }
-                      }}
-                    />
-                  </WuFormGroup>
-                  <WuFormGroup Label={<WuLabel>Duration</WuLabel>}>
-                    <WuInput
-                      variant="outlined"
-                      disabled={auditDisabled || !auditConfig.recordAudio}
-                      value={formatDuration(auditConfig.audioDurationSeconds)}
-                      onChange={(e) =>
-                        setAuditConfig((a) => ({
-                          ...a,
-                          audioDurationSeconds: parseDuration(e.target.value),
-                        }))
-                      }
-                    />
-                  </WuFormGroup>
+                      />
+                    }
+                  />
                   <WuSubtext size="sm" as="p" className={styles.previewLine}>
                     Records audio for the full duration of the interview window.
                   </WuSubtext>
