@@ -70,7 +70,7 @@ test('single-answer choices remain selectable and driver scores stay numeric', a
   source = source.replaceAll("'./mock-survey-questions'", JSON.stringify(questionModule));
   for (const name of ['advanced-heatmap', 'mock-text-ai-kpi-by-theme', 'mock-driver-analysis'])
     source = source.replaceAll(`'./${name}'`, JSON.stringify(new URL(`../src/data/${name}.ts`, import.meta.url).href));
-  const { driverCatalog, driverSurveyQuestions, driverDefaultScoring, preparedDriverData } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+  const { driverCatalog, driverSurveyQuestions, driverDefaultScoring, preparedDriverData, driverAnswerScore, driverScoreError } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
   const choices = driverCatalog(1);
   const questions = driverSurveyQuestions(1);
   for (const q of questions.filter(q => q.type === 'Single Select')) {
@@ -89,6 +89,23 @@ test('single-answer choices remain selectable and driver scores stay numeric', a
   assert.ok(prepared.rows.every(row=>row[1]>=1 && row[1]<=5));
   const legacy = preparedDriverData({...config,driverScoring:{[predictor.outcome.rowId]:driverDefaultScoring(predictor.outcome,'csat')}},scoring);
   assert.deepEqual(legacy.rows,prepared.rows);
+
+  const { rowId, answers } = predictor.outcome;
+  const reversed = Object.fromEntries(answers.map(answer => [answer.id, 6 - answer.score]));
+  const rescored = preparedDriverData({ ...config, driverOptionScores: { [rowId]: reversed } }, scoring);
+  assert.deepEqual(rescored.rows, prepared.rows.map(([y, x]) => [y, 6 - x]));
+  near(rescored.means[1], 6 - prepared.means[1]);
+  near(fitDriverModel(rescored.rows, 1).drivers[0].slope, -fitDriverModel(prepared.rows, 1).drivers[0].slope);
+  const changed = { [rowId]: { [answers[0].id]: -2.5 } };
+  assert.deepEqual(preparedDriverData({ ...config, driverOptionScores: changed }, scoring).ranges[0], [-2.5, 5]);
+  // Duplicate labels and original scores can still have independent overrides.
+  const duplicate = { ...answers[0], id: 'another-option' };
+  assert.equal(driverAnswerScore(predictor, duplicate, changed), answers[0].score);
+  assert.equal(driverAnswerScore(predictor, answers[0], changed), -2.5);
+  assert.match(driverScoreError(predictor, { [rowId]: { [answers[0].id]: null } }), /number/);
+  const constant = Object.fromEntries(answers.map(answer => [answer.id, 0]));
+  assert.match(driverScoreError(predictor, { [rowId]: constant }), /two different/);
+
 });
 
 

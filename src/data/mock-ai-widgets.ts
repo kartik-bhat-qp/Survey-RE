@@ -31,6 +31,7 @@ export type AiWidgetType =
 /** Driver-analysis selections captured when the widget is added. */
 export interface DriverAnalysisWidgetConfig {
   method?: import('./driver-methods').DriverMethod;
+  driverOptionScores?: import('./driver-scoring').DriverOptionScores;
   airlineSample?: boolean;
   tabId?: string;
   outcome?: import('./driver-scoring').DriverOutcome;

@@ -14,7 +14,7 @@ export interface DriverChartPoint {
   x: number;
   importance: number | null;
   description: string;
-  outline?: string;
+  color: string;
 }
 
 interface DriverChartQuadrant {
@@ -22,7 +22,6 @@ interface DriverChartQuadrant {
   higherAssociation: boolean;
   higherRating: boolean;
   fill: string;
-  outline?: string;
 }
 
 export function getDriverChartQuadrants(customSentiment?: readonly string[]): DriverChartQuadrant[] {
@@ -32,7 +31,7 @@ export function getDriverChartQuadrants(customSentiment?: readonly string[]): Dr
   return [
     {
       label: 'Higher association · lower rating', higherAssociation: true, higherRating: false,
-      fill: tint(customSentiment?.[1], '#fee2e1'), outline: customSentiment?.[1] ?? '#b73548',
+      fill: tint(customSentiment?.[1], '#fee2e1'),
     },
     {
       label: 'Higher association · higher rating', higherAssociation: true, higherRating: true,
@@ -107,9 +106,9 @@ export function DriverImportanceChart({ points, quadrants, cutoff, yMax, active,
       tooltip.get('background')?.setAll({ fill: am5.color('#17365e'), fillOpacity: 1 });
       tooltip.label.setAll({ fill: am5.color('#ffffff'), maxWidth: 300, oversizedBehavior: 'wrap', fontSize: 13 });
       const circle = am5.Circle.new(root, {
-        radius: 7, fill: am5.color('#17365e'), stroke: am5.color(point.outline ?? '#ffffff'), strokeWidth: 2,
+        radius: 7, fill: am5.color(point.color), stroke: am5.color('#ffffff'), strokeWidth: 2,
         tooltipText: point.description, tooltip, focusable: true, role: 'button',
-        ariaLabel: point.description, hoverOnFocus: true, cursorOverStyle: 'pointer',
+        ariaLabel: `Rank ${point.rank}. ${point.description}`, hoverOnFocus: true, cursorOverStyle: 'pointer',
       });
       circle.states.create('hover', { radius: 10, strokeWidth: 3 });
       circle.events.on('pointerover', () => callbacks.current(point.id));

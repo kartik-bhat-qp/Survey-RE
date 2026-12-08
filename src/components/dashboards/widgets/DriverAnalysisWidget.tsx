@@ -10,7 +10,7 @@ import { fitDriverModel, analyzeSpearmanDrivers, predictDriverScenario } from '@
 import { AIRLINE_DRIVER_NAMES } from '@/data/mock-driver-analysis';
 import type { KpiScoring } from '@/data/mock-text-ai-kpi-by-theme';
 import { DriverImportanceChart, getDriverChartQuadrants } from './DriverImportanceChart';
-import { DEFAULT_DASHBOARD_DESIGN, getDashboardDesignColors, type DashboardDesign } from '@/data/dashboard-design';
+import { DEFAULT_DASHBOARD_DESIGN, getDashboardDesignColors, getReadableDesignColor, DESIGN_PALETTES, type DashboardDesign } from '@/data/dashboard-design';
 import type { AmChartTypography } from '@/components/charts/amcharts/theme';
 import styles from './DriverAnalysisWidget.module.css';
 
@@ -36,7 +36,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
   const analysis = useMemo(() => data && diagnosis && !('error' in diagnosis)
     ? diagnoseByMethod(method, data.rows, data.ranges, diagnosis.drivers) : null, [method, data, diagnosis]);
   const colors = getDashboardDesignColors(dashboardDesign);
-  const customSentiment = dashboardDesign.sentiment === 'custom' ? colors.sentiment : undefined;
+  const customSentiment = dashboardDesign.sentiment === 'custom' ? dashboardDesign.customSentiment : undefined;
   const quadrants = useMemo(() => getDriverChartQuadrants(customSentiment).map(q => ({
     ...q, label: pairwise ? q.label : q.label.replace('association', 'importance'),
   })), [customSentiment, pairwise]);
@@ -59,8 +59,11 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
     <div className={styles.sample} title={`${data.total - data.rows.length} excluded from this analysis`}><strong>{data.rows.length} of {data.total} responses analyzed</strong></div>
     {leadingDriver && <div className={styles.leading}><span>Top driver</span><strong title={leadingDriver}>{leadingDriver}</strong></div>}
   </div>;
-  const lowerColor = colors.sentiment[1];
-  const higherColor = colors.sentiment[colors.sentiment.length - 1];
+  // Alternate hues across the palette so adjacent drivers are easier to tell apart.
+  const middle = Math.ceil(colors.palette.length / 2);
+  const interleaved = colors.palette.slice(0, middle).flatMap((color, i) =>
+    colors.palette[i + middle] ? [color, colors.palette[i + middle]] : [color]);
+  const driverColors = [...new Set([...interleaved, ...DESIGN_PALETTES.categorical])];
   const rating = (index: number) => formatRating(data.means[index + 1], data.driverRules[index]);
   if ('error' in diagnosis || !analysis) return <div className={styles.widget}>{heading}{summary()}<p role="status">{diagnosis.error?.replace('Spearman correlation', spec.name)}</p>
     <table className={styles.resultsTable}><thead><tr><th>Driver</th><th>Rating</th></tr></thead>
@@ -78,18 +81,14 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
     const x = (d.mean - min) / (max - min) * 100;
     const driver = config.drivers[d.index];
     const rule = data.driverRules[d.index];
-    const higherAssociation = (d.importance ?? 0) >= cutoff;
-    const higherRating = x >= 50;
-    const color = higherAssociation ? (higherRating ? 'teal' : 'amber') : 'slate';
-    const quadrant = d.importance === null ? undefined : quadrants.find(q =>
-      q.higherAssociation === higherAssociation && q.higherRating === higherRating);
+    const color = driverColors[d.index];
     const importance = d.importance === null ? '—' : number(d.importance) + (relative ? '%' : '');
     const ratingLabel = rule.name === 'Mean' && min === 1
       ? `${rating(d.index)} / ${max}` : `${rule.name} ${rating(d.index)}`;
     const detail = method === 'contrast' ? ` · Low vs. middle ${number(d.low)} · High vs. middle ${number(d.high)}`
       : spec.detail ? ` · ${spec.detail} ${number(d.signed)}` : '';
     const description = `${driver.name} · ${spec.score} ${importance} · ${ratingLabel}${detail}`;
-    return { ...d, ...driver, rank: rank + 1, x, color, quadrantFill: quadrant?.fill, outline: quadrant?.outline,
+    return { ...d, ...driver, rank: rank + 1, x, color,
       importanceLabel: importance, ratingLabel, description };
   });
   const top = points[0];
@@ -114,7 +113,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
     return { ...driver, shift, gain: driver.slope * shift };
   }).filter(driver => driver.gain > 1e-8).sort((a, b) => b.gain - a.gain)[0];
 
-  return <div className={styles.widget} style={{ '--driver-accent': colors.accent, '--driver-lower': lowerColor, '--driver-higher': higherColor } as CSSProperties}>
+  return <div className={styles.widget} style={{ '--driver-accent': colors.accent } as CSSProperties}>
     {heading}
     <div className={styles.viewBody}>
       {mode === 'predict' && <div className={styles.predictView}>
@@ -158,7 +157,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
               const driver = estimate?.drivers[point.index];
               const shift = driver?.shift ?? 0;
               return <div key={point.id} className={styles.simRow}>
-                <span className={styles.simDriver}><span className={styles.driverDot} data-tone={point.color} /><span>{point.name}<small>Baseline {point.mean.toFixed(2)} · Target {(driver?.target ?? point.mean).toFixed(2)} · Scale {min}–{max}</small></span></span>
+                <span className={styles.simDriver}><span className={styles.driverDot} style={{ backgroundColor: point.color }} /><span>{point.name}<small>Baseline {point.mean.toFixed(2)} · Target {(driver?.target ?? point.mean).toFixed(2)} · Scale {min}–{max}</small></span></span>
                 <span className={styles.simSlider}>
                   <input type="range" disabled={!predictionModel} min={Math.max(-1,min-point.mean)} max={Math.min(1,max-point.mean)} step="0.01" value={shift}
                     aria-label={`Shift ${point.name} mean score`} aria-valuetext={`${shift > 0 ? '+' : ''}${shift.toFixed(2)}; target ${(point.mean+shift).toFixed(2)}`}
@@ -195,7 +194,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
             </tr></thead>
               <tbody>{points.map(p => <tr key={p.id} data-active={active === p.id}
                 onMouseEnter={() => setActive(p.id)} onMouseLeave={() => setActive(null)}>
-                <th scope="row"><span className={styles.driverCell}><span className={styles.rank} style={{ backgroundColor: p.quadrantFill }}>{p.importance === null ? '—' : p.rank}</span>{p.name}</span></th>
+                <th scope="row"><span className={styles.driverCell}><span className={styles.rank} style={{ backgroundColor: p.color, color: getReadableDesignColor(p.color) }}>{p.importance === null ? '—' : p.rank}</span>{p.name}</span></th>
                 <td className={styles.importance}>{p.importanceLabel}</td>
                 <td title={p.description}>{p.ratingLabel}</td>{spec.detail && <td>{number(p.signed)}</td>}
                 {method === 'contrast' && <><td>{number(p.low)}</td><td>{number(p.high)}</td></>}

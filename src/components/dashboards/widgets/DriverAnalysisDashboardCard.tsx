@@ -8,11 +8,12 @@ import styles from './DriverAnalysisWidget.module.css';
 import panelStyles from './TimeSeriesDashboardCard.module.css';
 import * as Dialog from '@radix-ui/react-dialog';
 import { DriverScoringFields } from './DriverScoringFields';
+import { DriverOptionScoreFields } from './DriverOptionScoreFields';
 import { DriverMethodPicker } from './DriverMethodPicker';
 import { savedDriverMethod } from '@/data/driver-methods';
 import { DriverQuestionPicker } from './DriverQuestionPicker';
 import { HeatMapSelect } from '../heat-map/HeatMapSelect';
-import { driverCatalog, driverDefaultScoring, resolveDriverConfig, selectedDrivers } from '@/data/driver-scoring';
+import { driverCatalog, driverDefaultScoring, resolveDriverConfig, selectedDrivers, driverScoreError } from '@/data/driver-scoring';
 import { DEFAULT_DASHBOARD_SURVEY } from '@/data/mock-survey-folders';
 import { TEXT_AI_KPI_METRICS, type TextAiKpiMetric, validateKpiScoring, type KpiScoring } from '@/data/mock-text-ai-kpi-by-theme';
 
@@ -72,6 +73,8 @@ export function DriverAnalysisDashboardCard({
     setDraftConfig(nextConfig);
     setDraft(nextScoring);
     if (!nextConfig.outcome || !nextConfig.drivers.length || nextConfig.drivers.length > 10 || validateKpiScoring(nextScoring, nextConfig.outcome.answers.map(a => a.score))) return;
+    const selected = choices.filter(choice => nextConfig.drivers.some(driver => driver.id === choice.outcome.rowId));
+    if (selected.some(choice => driverScoreError(choice, nextConfig.driverOptionScores))) return;
     setConfig({ ...nextConfig, scoring: nextScoring, metric: nextScoring.metric });
     setScoring(nextScoring);
   }
@@ -130,6 +133,8 @@ export function DriverAnalysisDashboardCard({
             {!draftConfig.drivers.length && <p role="alert">Select at least one driver to apply your changes.</p>}
             <DriverMethodPicker method={savedDriverMethod(draftConfig.method)}
               onChange={method => updateAnalytics({ ...draftConfig, method }, draft)} />
+            <DriverOptionScoreFields questions={choices.filter(choice => draftConfig.drivers.some(driver => driver.id === choice.outcome.rowId))}
+              scores={draftConfig.driverOptionScores} onChange={driverOptionScores => updateAnalytics({ ...draftConfig, driverOptionScores }, draft)} />
             <DriverScoringFields outcome={draftConfig.outcome} primaryScoring={draft}
               onPrimaryChange={next => updateAnalytics(draftConfig, next)} />
           </>}

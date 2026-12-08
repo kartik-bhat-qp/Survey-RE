@@ -11,9 +11,11 @@ export interface DriverOutcome {
   answers: Array<{ score: number; label: string }>;
 }
 
+export type DriverOptionScores = Record<string, Record<string, number | null>>;
+
 export interface DriverQuestionChoice {
   code: string;
-  outcome: DriverOutcome;
+  outcome: Omit<DriverOutcome, 'answers'> & { answers: Array<{ id: string; score: number; label: string }> };
   metric: TextAiKpiMetric;
 }
 
@@ -59,7 +61,7 @@ export function driverCatalog(surveyId: number, airline = false): DriverQuestion
     const metric = question?.customScoreType ?? nativeMetrics[source.type] ?? 'mean';
     if (source.multiple || source.text || source.type === 'Rank order') return [];
     const answers = source.options.flatMap(option => option.score !== undefined && Number.isFinite(option.score)
-      ? [{ score: option.score, label: option.label }] : []);
+      ? [{ id: option.id, score: option.score, label: option.label }] : []);
     if (answers.length !== source.options.length || new Set(answers.map(a => a.score)).size < 2) return [];
     return source.rows.map(row => ({
       code: source.code, metric,
@@ -71,6 +73,18 @@ export function driverCatalog(surveyId: number, airline = false): DriverQuestion
 export function selectedDrivers(choices: DriverQuestionChoice[], ids: string[]) {
   return choices.filter(({ outcome }) => ids.includes(outcome.rowId))
     .map(({ code, outcome }) => ({ id: outcome.rowId, code, name: outcome.label }));
+}
+
+export function driverAnswerScore(question: DriverQuestionChoice, answer: DriverQuestionChoice['outcome']['answers'][number], scores?: DriverOptionScores) {
+  const override = scores?.[question.outcome.rowId]?.[answer.id];
+  return override === undefined ? answer.score : override;
+}
+
+export function driverScoreError(question: DriverQuestionChoice, scores?: DriverOptionScores) {
+  const values = question.outcome.answers.map(answer => driverAnswerScore(question, answer, scores));
+  if (!values.every(Number.isFinite)) return 'Enter a number for each answer option.';
+  if (new Set(values).size < 2) return 'Use at least two different scores for this driver.';
+  return null;
 }
 
 export function driverDefaultScoring(outcome: DriverOutcome, metric: TextAiKpiMetric) {
@@ -106,10 +120,11 @@ export function preparedDriverData(config: DriverAnalysisWidgetConfig, scoring: 
   const { base, extra } = driverSources(outcome.surveyId, airline);
   const sources = [...base, ...extra];
   const catalog = driverCatalog(outcome.surveyId, airline);
-  const questions = config.drivers.map(driver => catalog.find(choice => choice.outcome.rowId === driver.id)?.outcome);
-  if (questions.some(question => !question)) return null;
-  const driverQuestions = questions.filter((question): question is DriverOutcome => question !== undefined);
-  const driverRules = driverQuestions.map(question => driverDefaultScoring(question, 'mean'));
+  const drivers = config.drivers.flatMap(driver => catalog.find(choice => choice.outcome.rowId === driver.id) ?? []);
+  if (drivers.length !== config.drivers.length || drivers.some(question => driverScoreError(question, config.driverOptionScores))) return null;
+  const driverRules = drivers.map(question => driverDefaultScoring(question.outcome, 'mean'));
+  const driverValues = drivers.map(question => new Map(question.outcome.answers.map(answer =>
+    [answer.id, driverAnswerScore(question, answer, config.driverOptionScores)!] as const)));
   const scoreByOption = new Map(sources.flatMap(q => q.options.map(o => [o.id, o.score] as const)));
   // Keep the original paired responses stable when adding new example questions.
   const baseResponses = airline ? airlineDemoResponses(base) : createHeatmapResponses(base);
@@ -122,13 +137,10 @@ export function preparedDriverData(config: DriverAnalysisWidgetConfig, scoring: 
     const scoreAt = (rowId: string) => scoreByOption.get(response.answers[rowId]?.[0]);
     const raw = scoreAt(outcome.rowId);
     const y = raw === undefined ? undefined : outcomeValue(scoring, raw);
-    const xs = driverQuestions.map((question, index) => {
-      const raw = scoreAt(question.rowId);
-      return raw === undefined ? undefined : outcomeValue(driverRules[index], raw);
-    });
+    const xs = drivers.map((question, index) => driverValues[index].get(response.answers[question.outcome.rowId]?.[0]));
     if (y !== undefined && xs.every((v): v is number => v !== undefined)) rows.push([y, ...xs]);
   }
-  const ranges = driverQuestions.map((question, index) => ratingRange(question, driverRules[index]));
+  const ranges = driverValues.map((scores): [number, number] => [Math.min(...scores.values()), Math.max(...scores.values())]);
   const means = [scoring, ...driverRules].map((_, index) =>
     rows.length ? rows.reduce((sum, row) => sum + row[index], 0) / rows.length : null
   );

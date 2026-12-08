@@ -10,6 +10,7 @@ import {
   AdvancedWidgetStepBreadcrumb,
   type AdvancedWidgetStep,
 } from '@/components/dashboards/AdvancedWidgetStepBreadcrumb';
+import { DriverOptionScoreFields } from './widgets/DriverOptionScoreFields';
 import { DriverMethodPicker } from './widgets/DriverMethodPicker';
 import type { DriverMethod } from '@/data/driver-methods';
 import { DriverQuestionTable } from './widgets/DriverQuestionTable';
@@ -31,7 +32,7 @@ import type { BuiltWidget } from '@/data/ai-widget-builder';
 import builderStyles from './ai-builder/Builder.module.css';
 import styles from './AdvancedWidgetModal.module.css';
 import { validateKpiScoring, type KpiScoring } from '@/data/mock-text-ai-kpi-by-theme';
-import { driverCatalog, driverDefaultScoring, driverSurveyQuestions, selectedDrivers } from '@/data/driver-scoring';
+import { driverCatalog, driverDefaultScoring, driverSurveyQuestions, selectedDrivers, driverScoreError, type DriverOptionScores } from '@/data/driver-scoring';
 
 type ModalStep =
   | AdvancedWidgetStep
@@ -87,12 +88,15 @@ export function AdvancedWidgetModal({
   const [primaryQuestion, setPrimaryQuestion] = useState<string | null>(null);
   const [scoring, setScoring] = useState<KpiScoring | null>(null);
   const [driverMethod, setDriverMethod] = useState<DriverMethod>('spearman');
+  const [driverOptionScores, setDriverOptionScores] = useState<DriverOptionScores>({});
   const [driverQuestions, setDriverQuestions] = useState<string[]>([]);
   const [driverSurvey, setDriverSurvey] = useState<SurveyListItem | null>(null);
   const driverSurveyId = driverSurvey?.id;
   const catalogue = useMemo(() => driverSurveyId === undefined ? [] : driverCatalog(driverSurveyId), [driverSurveyId]);
   const surveyQuestions = useMemo(() => driverSurveyId === undefined ? [] : driverSurveyQuestions(driverSurveyId), [driverSurveyId]);
   const primary = catalogue.find(item => item.outcome.rowId === primaryQuestion);
+  const selectedDriverChoices = catalogue.filter(choice => driverQuestions.includes(choice.outcome.rowId));
+  const invalidDriverScores = selectedDriverChoices.some(choice => driverScoreError(choice, driverOptionScores));
   const scoringError = scoring && primary ? validateKpiScoring(scoring, primary.outcome.answers.map(a => a.score)) : 'Select a primary question.';
 
   const [heatmapSurvey, setHeatmapSurvey] = useState<SurveyListItem | null>(null);
@@ -105,6 +109,7 @@ export function AdvancedWidgetModal({
     setSelectedStack(null);
     setDriverMethod('spearman');
     setStackHeatmap(undefined);
+    setDriverOptionScores({});
     setHeatmapSurvey(null);
     setDriverSurvey(null);
     setHeatmapRows([]);
@@ -148,12 +153,13 @@ export function AdvancedWidgetModal({
   }
 
   function finishDriverAnalysis(): void {
-    if (!primary || !scoring || scoringError || !driverQuestions.length || driverQuestions.length > 10) return;
+    if (!primary || !scoring || scoringError || invalidDriverScores || !driverQuestions.length || driverQuestions.length > 10) return;
     const drivers = selectedDrivers(catalogue, driverQuestions);
     const title = widgetName.trim() || driverAnalysisWidgetTitle({ text: primary.outcome.label, type: primary.metric.toUpperCase() });
     onWidgetAdded?.({
       id: `w-driver-analysis-${Date.now()}`, type: 'driver-analysis', title,
       driverAnalysis: {
+        driverOptionScores: Object.fromEntries(Object.entries(driverOptionScores).filter(([id]) => driverQuestions.includes(id))),
         method: driverMethod, metric: scoring.metric, scoring, outcome: primary.outcome,
         primaryQuestionCode: primary.code, primaryQuestionText: primary.outcome.label, drivers,
       },
@@ -240,7 +246,7 @@ export function AdvancedWidgetModal({
   const nextLabel =
     step === 'heatmap-analysis' || step === 'driver-method' ? 'Create widget' : step === 'details' ? 'Finish' : 'Next';
   const showNext = step !== 'heatmap-survey' && step !== 'driver-source';
-  const nextDisabled = (step === 'primary-question' && !primary) || (step === 'driver-question' && (driverQuestions.length === 0 || driverQuestions.length > 10)) || ((step === 'heatmap-questions' || step === 'heatmap-analysis') && Boolean(heatmapSelectionError(heatmapQuestions, heatmapRows)));
+  const nextDisabled = (step === 'driver-method' && invalidDriverScores) || (step === 'primary-question' && !primary) || (step === 'driver-question' && (driverQuestions.length === 0 || driverQuestions.length > 10)) || ((step === 'heatmap-questions' || step === 'heatmap-analysis') && Boolean(heatmapSelectionError(heatmapQuestions, heatmapRows)));
   const modalTitle = step === 'driver-method' ? 'Choose analysis method' : step === 'driver-source' ? 'Select data source' :
     step === 'primary-question'
       ? 'Select primary question'
@@ -280,6 +286,7 @@ export function AdvancedWidgetModal({
           initialFolderId={driverSurvey?.folderId}
           onSelectSurvey={survey => {
             if (survey.id !== driverSurveyId) {
+              setDriverOptionScores({});
               setPrimaryQuestion(null);
               setDriverQuestions([]);
               setScoring(null);
@@ -287,7 +294,10 @@ export function AdvancedWidgetModal({
             setDriverSurvey(survey);
             setStep('primary-question');
           }} />}
-        {step === 'driver-method' && <section className={styles.driverMethodStep}><DriverMethodPicker method={driverMethod} onChange={setDriverMethod} /></section>}
+        {step === 'driver-method' && <section className={styles.driverMethodStep}>
+          <DriverMethodPicker method={driverMethod} onChange={setDriverMethod} />
+          <DriverOptionScoreFields questions={selectedDriverChoices} scores={driverOptionScores} onChange={setDriverOptionScores} />
+        </section>}
         {driverSurveyId !== undefined && (step === 'primary-question' || step === 'driver-question') && <DriverQuestionTable
           key={`${driverSurveyId}-${step}`} surveyId={driverSurveyId} questions={surveyQuestions} choices={catalogue}
           primary={primaryQuestion} multiple={step === 'driver-question'}
