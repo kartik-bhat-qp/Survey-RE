@@ -123,8 +123,12 @@ export function preparedDriverData(config: DriverAnalysisWidgetConfig, scoring: 
   const drivers = config.drivers.flatMap(driver => catalog.find(choice => choice.outcome.rowId === driver.id) ?? []);
   if (drivers.length !== config.drivers.length || drivers.some(question => driverScoreError(question, config.driverOptionScores))) return null;
   const driverRules = drivers.map(question => driverDefaultScoring(question.outcome, 'mean'));
-  const driverValues = drivers.map(question => new Map(question.outcome.answers.map(answer =>
-    [answer.id, driverAnswerScore(question, answer, config.driverOptionScores)!] as const)));
+  const driverValues = drivers.map(question => {
+    const weights = question.outcome.answers.map(answer => driverAnswerScore(question, answer, config.driverOptionScores)!);
+    const reverse = config.reversedDriverIds?.includes(question.outcome.rowId);
+    const boundsSum = Math.min(...weights) + Math.max(...weights);
+    return new Map(question.outcome.answers.map((answer, i) => [answer.id, reverse ? boundsSum - weights[i] : weights[i]]));
+  });
   const scoreByOption = new Map(sources.flatMap(q => q.options.map(o => [o.id, o.score] as const)));
   // Keep the original paired responses stable when adding new example questions.
   const baseResponses = airline ? airlineDemoResponses(base) : createHeatmapResponses(base);

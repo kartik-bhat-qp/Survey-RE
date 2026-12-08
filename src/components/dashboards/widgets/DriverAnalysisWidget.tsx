@@ -187,7 +187,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
           </section>
           <section className={styles.tablePane} aria-label="Ranked drivers">
             <h4>Ranked drivers</h4>
-            <table className={styles.resultsTable}><thead><tr>
+            <div className={styles.rankedScroll}><table className={styles.resultsTable}><thead><tr>
               <th scope="col">Driver</th><th scope="col">{spec.score}</th><th scope="col">Mean rating</th>
               {spec.detail && <th scope="col">{spec.detail}</th>}
               {method === 'contrast' && <><th scope="col">Low vs. middle</th><th scope="col">High vs. middle</th></>}
@@ -199,7 +199,7 @@ export function DriverAnalysisWidget({ config = SAMPLE_DRIVER_CONFIG, scoring = 
                 <td title={p.description}>{p.ratingLabel}</td>{spec.detail && <td>{number(p.signed)}</td>}
                 {method === 'contrast' && <><td>{number(p.low)}</td><td>{number(p.high)}</td></>}
               </tr>)}</tbody>
-            </table>
+            </table></div>
           </section>
         </div>
         <details className={styles.method}><summary>How to read this analysis</summary>

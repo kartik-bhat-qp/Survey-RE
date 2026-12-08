@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react';
 import type { DriverAnalysisWidgetConfig } from '@/data/mock-ai-widgets';
 import { DashboardWidgetCard } from '@/components/dashboards/widgets/DashboardWidgetCard';
 import { DriverAnalysisWidget, SAMPLE_DRIVER_CONFIG } from '@/components/dashboards/widgets/DriverAnalysisWidget';
@@ -17,7 +17,9 @@ import { driverCatalog, driverDefaultScoring, resolveDriverConfig, selectedDrive
 import { DEFAULT_DASHBOARD_SURVEY } from '@/data/mock-survey-folders';
 import { TEXT_AI_KPI_METRICS, type TextAiKpiMetric, validateKpiScoring, type KpiScoring } from '@/data/mock-text-ai-kpi-by-theme';
 
-import type { DashboardDesign } from '@/data/dashboard-design';
+import { DEFAULT_DASHBOARD_DESIGN, DESIGN_PALETTE_OPTIONS, DESIGN_SENTIMENT_OPTIONS, DESIGN_THEME_OPTIONS, getTextAiSavedThemes, normalizeDashboardDesign, type DashboardDesign } from '@/data/dashboard-design';
+import { DashboardDesignSettingsTab, getDashboardChartFontSize, getDashboardTypographyCssVars } from '../DashboardDesignSettingsTab';
+import { Scope } from '../heat-map/HeatMapSettingsControls';
 import type { AmChartTypography } from '@/components/charts/amcharts/theme';
 
 interface DriverAnalysisDashboardCardProps {
@@ -48,7 +50,7 @@ export function DriverAnalysisDashboardCard({
   widgetId,
 }: DriverAnalysisDashboardCardProps) {
   const [saved] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(`driver-settings:${widgetId}`) ?? '{}') as { config?: DriverAnalysisWidgetConfig; metric?: TextAiKpiMetric; scoring?: KpiScoring; name?: string; showName?: boolean; filter?: string }; }
+    try { return JSON.parse(sessionStorage.getItem(`driver-settings:${widgetId}`) ?? '{}') as { config?: DriverAnalysisWidgetConfig; metric?: TextAiKpiMetric; scoring?: KpiScoring; name?: string; showName?: boolean; filter?: string; widgetDesign?: DashboardDesign; designType?: string }; }
     catch { return {}; }
   });
   const [config, setConfig] = useState(() => saved.config?.outcome ? saved.config : driverAnalysis
@@ -93,7 +95,23 @@ export function DriverAnalysisDashboardCard({
   const [name, setName] = useState(saved.name ?? title);
   const [showName, setShowName] = useState(saved.showName ?? true);
   const [filter, setFilter] = useState(saved.filter ?? 'Dashboard');
-  useEffect(() => { try { sessionStorage.setItem(`driver-settings:${widgetId}`, JSON.stringify({ config, metric: scoring?.metric, scoring, name, showName, filter })); } catch { /* Continue in memory. */ } }, [widgetId, config, scoring, name, showName, filter]);
+  const [designType, setDesignType] = useState(saved.designType ?? 'Dashboard');
+  const [widgetDesign, setWidgetDesign] = useState(() => normalizeDashboardDesign(saved.widgetDesign ?? dashboardDesign ?? DEFAULT_DASHBOARD_DESIGN));
+  const [themes] = useState(getTextAiSavedThemes);
+  const themeOptions = [...DESIGN_THEME_OPTIONS, ...themes.map(({ id, name }) => ({ value: id, label: name }))];
+  const widgetScope = designType === 'Widget';
+  const effectiveDesign = widgetScope ? widgetDesign : dashboardDesign;
+  const widgetStyle = widgetScope ? {
+    ...getDashboardTypographyCssVars(widgetDesign.typography), '--driver-theme-color': widgetDesign.themeColor,
+  } as CSSProperties : undefined;
+  const effectiveType: AmChartTypography | undefined = widgetScope ? {
+    fontWeight: widgetDesign.typography.fontStyle.value === 'bold' ? '600' : '400',
+    fontStyle: widgetDesign.typography.fontStyle.value === 'italic' ? 'italic' : 'normal',
+    fontFamily: widgetDesign.typography.fontFamily.value,
+    fontSize: getDashboardChartFontSize(widgetDesign.typography),
+  } : typography;
+  const updateDesign = (patch: Partial<DashboardDesign>) => setWidgetDesign(current => ({ ...current, ...patch }));
+  useEffect(() => { try { sessionStorage.setItem(`driver-settings:${widgetId}`, JSON.stringify({ config, metric: scoring?.metric, scoring, name, showName, filter, designType, widgetDesign })); } catch { /* Continue in memory. */ } }, [widgetId, config, scoring, name, showName, filter, designType, widgetDesign]);
 
   function openSettings(section: 'General' | 'Analytics') {
     setDraft(scoring);
@@ -104,6 +122,7 @@ export function DriverAnalysisDashboardCard({
 
   return (<>
     <DashboardWidgetCard
+      style={widgetStyle} className={widgetScope ? styles.localDesign : undefined}
       title={showName ? name : ''}
       onEdit={shared ? undefined : () => openSettings('Analytics')}
       onOpenSettings={shared ? undefined : () => openSettings('General')}
@@ -114,11 +133,11 @@ export function DriverAnalysisDashboardCard({
       showDiamond={showDiamond}
       actions={actions}
     >
-      {config && scoring ? <DriverAnalysisWidget config={config} scoring={scoring} dashboardDesign={dashboardDesign} typography={typography} /> :
+      {config && scoring ? <DriverAnalysisWidget config={config} scoring={scoring} dashboardDesign={effectiveDesign} typography={effectiveType} /> :
         <p>This widget needs a scored primary question and at least one driver.</p>}
     </DashboardWidgetCard>
     <Dialog.Root open={open} onOpenChange={setOpen}><Dialog.Portal><Dialog.Overlay className={panelStyles.overlay}/><Dialog.Content className={`${panelStyles.dialog} ${styles.settingsDialog}`} aria-describedby={undefined}>
-      <section className={panelStyles.preview}><header><h3>{showName ? name : ''}</h3></header>{config && scoring && <DriverAnalysisWidget config={config} scoring={scoring} dashboardDesign={dashboardDesign} typography={typography} />}</section>
+      <section className={`${panelStyles.preview} ${widgetScope ? styles.localDesign : ''}`} style={widgetStyle}><header><h3>{showName ? name : ''}</h3></header>{config && scoring && <DriverAnalysisWidget config={config} scoring={scoring} dashboardDesign={effectiveDesign} typography={effectiveType} />}</section>
       <aside className={panelStyles.panel}><header className={panelStyles.panelHeader}><Dialog.Title>Settings</Dialog.Title><Dialog.Close aria-label="Close widget settings">×</Dialog.Close></header>
         <div className={panelStyles.tabs} role="tablist" aria-label="Widget settings">{(['General', 'Analytics', 'Design'] as const).map(value => <button type="button" key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{value}</button>)}</div>
         <div className={panelStyles.panelBody} role="tabpanel">
@@ -134,11 +153,24 @@ export function DriverAnalysisDashboardCard({
             <DriverMethodPicker method={savedDriverMethod(draftConfig.method)}
               onChange={method => updateAnalytics({ ...draftConfig, method }, draft)} />
             <DriverOptionScoreFields questions={choices.filter(choice => draftConfig.drivers.some(driver => driver.id === choice.outcome.rowId))}
-              scores={draftConfig.driverOptionScores} onChange={driverOptionScores => updateAnalytics({ ...draftConfig, driverOptionScores }, draft)} />
+              settings={draftConfig} onChange={weights => updateAnalytics({ ...draftConfig, ...weights }, draft)} />
             <DriverScoringFields outcome={draftConfig.outcome} primaryScoring={draft}
               onPrimaryChange={next => updateAnalytics(draftConfig, next)} />
           </>}
-          {tab === 'Design' && <p>This widget uses the dashboard design.</p>}
+          {tab === 'Design' && <>
+            <Scope label="Design type" value={designType} options={['Dashboard', 'Widget']} onChange={setDesignType} />
+            {widgetScope && <DashboardDesignSettingsTab widgetControls themeOptions={themeOptions}
+              colorSettings={widgetDesign} onColorSettingsChange={updateDesign}
+              designTheme={themeOptions.find(t => t.value === widgetDesign.theme) ?? DESIGN_THEME_OPTIONS[0]}
+              onDesignThemeChange={t => setWidgetDesign({ ...(themes.find(theme => theme.id === t.value)?.design ?? DEFAULT_DASHBOARD_DESIGN), theme: t.value })}
+              designPalette={DESIGN_PALETTE_OPTIONS.find(p => p.value === widgetDesign.palette) ?? DESIGN_PALETTE_OPTIONS[0]}
+              onDesignPaletteChange={p => updateDesign({ palette: p.value })}
+              designSentiment={DESIGN_SENTIMENT_OPTIONS[0]} onDesignSentimentChange={s => updateDesign({ sentiment: s.value })}
+              designFontSize={widgetDesign.typography.fontSize} designFontFamily={widgetDesign.typography.fontFamily} designFontStyle={widgetDesign.typography.fontStyle}
+              onDesignFontSizeChange={fontSize => updateDesign({ typography: { ...widgetDesign.typography, fontSize } })}
+              onDesignFontFamilyChange={fontFamily => updateDesign({ typography: { ...widgetDesign.typography, fontFamily } })}
+              onDesignFontStyleChange={fontStyle => updateDesign({ typography: { ...widgetDesign.typography, fontStyle } })} />}
+          </>}
         </div>
       </aside>
     </Dialog.Content></Dialog.Portal></Dialog.Root>

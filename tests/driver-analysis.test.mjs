@@ -94,6 +94,10 @@ test('single-answer choices remain selectable and driver scores stay numeric', a
   const reversed = Object.fromEntries(answers.map(answer => [answer.id, 6 - answer.score]));
   const rescored = preparedDriverData({ ...config, driverOptionScores: { [rowId]: reversed } }, scoring);
   assert.deepEqual(rescored.rows, prepared.rows.map(([y, x]) => [y, 6 - x]));
+  const reversedSetting = preparedDriverData({ ...config, reversedDriverIds: [rowId] }, scoring);
+  assert.deepEqual(reversedSetting.rows, rescored.rows);
+  const doubleReverse = preparedDriverData({ ...config, driverOptionScores: { [rowId]: reversed }, reversedDriverIds: [rowId] }, scoring);
+  assert.deepEqual(doubleReverse.rows, prepared.rows);
   near(rescored.means[1], 6 - prepared.means[1]);
   near(fitDriverModel(rescored.rows, 1).drivers[0].slope, -fitDriverModel(prepared.rows, 1).drivers[0].slope);
   const changed = { [rowId]: { [answers[0].id]: -2.5 } };

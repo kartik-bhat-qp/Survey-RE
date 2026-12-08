@@ -150,9 +150,24 @@
 .optionScores { margin-block: 18px; font-size: 14px; }
 .optionScores h4 { margin: 0; }
 .optionScores p { color: #545e6b; margin: 6px 0 10px; }
-.optionScores details { border-bottom: 1px solid #dbe2e8; padding: 8px 0; }
-.optionScores summary { cursor: pointer; overflow-wrap: anywhere; }
-.optionScores label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; }
-.optionScores input { width: 6em; padding: 4px 8px; border: 1px solid #a6b3bf; border-radius: 3px; font: inherit; }
-.optionScores button { color: #1b3380; cursor: pointer; background: none; border: 0; padding: 4px 0; font: inherit; }
-.optionScores [role="alert"] { color: #a22736; }
+.weightActions { display:flex; align-items:center; gap:8px; }
+.weightActions span { flex:1; }
+.optionScores button, .weightTabs button { cursor:pointer; background:white; color:#1b3380; border:1px solid #c9d1d9; padding:5px 10px; border-radius:3px; font:inherit; }
+.weightModal { width:min(640px, 95vw); max-height:85dvh; overflow:auto; }
+.weightModal > label { display:grid; gap:5px; }
+.weightModal input:not([type="checkbox"]) { border:1px solid #aab3bb; border-radius:3px; padding:6px 8px; font:inherit; }
+.weightModal input[type="number"] { width:100%; }
+.weightTabs { display:flex; gap:4px; overflow-x:auto; padding:12px 0; margin-bottom:8px; }
+.weightTabs button { flex:0 0 auto; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.weightTabs button[aria-selected=true] { border-color:#244276; color:white; background:#244276; }
+.weightModal table { width:100%; margin:12px 0; border-collapse:collapse; }
+.weightModal td,.weightModal th { text-align:left; padding:5px 8px; border-bottom:1px solid #dde2e7; }
+.weightModal th:last-child { width:30%; }
+.weightModal [role=alert] { color:#9b263b; }
+.weightModal button:disabled { opacity:.5; }
+.rankedScroll { max-width:100%; overflow-x:auto; }
+.rankedScroll thead th { white-space:nowrap; }
+
+.localDesign > header h3 { color:var(--driver-theme-color); font-family:var(--dashboard-widget-font-family); font-size:calc(var(--dashboard-widget-title-size) * .75); }
+.localDesign .widget, .localDesign .resultsTable { font-size:var(--dashboard-widget-body-size); }
+.localDesign .resultsTable thead th { font-size:.93em; }

@@ -292,3 +292,5 @@
 .miniSwatches { display:flex; gap:2px; }
 .miniSwatches i { display:block; width:10px; height:10px; border-radius:1px; }
 .addColor { display:block; margin:6px 0 0 10px; width:20px; height:20px; border:1px solid #ddd; border-radius:2px; color:#596879; font-size:18px; line-height:16px; cursor:pointer; }
+
+.widgetPanel .controls { padding-inline: 0; }

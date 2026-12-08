@@ -49,6 +49,7 @@ type DashboardTypographyScale = 'preview';
 type DashboardTypographyRole = 'title' | 'body' | 'metric';
 
 interface DashboardDesignSettingsTabProps {
+  widgetControls?: boolean;
   themeOptions?: DesignSelectOption[];
   colorSettings?: DesignColorSettings;
   onColorSettingsChange?: (settings: DesignColorSettings) => void;
@@ -88,6 +89,10 @@ function getDashboardTypographyMetrics(
     fontStyle: typography.fontStyle.value === 'italic' ? 'italic' : 'normal',
     fontWeight: typography.fontStyle.value === 'bold' ? 600 : 400,
   };
+}
+
+export function getDashboardChartFontSize(typography: DesignTypographyOptions) {
+  return parseFloat(getDashboardTypographyMetrics(typography, 'preview').sizes.body);
 }
 
 export function getDashboardTypographyCssVars(
@@ -162,6 +167,7 @@ export function getNextDesignFontSizeOption(
 }
 
 export function DashboardDesignSettingsTab({
+  widgetControls = false,
   themeOptions = DESIGN_THEME_OPTIONS,
   colorSettings,
   onColorSettingsChange,
@@ -193,7 +199,7 @@ export function DashboardDesignSettingsTab({
   const previewBodyStyle = getDashboardTextStyle(draftTypography, 'preview', 'body');
 
   return (
-    <div className={styles.panel}>
+    <div className={widgetControls ? styles.widgetPanel : styles.panel}>
       <div className={styles.controls}>
         <div className={styles.field}>
           <label className={styles.fieldLabel}>Theme</label>
@@ -236,7 +242,7 @@ export function DashboardDesignSettingsTab({
 
         </div>
 
-        <div className={styles.field}>
+        {!widgetControls && <div className={styles.field}>
           <label className={styles.fieldLabel}>Sentiment colors</label>
           <WuSelect
             data={DESIGN_SENTIMENT_OPTIONS}
@@ -254,7 +260,7 @@ export function DashboardDesignSettingsTab({
               <DesignColorPicker key={index} value={color} label={`Sentiment color ${index + 1}`} onChange={value => changeColors({ customSentiment: settings.customSentiment.map((entry, i) => i === index ? value : entry) })} /> :
               <span key={index} className={styles.swatch} style={{ backgroundColor: color }} aria-label={`Sentiment color ${color}`} />)}
           </div>
-        </div>
+        </div>}
 
         <div className={styles.fontGrid}>
           <div>
@@ -294,7 +300,7 @@ export function DashboardDesignSettingsTab({
         </div>
       </div>
 
-      <div className={styles.previewWrap}>
+      {!widgetControls && <div className={styles.previewWrap}>
         <div className={styles.device} style={{ ...previewTypographyStyle, background: colors.canvas }}>
           <span className={styles.notch} aria-hidden />
           <div className={styles.previewHeader} style={{ ...previewTitleStyle, fontWeight: 600 }}>
@@ -364,7 +370,7 @@ export function DashboardDesignSettingsTab({
             </div>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
