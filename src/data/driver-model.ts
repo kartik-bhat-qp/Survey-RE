@@ -1,5 +1,5 @@
 /** Least squares on centered cross-products. A singular subset has no unique slope vector. */
-function solve(gram: number[][], rhs: number[], indices: number[]): number[] | null {
+export function solve(gram: number[][], rhs: number[], indices: number[]): number[] | null {
   const a = indices.map(i => [...indices.map(j => gram[i][j]), rhs[i]]);
   for (let col = 0; col < a.length; col++) {
     let pivot = col;

@@ -30,9 +30,9 @@
 .metric span { font-weight: 600; }
 .metric strong { font-size: 1.85em; line-height: 1; letter-spacing: -.025em; }
 .sample { display: grid; border-left: 1px solid #d4dfe9; padding-left: 16px; line-height: 1.45; }
-.leading { display: grid; margin-left: auto; text-align: right; min-width: 0; overflow-wrap: anywhere; }
-.leading span { color: #566979; font-size: max(12px, .9em); }
-.leading strong { color: #17365e; font-weight: 600; }
+.leading { display: flex; align-items: baseline; gap: 6px; margin-left: auto; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.leading span { white-space: nowrap; color: #566979; font-size: max(12px, .9em); }
+.leading strong { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; color: #17365e; font-weight: 600; }
 .sample strong { font-weight: 500; }
 .sample span, .axisLabel, .xLabel, .legend, .method { color: #566979; font-size: max(12px, .9em); }
 
@@ -88,11 +88,26 @@
   z-index: 112 !important;
 }
 
-.modeToggle { display: flex; gap: 4px; margin-bottom: 12px; }
+.questionRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.questionSlot { flex: 0 1 50%; min-width: 0; }
+.questionName { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.questionName:focus-visible { outline: 2px solid var(--driver-accent, #245b92); }
+.questionTooltip { z-index: 180; max-width: min(420px, 85vw); padding: 7px 10px; background: #17365e; color: white; font-size: 13px; border-radius: 4px; overflow-wrap: anywhere; }
+.modeToggle { display: flex; flex: none; gap: 4px; }
+.methodPicker { display: grid; gap: 7px; margin-bottom: 14px; }
+.methodPicker label { font-weight: 600; }
+.methodPicker select { width: 100%; padding: 7px; border: 1px solid #bdcbd9; border-radius: 4px; background: white; font: inherit; }
+.methodPicker p, .methodPicker small { margin: 0; color: #516476; }
+@container (max-width: 380px) { .modeToggle button { padding-inline: 7px; } }
 .modeToggle button, .resetButton { padding: 7px 14px; border: 1px solid #bdcbd9; border-radius: 4px; background: white; color: #24496c; font: inherit; cursor: pointer; }
 .modeToggle button[aria-pressed="true"] { color: white; background: var(--driver-accent, #245b92); border-color: var(--driver-accent, #245b92); }
 .modeToggle button:focus-visible, .resetButton:focus-visible { outline: 2px solid #245b92; outline-offset: 2px; }
-.predictPanels { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 24px; }
+/* Diagnose sets the responsive height for both views. */
+.viewBody { position: relative; }
+.viewBody > [inert] { visibility: hidden; }
+.predictView { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.predictPanels { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-content: start; gap: 24px; overflow: auto; }
+.predictPanels:focus-visible { outline: 2px solid var(--driver-accent, #245b92); outline-offset: -2px; }
 .predictPane { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .predictCard { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #f7fafc; border: 1px solid #e0e7ef; border-radius: 4px; overflow-wrap: anywhere; }
 .predictLabel { color: #566979; font-size: 13px; font-weight: 500; }

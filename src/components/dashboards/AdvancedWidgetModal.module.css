@@ -90,3 +90,5 @@
 .driverSteps button { background: transparent; border: 0; color: #2862a6; font: inherit; cursor: pointer; }
 .driverSteps button:disabled { color: #777; cursor: default; }
 .driverSteps button[aria-current=step] { color: #1b3380; font-weight: 600; }
+
+.driverMethodStep { width: min(100%, 580px); padding: 24px; }

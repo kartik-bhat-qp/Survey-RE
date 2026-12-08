@@ -10,6 +10,8 @@ import {
   AdvancedWidgetStepBreadcrumb,
   type AdvancedWidgetStep,
 } from '@/components/dashboards/AdvancedWidgetStepBreadcrumb';
+import { DriverMethodPicker } from './widgets/DriverMethodPicker';
+import type { DriverMethod } from '@/data/driver-methods';
 import { DriverQuestionTable } from './widgets/DriverQuestionTable';
 import {
   ADVANCED_WIDGET_TYPES,
@@ -40,7 +42,8 @@ type ModalStep =
   | 'heatmap-analysis'
   | 'driver-source'
   | 'primary-question'
-  | 'driver-question';
+  | 'driver-question'
+  | 'driver-method';
 
 interface AdvancedWidgetModalProps {
   builtWidgets?: BuiltWidget[];
@@ -60,7 +63,7 @@ function breadcrumbStepFor(step: ModalStep): AdvancedWidgetStep {
   if (step === 'heatmap-questions') return 'chart';
   if (step === 'heatmap-analysis') return 'details';
   if (step === 'driver-source' || step === 'primary-question') return 'chart';
-  if (step === 'driver-question') return 'details';
+  if (step === 'driver-question' || step === 'driver-method') return 'details';
   return step;
 }
 
@@ -82,6 +85,7 @@ export function AdvancedWidgetModal({
   );
   const [primaryQuestion, setPrimaryQuestion] = useState<string | null>(null);
   const [scoring, setScoring] = useState<KpiScoring | null>(null);
+  const [driverMethod, setDriverMethod] = useState<DriverMethod>('spearman');
   const [driverQuestions, setDriverQuestions] = useState<string[]>([]);
   const [driverSurvey, setDriverSurvey] = useState<SurveyListItem | null>(null);
   const driverSurveyId = driverSurvey?.id;
@@ -98,6 +102,7 @@ export function AdvancedWidgetModal({
   const resetState = useCallback(() => {
     setStep('widget');
     setSelectedStack(null);
+    setDriverMethod('spearman');
     setHeatmapSurvey(null);
     setDriverSurvey(null);
     setHeatmapRows([]);
@@ -147,7 +152,7 @@ export function AdvancedWidgetModal({
     onWidgetAdded?.({
       id: `w-driver-analysis-${Date.now()}`, type: 'driver-analysis', title,
       driverAnalysis: {
-        metric: scoring.metric, scoring, outcome: primary.outcome,
+        method: driverMethod, metric: scoring.metric, scoring, outcome: primary.outcome,
         primaryQuestionCode: primary.code, primaryQuestionText: primary.outcome.label, drivers,
       },
     });
@@ -189,7 +194,8 @@ export function AdvancedWidgetModal({
       return;
     }
     if (step === 'primary-question' && primary) { setStep('driver-question'); return; }
-    if (step === 'driver-question') {
+    if (step === 'driver-question') { setStep('driver-method'); return; }
+    if (step === 'driver-method') {
       finishDriverAnalysis();
       return;
     }
@@ -208,6 +214,7 @@ export function AdvancedWidgetModal({
   }
 
   function handleBack(): void {
+    if (step === 'driver-method') { setStep('driver-question'); return; }
     if (step === 'heatmap-analysis') { setStep('heatmap-questions'); return; }
     if (step === 'heatmap-questions') { setStep('heatmap-survey'); return; }
     if (step === 'heatmap-survey') { setStep('widget'); return; }
@@ -232,12 +239,12 @@ export function AdvancedWidgetModal({
   }
 
   const isDriverQuestionFlow =
-    step === 'driver-source' || step === 'primary-question' || step === 'driver-question';
+    step === 'driver-source' || step === 'primary-question' || step === 'driver-question' || step === 'driver-method';
   const nextLabel =
-    step === 'heatmap-analysis' ? 'Create widget' : step === 'details' || step === 'driver-question' ? 'Finish' : 'Next';
+    step === 'heatmap-analysis' || step === 'driver-method' ? 'Create widget' : step === 'details' ? 'Finish' : 'Next';
   const showNext = step !== 'heatmap-survey' && step !== 'driver-source';
   const nextDisabled = (step === 'primary-question' && !primary) || (step === 'driver-question' && (driverQuestions.length === 0 || driverQuestions.length > 10)) || ((step === 'heatmap-questions' || step === 'heatmap-analysis') && Boolean(heatmapSelectionError(heatmapQuestions, heatmapRows)));
-  const modalTitle = step === 'driver-source' ? 'Select data source' :
+  const modalTitle = step === 'driver-method' ? 'Choose analysis method' : step === 'driver-source' ? 'Select data source' :
     step === 'primary-question'
       ? 'Select primary question'
       : step === 'driver-question'
@@ -259,7 +266,7 @@ export function AdvancedWidgetModal({
     >
       <WuModalHeader className={styles.modalTitle}>{modalTitle}</WuModalHeader>
 
-      <WuModalContent className={`${styles.stepContent} ${step === 'heatmap-analysis' ? styles.analysisStep : ''}`}>
+      <WuModalContent className={`${styles.stepContent} ${step === 'heatmap-analysis' || step === 'driver-method' ? styles.analysisStep : ''}`}>
         {step==='widget'&&<div style={{padding:'16px 24px'}}><WuButton variant="outline" onClick={()=>setStep('stack-source')}>Create from Question Stack</WuButton></div>}
         {step==='stack-source'&&<StackSourcePicker onSelect={stack=>{setSelectedStack(stack);setStep('stack-setup');}}/>}
         {step==='stack-setup'&&selectedStack&&<StackWidgetSetup advanced stack={selectedStack} onBack={()=>setStep('stack-source')} onSave={widget=>{onWidgetAdded?.(widget);showToast({message:'Question Stack widget added',variant:'success'});handleClose();}}/>}
@@ -283,6 +290,7 @@ export function AdvancedWidgetModal({
             setDriverSurvey(survey);
             setStep('primary-question');
           }} />}
+        {step === 'driver-method' && <section className={styles.driverMethodStep}><DriverMethodPicker method={driverMethod} onChange={setDriverMethod} /></section>}
         {driverSurveyId !== undefined && (step === 'primary-question' || step === 'driver-question') && <DriverQuestionTable
           key={`${driverSurveyId}-${step}`} surveyId={driverSurveyId} questions={surveyQuestions} choices={catalogue}
           primary={primaryQuestion} multiple={step === 'driver-question'}
@@ -309,10 +317,10 @@ export function AdvancedWidgetModal({
       {step!=='stack-setup'&&step!=='stack-source'&&<WuModalFooter>
         <div className={styles.wizardFooter}>
           {isDriverQuestionFlow ? <nav aria-label="Driver analysis setup" className={styles.driverSteps}>
-            {(['driver-source', 'primary-question', 'driver-question'] as const).map((value, index, steps) =>
+            {(['driver-source', 'primary-question', 'driver-question', 'driver-method'] as const).map((value, index, steps) =>
               <button key={value} type="button" disabled={index >= steps.indexOf(step as typeof value)}
                 aria-current={value === step ? 'step' : undefined} onClick={() => setStep(value)}>
-                {['Data source', 'Primary question', 'Driver questions'][index]}
+                {['Data source', 'Primary question', 'Driver questions', 'Method'][index]}
               </button>)}
           </nav> : selectedTypeId === 'advanced-heatmap' ? <AddWidgetStepBreadcrumb chartLabel="Analysis" currentStep={step === 'heatmap-survey' ? 'survey' : step === 'heatmap-questions' ? 'question' : step === 'heatmap-analysis' ? 'chart' : 'widget'} onStepClick={target => setStep(target === 'survey' ? 'heatmap-survey' : target === 'question' ? 'heatmap-questions' : 'widget')} /> : <AdvancedWidgetStepBreadcrumb
             currentStep={breadcrumbStepFor(step)}

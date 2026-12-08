@@ -8,6 +8,8 @@ import styles from './DriverAnalysisWidget.module.css';
 import panelStyles from './TimeSeriesDashboardCard.module.css';
 import * as Dialog from '@radix-ui/react-dialog';
 import { DriverScoringFields } from './DriverScoringFields';
+import { DriverMethodPicker } from './DriverMethodPicker';
+import { savedDriverMethod } from '@/data/driver-methods';
 import { DriverQuestionPicker } from './DriverQuestionPicker';
 import { HeatMapSelect } from '../heat-map/HeatMapSelect';
 import { driverCatalog, driverDefaultScoring, resolveDriverConfig, selectedDrivers } from '@/data/driver-scoring';
@@ -102,8 +104,6 @@ export function DriverAnalysisDashboardCard({
       title={showName ? name : ''}
       onEdit={shared ? undefined : () => openSettings('Analytics')}
       onOpenSettings={shared ? undefined : () => openSettings('General')}
-      subtitle={`${outcome?.label ?? driverAnalysis?.primaryQuestionText ?? ''} · ${scoring?.name ?? 'Configuration required'}`}
-      subtitleTitle={outcome?.label}
       dragHandleClassName={dragHandleClassName}
       shared={shared}
       insightCount={insightCount}
@@ -128,6 +128,8 @@ export function DriverAnalysisDashboardCard({
               selected={draftConfig.drivers.map(driver => driver.id)}
               onChange={ids => updateAnalytics({ ...draftConfig, drivers: selectedDrivers(choices, ids) }, draft)} />
             {!draftConfig.drivers.length && <p role="alert">Select at least one driver to apply your changes.</p>}
+            <DriverMethodPicker method={savedDriverMethod(draftConfig.method)}
+              onChange={method => updateAnalytics({ ...draftConfig, method }, draft)} />
             <DriverScoringFields outcome={draftConfig.outcome} primaryScoring={draft}
               onPrimaryChange={next => updateAnalytics(draftConfig, next)} />
           </>}

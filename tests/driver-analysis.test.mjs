@@ -120,3 +120,53 @@ test('Spearman strengths retain direction separately and do not normalize to 100
   assert.match(analyzeSpearmanDrivers([],11).error,/one and ten/);
   assert.match(analyzeSpearmanDrivers([[1,1],[1,2]],1).error,/constant/);
 });
+
+async function methodologyModule() {
+  const { registerHooks } = await import('node:module');
+  const hook = registerHooks({ resolve(specifier, context, next) {
+    if (specifier === './driver-model' && context.parentURL?.endsWith('/driver-methods.ts')) {
+      return next('./driver-model.ts', context);
+    }
+    return next(specifier, context);
+  } });
+  try { return await import('../src/data/driver-methods.ts'); }
+  finally { hook.deregister(); }
+}
+
+test('method-specific scores match known effects and preserve the legacy default', async () => {
+  const { diagnoseByMethod, savedDriverMethod } = await methodologyModule();
+  assert.equal(savedDriverMethod(undefined), 'spearman');
+  assert.equal(savedDriverMethod('unrecognized'), 'spearman');
+  const data = [-1, 1].flatMap(a => [-1, 1].flatMap(b => [-1, 1].map(c => [a + 2*c, a, a+b, b+c])));
+  const { drivers } = analyzeSpearmanDrivers(data, 3);
+  const run = method => diagnoseByMethod(method, data, [[-1,1],[-2,2],[-2,2]], drivers);
+  near(run('pearson').drivers[1].signed, 1/Math.sqrt(10));
+  near(run('beta').drivers[1].signed, -2*Math.sqrt(2/5));
+  // Shapley shares from all six orderings; Johnson weights from the analytic eigensystem.
+  for (const [method, expected] of [
+    ['shapley', [95/3, 50/3, 155/3]],
+    ['johnson', [33.23583154728772, 13.816239843441974, 52.947928609270264]],
+  ]) {
+    const result = run(method);
+    near(result.explained, 1);
+    result.drivers.forEach((driver, i) => near(driver.importance, expected[i]));
+  }
+});
+
+test('redundant drivers split shared importance and contrasts preserve asymmetric effects', async () => {
+  const { diagnoseByMethod } = await methodologyModule();
+  const duplicate = [1,2,3,4,5,6].map(x => [x,x,x]);
+  const base = analyzeSpearmanDrivers(duplicate, 2);
+  for (const method of ['shapley','johnson']) {
+    const result = diagnoseByMethod(method, duplicate, [[1,6],[1,6]], base.drivers);
+    result.drivers.forEach(driver => near(driver.importance, 50));
+  }
+  assert.match(diagnoseByMethod('beta', duplicate, [[1,6],[1,6]], base.drivers).notice, /Overlapping/);
+  const contrasts = [1,2,3,4,5].flatMap(x => [1,2,3,4,5].map(z =>
+    [10 + (x < 3 ? -4 : x > 3 ? 1 : 0) + (z < 3 ? -1 : z > 3 ? 3 : 0), x, z]));
+  const result = diagnoseByMethod('contrast', contrasts, [[1,5],[1,5]], analyzeSpearmanDrivers(contrasts,2).drivers);
+  near(result.drivers[0].low,-4); near(result.drivers[0].high,1);
+  near(result.drivers[1].low,-1); near(result.drivers[1].high,3);
+  const binary = [[1,0],[2,1],[3,0],[4,1]];
+  assert.equal(diagnoseByMethod('contrast', binary, [[0,1]], analyzeSpearmanDrivers(binary,1).drivers).drivers[0].importance, null);
+});
