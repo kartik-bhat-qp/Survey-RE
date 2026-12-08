@@ -92,7 +92,7 @@ interface TextAiDashboardCanvasProps {
   addedTopicSegmentWidgets?: TextAiTopicSegmentWidget[];
   /** KPI impact widgets added through the TextAI widget gallery. */
   addedKpiWidgets?: TextAiKpiWidgetInstance[];
-  onKpiChange?: (widgetId: string, config: TextAiKpiConfig) => void;
+  onKpiChange?: (widgetId: string, config: TextAiKpiConfig) => boolean;
   /** Sub-theme trend widgets added through the TextAI widget gallery. */
   addedSubthemeTrendWidgets?: TextAiSubthemeTrendWidgetInstance[];
   themePreferences: TextAiThemePreferences;
@@ -473,8 +473,7 @@ export function TextAiDashboardCanvas({
 
   function removeWidget(widgetId: string): void {
     const next=new Set(removedWidgetIds);next.add(widgetId);
-    if (widgetId.startsWith('kpi-widget-')) { setRemovedWidgetIds(next); return; }
-    try{localStorage.setItem(`text-ai-removed-widgets:${dashboardId}`,JSON.stringify([...next].filter(id => !id.startsWith('kpi-widget-'))));setRemovedWidgetIds(next);setDeleteError('');}
+    try{localStorage.setItem(`text-ai-removed-widgets:${dashboardId}`,JSON.stringify([...next]));setRemovedWidgetIds(next);setDeleteError('');}
     catch{setDeleteError('The widget could not be deleted because browser storage is unavailable.');}
   }
 
@@ -504,7 +503,10 @@ export function TextAiDashboardCanvas({
           <TextAiConfiguredWidget dashboardId={dashboardId} widgetId={id} kind="kpi-by-theme"
             title={widget.name ?? 'Impact on KPI'} design={design} dashboardFilter={dashboardFilter}
             readOnly={readOnly}
-            kpiBinding={{ config: widget.config ?? defaultTextAiKpiConfig(widget.kpiId), onChange: config => onKpiChange?.(widget.id, config) }}>
+            kpiBinding={onKpiChange && {
+              config: widget.config ?? defaultTextAiKpiConfig(widget.kpiId),
+              onChange: config => onKpiChange(widget.id, config),
+            }}>
           <TextAiKpiByThemeWidget
             key={widget.id}
             question={widget.question}

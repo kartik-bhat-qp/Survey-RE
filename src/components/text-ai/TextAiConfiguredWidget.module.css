@@ -219,6 +219,21 @@
 .footer .error {
   color: #b52d3c;
 }
+.settingsHelp {
+  color: #536273;
+  line-height: 1.5;
+  margin-top: 16px;
+}
+.settingsHelp summary {
+  color: #1b3380;
+  cursor: pointer;
+}
+.settingsHelp ul {
+  padding-inline-start: 22px;
+}
+.settingsHelp li + li {
+  margin-top: 8px;
+}
 .columnOrder {
   padding: 0;
   list-style: none;

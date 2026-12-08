@@ -138,6 +138,15 @@ test("Top N and manual display select categories without changing percentages or
     ).map((r) => r.id),
     ["b", "d", "a"],
   );
+  assert.deepEqual(
+    selectTextAiItems(rows, { ...s, order: "Ascending" }, r => r.label, r => r.count).map(r => r.id),
+    ["a", "d", "b"],
+  );
+  const alphabetical = [...rows, { id: "e", label: "Zeta", count: 20, percent: 20 }];
+  assert.deepEqual(
+    selectTextAiItems(alphabetical, { ...s, order: "Alphabetical" }, r => r.label, r => r.count).map(r => r.id),
+    ["b", "d", "e"],
+  );
   const selected = selectTextAiItems(
     rows,
     { ...s, display: "Selected", selectedIds: ["b"], precision: 2 },
@@ -187,6 +196,13 @@ test("trend interval grouping preserves weighted totals rather than averaging ro
   assert.equal(textAiTrendPoints("Monthly").length, 6);
   assert.equal(textAiTrendPoints("Quarterly").length, 2);
   assert.equal(textAiTrendPoints("Yearly").length, 1);
+});
+test("unobserved weeks leave calendar slots without sentiment points", () => {
+  const points = textAiTrendPoints("Weekly");
+  const beforeGap = points.findIndex(point => point.period === "2026-05-04");
+  assert.ok(beforeGap >= 0);
+  assert.equal(points[beforeGap + 1].period, "2026-05-25");
+  assert.equal(points[beforeGap + 1].slot - points[beforeGap].slot, 3);
 });
 test("reset defaults maintain widget-specific presentation and sentiment identities", () => {
   assert.equal(defaults("gauge", "Name").metric, "Percentage");

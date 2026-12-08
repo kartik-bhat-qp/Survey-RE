@@ -87,7 +87,7 @@ export function TextAiOverviewWidget({
   const parents = sourceRows.filter(
     (row) => !s.parentIds.length || s.parentIds.includes(row.id),
   );
-  const expandedBubble = selectedTheme
+  const expandedBubble = selectedTheme && s.bubbleLevel === "Themes"
     ? parents.find((row) => row.id === selectedTheme)
     : null;
   const allSubthemes = parents.flatMap((parent) =>
@@ -111,16 +111,21 @@ export function TextAiOverviewWidget({
       : parents;
   const bubbleRows = selectTextAiItems(
     bubbleSource.filter((row) => row.mentions >= s.minimumMentions),
-    s,
+    expandedBubble && s.display === "Selected" ? { ...s, display: "All" } : s,
     (row) => row.label,
     (row) => row.mentions,
   );
   const points = textAiTrendPoints(s.interval);
   const min = s.customAxis ? s.minimum : -2,
     max = s.customAxis ? s.maximum : 2;
-  const px = (i: number) =>
-    points.length === 1 ? 310 : 55 + (i * 510) / (points.length - 1);
+  const firstSlot = points[0]?.slot ?? 0;
+  const span = (points.at(-1)?.slot ?? 0) - firstSlot;
+  const px = (slot: number) => span ? 55 + ((slot - firstSlot) * 510) / span : 310;
   const py = (value: number) => 250 - ((value - min) / (max - min)) * 210;
+  const trendPath = points.map((point, index) => {
+    const contiguous = index > 0 && point.slot === points[index - 1].slot + 1;
+    return `${contiguous ? "L" : "M"}${px(point.slot)},${py(point.value)}`;
+  }).join(" ");
   return (
     <article className={styles.card} aria-label={`${TITLES[kind]} widget`}>
       <header className={`${styles.header} text-ai-widget-drag-handle`}>
@@ -308,14 +313,14 @@ export function TextAiOverviewWidget({
                 <g key={point.period}>
                   {(i % Math.max(1, Math.ceil(points.length / 7)) === 0 ||
                     i === points.length - 1) && (
-                    <text x={px(i)} y="275" textAnchor="middle">
+                    <text x={px(point.slot)} y="275" textAnchor="middle">
                       {point.period}
                     </text>
                   )}
                   {point.value >= min && point.value <= max && (
                     <>
                       <circle
-                        cx={px(i)}
+                        cx={px(point.slot)}
                         cy={py(point.value)}
                         r="4"
                         fill="var(--dashboard-series-0)"
@@ -326,7 +331,7 @@ export function TextAiOverviewWidget({
                       </circle>
                       {(s.labels || s.tooltip === "Always") && (
                         <text
-                          x={px(i)}
+                          x={px(point.slot)}
                           y={py(point.value) - 10}
                           textAnchor="middle"
                         >
@@ -342,11 +347,9 @@ export function TextAiOverviewWidget({
                   <rect x="50" y="40" width="520" height="210" />
                 </clipPath>
               </defs>
-              <polyline
+              <path
                 clipPath={`url(#${clipId})`}
-                points={points
-                  .map((p, i) => `${px(i)},${py(p.value)}`)
-                  .join(" ")}
+                d={trendPath}
                 fill="none"
                 stroke="var(--dashboard-series-0)"
                 strokeWidth="2"

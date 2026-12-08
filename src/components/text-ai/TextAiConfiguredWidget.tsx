@@ -3,6 +3,7 @@
 import {
   cloneElement,
   useId,
+  useRef,
   useState,
   type ReactElement,
   type CSSProperties,
@@ -18,6 +19,7 @@ import {
 import { getTextAiTypographyCssVars } from "@/components/text-ai/text-ai-typography";
 import {
   activeTextAiFilters,
+  defaultTextAiWidgetSettings,
   textAiWidgetSettingsKey,
   TEXT_AI_VIEWER_COLUMNS,
   type TextAiResponseFilter,
@@ -25,6 +27,7 @@ import {
   type TextAiWidgetSettings,
   type TextAiWidgetSettingsProps,
 } from "@/data/text-ai-widget-settings";
+import { TEXT_AI_WIDGET_SETTINGS_HELP } from "@/data/text-ai-widget-settings-help";
 import { useTextAiWidgetSettings } from "./useTextAiWidgetSettings";
 import { TextAiKpiSettingsFields } from "./TextAiKpiSetupFields";
 import type { TextAiKpiConfig } from "@/data/mock-text-ai-kpi-by-theme";
@@ -112,7 +115,7 @@ export function TextAiConfiguredWidget({
   sections?: string[];
   children: ReactElement<TextAiWidgetSettingsProps>;
   readOnly?: boolean;
-  kpiBinding?: { config: TextAiKpiConfig; onChange: (config: TextAiKpiConfig) => void };
+  kpiBinding?: { config: TextAiKpiConfig; onChange: (config: TextAiKpiConfig) => boolean };
 }) {
   const key = textAiWidgetSettingsKey(dashboardId, widgetId);
   const { settings, error, setError, update } = useTextAiWidgetSettings(
@@ -120,12 +123,13 @@ export function TextAiConfiguredWidget({
     kind,
     title,
     readOnly,
-    kind !== "kpi-by-theme",
   );
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("General");
   const id = useId();
   const s = settings;
+  const help = TEXT_AI_WIDGET_SETTINGS_HELP[kind];
+  const cardRef = useRef<HTMLDivElement>(null);
   const effectiveDesign: DashboardDesign =
     s.designScope === "Widget"
       ? {
@@ -163,6 +167,7 @@ export function TextAiConfiguredWidget({
   const unavailable = filters.length > 0 && kind !== "text-viewer" && kind !== "kpi-by-theme";
   const render = (preview: boolean) => (
     <div
+      ref={preview ? undefined : cardRef}
       style={style}
       className={`${styles.surface} ${unavailable ? styles.unavailable : ""}`}
       data-widget-settings-kind={kind}
@@ -339,8 +344,13 @@ export function TextAiConfiguredWidget({
   const renderAnalytics = () => (
     <>
       {kind === "kpi-by-theme" && <>
-        {kpiBinding && <TextAiKpiSettingsFields value={kpiBinding.config} onChange={kpiBinding.onChange} />}
+        {kpiBinding && <TextAiKpiSettingsFields value={kpiBinding.config} onChange={config => {
+          const saved = kpiBinding.onChange(config);
+          setError(saved ? "" : "KPI settings could not be saved. Your last saved settings are unchanged.");
+          return saved;
+        }} />}
         {select("Show themes", "display", ["All", "Top 3", "Top 5", "Top 10", "Top 15", "Top 20"])}
+        {toggle("Expand sub-themes by default", "expanded")}
         {toggle("Show Overall baseline", "showOverall")}
       </>}
       {hasLabels &&
@@ -418,6 +428,7 @@ export function TextAiConfiguredWidget({
       )}
       {isComparison && (
         <>
+          {toggle("Show response base", "showBase")}
           {toggle("Show Overall", "showOverall")}
           {toggle("Freeze first column", "freezeFirstColumn")}
           {toggle(
@@ -536,11 +547,21 @@ export function TextAiConfiguredWidget({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className={styles.overlay} />
-          <Dialog.Content className={styles.dialog} aria-describedby={undefined}>
+          <Dialog.Content
+            className={styles.dialog}
+            aria-describedby={undefined}
+            onCloseAutoFocus={event => {
+              const trigger = cardRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Widget menu"]');
+              if (trigger) {
+                event.preventDefault();
+                trigger.focus();
+              }
+            }}
+          >
             <div className={styles.preview}>{render(true)}</div>
             <aside className={styles.panel}>
               <header className={styles.panelHeader}>
-                <Dialog.Title>Settings</Dialog.Title>
+                <Dialog.Title>{help.name} settings</Dialog.Title>
                 <Dialog.Close aria-label="Close widget settings">
                   ×
                 </Dialog.Close>
@@ -632,6 +653,12 @@ export function TextAiConfiguredWidget({
                         )}
                       </>
                     )}
+                    <details className={styles.settingsHelp}>
+                      <summary>What these settings change</summary>
+                      <ul>
+                        {help.behavior.map(rule => <li key={rule}>{rule}</li>)}
+                      </ul>
+                    </details>
                   </>
                 )}
                 {tab === "Analytics" && renderAnalytics()}
@@ -779,11 +806,12 @@ export function TextAiConfiguredWidget({
                   </>
                 )}
               </div>
-              {error && (
-                <footer className={styles.footer}>
-                  <p role="alert" className={styles.error}>{error}</p>
-                </footer>
-              )}
+              <footer className={styles.footer}>
+                {error && <p role="alert" className={styles.error}>{error}</p>}
+                <button type="button" onClick={() => update(defaultTextAiWidgetSettings(kind, title))}>
+                  Reset widget settings
+                </button>
+              </footer>
             </aside>
           </Dialog.Content>
         </Dialog.Portal>

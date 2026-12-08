@@ -135,7 +135,7 @@ export function TextAiSubthemeStackbarWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[s.expanded]);
   const visibleThemes = useMemo(() => {
-    const filtered = rows.flatMap((theme) => {
+    const filtered = rows.flatMap((theme, index) => {
       const themeCandidate = Boolean(theme.emerging);
       const themeApproved =
         !themeCandidate ||
@@ -175,14 +175,25 @@ export function TextAiSubthemeStackbarWidget({
       return [
         {
           ...theme,
+          mentions: theme.mentions ?? Math.max(0, 420 - index * 48),
           emerging: themeEmerging,
           subthemes: approvedSubthemes,
         },
       ];
     });
 
-    const parents=filtered.filter(row=>!s.parentIds.length||s.parentIds.includes(row.id)).map(row=>({...row,subthemes:row.subthemes.filter(child=>!s.subthemeIds.length||s.subthemeIds.includes(child.id)).slice(0,s.childLimit||undefined)}));
-    return settings?selectTextAiItems(parents,s,row=>row.label,row=>Object.values(row.sentiment).reduce((a,b)=>a+b,0)):limitTextAiWidgetItems(parents,topN);
+    const parents = filtered.filter(row => !s.parentIds.length || s.parentIds.includes(row.id));
+    const visible = settings
+      ? selectTextAiItems(parents, s, row => row.label, row => row.mentions)
+      : limitTextAiWidgetItems(parents, topN);
+    return visible.map(row => {
+      const children = row.subthemes.filter(child =>
+        (!s.subthemeIds.length || s.subthemeIds.includes(child.id))
+        && (!s.hideEmpty || child.mentions !== 0),
+      );
+      if (s.childLimit) children.sort((a, b) => (b.mentions ?? 0) - (a.mentions ?? 0));
+      return { ...row, subthemes: children.slice(0, s.childLimit || undefined) };
+    });
   }, [rows, themePreferences, topN, settings, s]);
 
   function toggleTheme(themeId: string): void {
