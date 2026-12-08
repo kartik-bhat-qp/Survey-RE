@@ -54,6 +54,27 @@ const WuSlider = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSlider })),
   { ssr: false },
 );
+const WuSubtext = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSubtext })),
+  { ssr: false },
+);
+const WuText = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuText })),
+  { ssr: false },
+);
+const WuChip = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuChip })),
+  { ssr: false },
+);
+const WuSegmentedSelector = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSegmentedSelector })),
+  { ssr: false },
+);
+const WuSegmentedSelectorItem = dynamic(
+  () =>
+    import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSegmentedSelectorItem })),
+  { ssr: false },
+);
 
 const PLACE_SUGGESTIONS = [
   {
@@ -226,13 +247,13 @@ export function AddLocationModal({ open, onOpenChange, onSaved }: AddLocationMod
                 )
               }
             />
-            <p className={styles.sectionHint} style={{ marginTop: -8 }}>
+            <WuSubtext size="sm" as="p" className={styles.modalHint}>
               Search for a place, or click the map to drop a pin.
-            </p>
+            </WuSubtext>
             <div className={styles.pinMeta}>
-              <span>
+              <WuText size="sm" as="span" className={styles.pinMetaText}>
                 {pinned ? `Pinned at ${lat.toFixed(6)}, ${lng.toFixed(6)}` : 'No pin yet'}
-              </span>
+              </WuText>
               <WuButton
                 variant="link"
                 onClick={() => {
@@ -247,36 +268,43 @@ export function AddLocationModal({ open, onOpenChange, onSaved }: AddLocationMod
             <div>
               <div className={styles.radiusHeader}>
                 <WuLabel>Radius</WuLabel>
-                <span className={styles.sectionHint} style={{ margin: 0 }}>
+                <WuSubtext size="sm" as="span">
                   ≈ {areaKm2(radiusKm)} km² covered
-                </span>
+                </WuSubtext>
               </div>
               <div className={styles.radiusControls}>
                 <div className={styles.stepperBox}>
-                  <button type="button" className={styles.stepperBtn} onClick={() => bumpRadius(-1)}>
-                    −
-                  </button>
-                  <span className={styles.stepperValue}>{displayValue}</span>
-                  <button type="button" className={styles.stepperBtn} onClick={() => bumpRadius(1)}>
-                    +
-                  </button>
+                  <WuButton
+                    iconOnly
+                    size="sm"
+                    variant="secondary"
+                    aria-label="Decrease radius"
+                    onClick={() => bumpRadius(-1)}
+                    Icon={<span className="wm-remove" aria-hidden />}
+                  />
+                  <WuText size="sm" as="span" className={styles.stepperValue}>
+                    {displayValue}
+                  </WuText>
+                  <WuButton
+                    iconOnly
+                    size="sm"
+                    variant="secondary"
+                    aria-label="Increase radius"
+                    onClick={() => bumpRadius(1)}
+                    Icon={<span className="wm-add" aria-hidden />}
+                  />
                 </div>
-                <div className={styles.unitToggle}>
-                  <button
-                    type="button"
-                    className={`${styles.unitBtn} ${unit === 'km' ? styles.unitBtnActive : ''}`}
-                    onClick={() => setUnit('km')}
-                  >
-                    km
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.unitBtn} ${unit === 'm' ? styles.unitBtnActive : ''}`}
-                    onClick={() => setUnit('m')}
-                  >
-                    m
-                  </button>
-                </div>
+                <WuSegmentedSelector
+                  value={unit}
+                  onChange={(next) => {
+                    if (next === 'km' || next === 'm') setUnit(next);
+                  }}
+                  size="sm"
+                  aria-label="Radius unit"
+                >
+                  <WuSegmentedSelectorItem value="km">km</WuSegmentedSelectorItem>
+                  <WuSegmentedSelectorItem value="m">m</WuSegmentedSelectorItem>
+                </WuSegmentedSelector>
               </div>
               <WuSlider
                 min={100}
@@ -288,22 +316,26 @@ export function AddLocationModal({ open, onOpenChange, onSaved }: AddLocationMod
                 }}
               />
               <div className={styles.presetRow}>
-                {RADIUS_PRESETS_M.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className={`${styles.presetChip} ${
-                      radiusMeters === preset ? styles.presetChipActive : ''
-                    }`}
-                    onClick={() => setRadiusMeters(preset)}
-                  >
-                    {preset >= 1000 ? `${preset / 1000} km` : `${preset} m`}
-                  </button>
-                ))}
+                {RADIUS_PRESETS_M.map((preset) => {
+                  const active = radiusMeters === preset;
+                  return (
+                    <WuChip
+                      key={preset}
+                      size="md"
+                      shape="rounded"
+                      variant={active ? 'primary' : 'secondary'}
+                      selected={active}
+                      aria-pressed={active}
+                      onClick={() => setRadiusMeters(preset)}
+                    >
+                      {preset >= 1000 ? `${preset / 1000} km` : `${preset} m`}
+                    </WuChip>
+                  );
+                })}
               </div>
-              <p className={styles.sectionHint} style={{ marginTop: 8 }}>
+              <WuSubtext size="sm" as="p" className={styles.modalHint}>
                 Interviews within this distance of the pin count as this location.
-              </p>
+              </WuSubtext>
             </div>
 
             <WuFormGroup
@@ -334,7 +366,9 @@ export function AddLocationModal({ open, onOpenChange, onSaved }: AddLocationMod
         </div>
       </WuModalContent>
       <WuModalFooter style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-        <span className={styles.modalFooterMeta}>{footerLabel}</span>
+        <WuText size="sm" as="span" className={styles.modalFooterMeta}>
+          {footerLabel}
+        </WuText>
         <div style={{ display: 'flex', gap: 8 }}>
           <WuModalClose
             variant="outlined"

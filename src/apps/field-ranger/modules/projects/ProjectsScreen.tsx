@@ -60,36 +60,6 @@ function modeLabel(mode: Project['collectionMode']): string {
   return mode === 'OPEN' ? 'Open' : 'Assigned';
 }
 
-function coverClass(status: ProjectStatus): string {
-  switch (status) {
-    case 'ACTIVE':
-      return styles.coverActive;
-    case 'DRAFT':
-      return styles.coverDraft;
-    case 'PAUSED':
-      return styles.coverPaused;
-    case 'COMPLETED':
-      return styles.coverCompleted;
-    default:
-      return styles.coverDraft;
-  }
-}
-
-function statusChipClass(status: ProjectStatus): string {
-  switch (status) {
-    case 'ACTIVE':
-      return styles.statusActive;
-    case 'DRAFT':
-      return styles.statusDraft;
-    case 'PAUSED':
-      return styles.statusPaused;
-    case 'COMPLETED':
-      return styles.statusCompleted;
-    default:
-      return styles.statusDraft;
-  }
-}
-
 function submissionsLabel(count: number): string {
   if (count <= 0) return '0 submissions';
   return `${count} ${count === 1 ? 'submission' : 'submissions'}`;
@@ -298,7 +268,7 @@ export function ProjectsScreen() {
 
   const columns = useMemo(() => {
     if (!wick) return [] as IWuTableColumnDef<Project>[];
-    const { WuChip } = wick;
+    const { WuButton, WuChip, WuSubtext, WuText } = wick;
 
     return [
       {
@@ -313,13 +283,13 @@ export function ProjectsScreen() {
           const project = row.original;
           const muted = project.status === 'DRAFT' || project.status === 'PAUSED';
           return (
-            <button
-              type="button"
-              className={`${styles.projectName} ${muted ? styles.projectNameMuted : ''}`}
+            <WuButton
+              variant="link"
+              className={muted ? styles.projectNameMuted : undefined}
               onClick={() => openProject(project)}
             >
               {project.name}
-            </button>
+            </WuButton>
           );
         },
       },
@@ -333,9 +303,9 @@ export function ProjectsScreen() {
         minSize: 120,
         maxSize: 140,
         cell: ({ row }) => (
-          <span className={styles.lastUpdated}>
+          <WuSubtext size="sm" as="span" className={styles.lastUpdated}>
             {formatLastUpdated(row.original.updatedAt)}
-          </span>
+          </WuSubtext>
         ),
       },
       {
@@ -349,7 +319,9 @@ export function ProjectsScreen() {
         minSize: 90,
         maxSize: 110,
         cell: ({ row }) => (
-          <span className={styles.typeText}>{modeLabel(row.original.collectionMode)}</span>
+          <WuText size="sm" as="span" className={styles.typeText}>
+            {modeLabel(row.original.collectionMode)}
+          </WuText>
         ),
       },
       {
@@ -391,11 +363,11 @@ export function ProjectsScreen() {
         minSize: 90,
         maxSize: 110,
         cell: ({ row }) => (
-          <span className={styles.metricValue}>
+          <WuText size="sm" as="span" className={styles.metricValue}>
             {row.original.collectionMode === 'ASSIGNED'
               ? dashIfEmpty(contactCountForProject(row.original.id, contacts))
               : '—'}
-          </span>
+          </WuText>
         ),
       },
       {
@@ -408,7 +380,9 @@ export function ProjectsScreen() {
         minSize: 80,
         maxSize: 100,
         cell: ({ row }) => (
-          <span className={styles.metricValue}>{dashIfEmpty(row.original.agentCount)}</span>
+          <WuText size="sm" as="span" className={styles.metricValue}>
+            {dashIfEmpty(row.original.agentCount)}
+          </WuText>
         ),
       },
       {
@@ -421,9 +395,9 @@ export function ProjectsScreen() {
         minSize: 100,
         maxSize: 120,
         cell: ({ row }) => (
-          <span className={styles.metricValue}>
+          <WuText size="sm" as="span" className={styles.metricValue}>
             {dashIfEmpty(row.original.completedSubmissionCount)}
-          </span>
+          </WuText>
         ),
       },
       ...(isManager
@@ -440,17 +414,18 @@ export function ProjectsScreen() {
               maxSize: 64,
               cell: ({ row }: { row: { original: Project } }) => (
                 <div className={styles.rowDeleteAction}>
-                  <button
-                    type="button"
-                    className={styles.deleteBtn}
+                  <WuButton
+                    iconOnly
+                    size="sm"
+                    variant="secondary"
+                    color="error"
                     aria-label={`Delete ${row.original.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       setDeleteTarget({ mode: 'single', project: row.original });
                     }}
-                  >
-                    <span className="wm-delete" aria-hidden />
-                  </button>
+                    Icon={<span className="wm-delete" aria-hidden />}
+                  />
                 </div>
               ),
             },
@@ -485,7 +460,20 @@ export function ProjectsScreen() {
     );
   }
 
-  const { WuButton, WuInput, WuTable } = wick;
+  const {
+    WuButton,
+    WuCard,
+    WuCardFooter,
+    WuCardHeader,
+    WuChip,
+    WuHeading,
+    WuInput,
+    WuSegmentedSelector,
+    WuSegmentedSelectorItem,
+    WuSubtext,
+    WuTable,
+    WuText,
+  } = wick;
 
   const hasActiveFilters = Boolean(search.trim()) || statusFilter !== 'ALL';
   const emptyState =
@@ -532,10 +520,12 @@ export function ProjectsScreen() {
     <PageContainer>
       <div className={styles.pageHeader}>
         <div className={styles.pageHeaderText}>
-          <h1 className={styles.pageTitle}>Projects</h1>
-          <p className={styles.pageSubtitle}>
+          <WuHeading size="xl" className={styles.pageTitle}>
+            Projects
+          </WuHeading>
+          <WuSubtext size="md" className={styles.pageSubtitle}>
             Create and manage offline data collection projects.
-          </p>
+          </WuSubtext>
         </div>
         {isManager ? (
           <WuButton
@@ -559,65 +549,67 @@ export function ProjectsScreen() {
             iconPosition="left"
           />
           {search ? (
-            <button
-              type="button"
+            <WuButton
+              iconOnly
+              size="sm"
+              variant="secondary"
               className={styles.searchClear}
               aria-label="Clear search"
               onClick={() => setSearch('')}
-            >
-              <span className="wm-close" aria-hidden />
-            </button>
+              Icon={<span className="wm-close" aria-hidden />}
+            />
           ) : null}
         </div>
-        <div className={styles.viewToggle} role="group" aria-label="View">
-          <button
-            type="button"
-            className={viewMode === 'card' ? styles.viewBtnActive : styles.viewBtn}
-            aria-label="Card view"
-            aria-pressed={viewMode === 'card'}
-            onClick={() => setProjectsViewMode('card')}
-          >
+        <WuSegmentedSelector
+          className={styles.viewToggle}
+          value={viewMode}
+          onChange={(value) => {
+            if (value === 'card' || value === 'list') setProjectsViewMode(value);
+          }}
+          size="sm"
+          iconOnly
+          aria-label="View"
+        >
+          <WuSegmentedSelectorItem value="card" aria-label="Card view">
             <span className="wm-grid-view" aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={viewMode === 'list' ? styles.viewBtnActive : styles.viewBtn}
-            aria-label="List view"
-            aria-pressed={viewMode === 'list'}
-            onClick={() => setProjectsViewMode('list')}
-          >
+          </WuSegmentedSelectorItem>
+          <WuSegmentedSelectorItem value="list" aria-label="List view">
             <span className="wm-view-list" aria-hidden />
-          </button>
-        </div>
+          </WuSegmentedSelectorItem>
+        </WuSegmentedSelector>
       </div>
 
       <div className={styles.filterRow} role="group" aria-label="Filter by status">
         {STATUS_FILTERS.map((filter) => {
           const active = statusFilter === filter.id;
           return (
-            <button
+            <WuChip
               key={filter.id}
-              type="button"
-              className={active ? styles.filterChipActive : styles.filterChip}
+              size="md"
+              shape="rounded"
+              variant={active ? 'primary' : 'secondary'}
+              selected={active}
               aria-pressed={active}
               onClick={() => setStatusFilter(filter.id)}
             >
               {filter.label} {statusCounts[filter.id]}
-            </button>
+            </WuChip>
           );
         })}
       </div>
 
       {isManager && selectedRows.length > 0 ? (
         <div className={styles.selectionBar}>
-          <span className={styles.selectionCount}>{selectedRows.length} selected</span>
-          <button
-            type="button"
-            className={styles.bulkDelete}
+          <WuText size="sm" as="span" className={styles.selectionCount}>
+            {selectedRows.length} selected
+          </WuText>
+          <WuButton
+            variant="link"
+            color="error"
             onClick={() => setDeleteTarget({ mode: 'bulk', projects: selectedRows })}
           >
             Delete
-          </button>
+          </WuButton>
         </div>
       ) : null}
 
@@ -645,10 +637,12 @@ export function ProjectsScreen() {
           {filteredProjects.map((project) => {
             const muted = project.status === 'DRAFT' || project.status === 'PAUSED';
             const mode = modeLabel(project.collectionMode);
+            const statusColor = statusChipColor(project.status);
 
             return (
-              <article
+              <WuCard
                 key={project.id}
+                rounded
                 role="button"
                 tabIndex={0}
                 className={styles.projectCard}
@@ -660,17 +654,18 @@ export function ProjectsScreen() {
                   }
                 }}
               >
-                <div className={`${styles.cardCover} ${coverClass(project.status)}`} />
-                <div className={styles.cardBody}>
+                <WuCardHeader className={styles.cardHeader}>
                   <div className={styles.cardTop}>
                     <div className={styles.cardChips}>
-                      <span
-                        className={`${styles.statusChip} ${statusChipClass(project.status)}`}
+                      <WuChip
+                        size="sm"
+                        shape="rounded"
+                        color={statusColor}
+                        variant={statusColor ? 'primary' : 'secondary'}
                       >
-                        <span className={styles.statusChipDot} aria-hidden />
                         {statusLabel(project.status)}
-                      </span>
-                      <span className={styles.modeChip}>
+                      </WuChip>
+                      <WuChip size="sm" shape="rounded" variant="secondary">
                         <span
                           className={`${styles.modeChipIcon} ${
                             project.collectionMode === 'OPEN' ? 'wm-public' : 'wm-assignment'
@@ -678,7 +673,7 @@ export function ProjectsScreen() {
                           aria-hidden
                         />
                         {mode}
-                      </span>
+                      </WuChip>
                     </div>
 
                     {isManager ? (
@@ -687,44 +682,48 @@ export function ProjectsScreen() {
                         onClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => event.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          className={styles.quickActionBtn}
+                        <WuButton
+                          iconOnly
+                          size="sm"
+                          variant="secondary"
                           aria-label={`Open ${project.name}`}
                           title="Open"
                           onClick={() => openProject(project)}
-                        >
-                          <span className="wm-open-in-new" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.quickActionBtn}
+                          Icon={<span className="wm-open-in-new" aria-hidden />}
+                        />
+                        <WuButton
+                          iconOnly
+                          size="sm"
+                          variant="secondary"
                           aria-label={`Edit ${project.name}`}
                           title="Edit"
                           onClick={() => editProject(project)}
-                        >
-                          <span className="wm-edit" aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.quickActionBtn} ${styles.quickActionDanger}`}
+                          Icon={<span className="wm-edit" aria-hidden />}
+                        />
+                        <WuButton
+                          iconOnly
+                          size="sm"
+                          variant="secondary"
+                          color="error"
                           aria-label={`Delete ${project.name}`}
                           title="Delete"
                           onClick={() => setDeleteTarget({ mode: 'single', project })}
-                        >
-                          <span className="wm-delete" aria-hidden />
-                        </button>
+                          Icon={<span className="wm-delete" aria-hidden />}
+                        />
                       </div>
                     ) : null}
                   </div>
 
-                  <h3
+                  <WuHeading
+                    size="sm"
                     className={`${styles.cardName} ${muted ? styles.cardNameMuted : ''}`}
                   >
                     {project.name}
-                  </h3>
+                  </WuHeading>
+                </WuCardHeader>
 
-                  <p className={styles.cardMeta}>
+                <div className={styles.cardBody}>
+                  <WuSubtext size="sm" as="p" className={styles.cardMeta}>
                     <span
                       className={`${styles.cardMetaIcon} ${
                         project.collectionMode === 'OPEN' ? 'wm-groups' : 'wm-contacts'
@@ -736,28 +735,29 @@ export function ProjectsScreen() {
                       ·
                     </span>
                     <span>{submissionsLabel(project.completedSubmissionCount)}</span>
-                  </p>
-
-                  <div className={styles.cardFooter}>
-                    <span className={styles.cardUpdated}>
-                      <span className={`${styles.cardUpdatedIcon} wm-schedule`} aria-hidden />
-                      Updated {formatRelativeTime(project.updatedAt)}
-                    </span>
-                    <button
-                      type="button"
-                      className={`${styles.cardFooterAction} ${
-                        project.status === 'DRAFT' ? styles.cardFooterActionMuted : ''
-                      }`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        openProject(project);
-                      }}
-                    >
-                      {footerActionLabel(project.status)}
-                    </button>
-                  </div>
+                  </WuSubtext>
                 </div>
-              </article>
+
+                <WuCardFooter className={styles.cardFooter}>
+                  <WuSubtext size="sm" as="span" className={styles.cardUpdated}>
+                    <span className={`${styles.cardUpdatedIcon} wm-schedule`} aria-hidden />
+                    Updated {formatRelativeTime(project.updatedAt)}
+                  </WuSubtext>
+                  <WuButton
+                    variant="link"
+                    size="sm"
+                    className={`${styles.cardFooterAction}${
+                      project.status === 'DRAFT' ? ` ${styles.cardFooterActionMuted}` : ''
+                    }`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openProject(project);
+                    }}
+                  >
+                    {footerActionLabel(project.status)}
+                  </WuButton>
+                </WuCardFooter>
+              </WuCard>
             );
           })}
         </div>

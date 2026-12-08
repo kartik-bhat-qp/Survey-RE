@@ -8,6 +8,7 @@ import type { IWuTableColumnDef, IWuTableRowSelection } from '@npm-questionpro/w
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 
 import { AddToFieldTeamModal } from '@field-ranger/components/shared/AddToFieldTeamModal';
+import { AgentStatusBadge } from '@field-ranger/components/shared/AgentStatusBadge';
 import { EmptyState } from '@field-ranger/components/shared/EmptyState';
 import { Stepper, type StepperStep } from '@field-ranger/components/shared/Stepper';
 import {
@@ -115,25 +116,69 @@ const WuCard = dynamic(
   () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuCard })),
   { ssr: false },
 );
+const WuCardHeader = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuCardHeader })),
+  { ssr: false },
+);
+const WuHeading = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuHeading })),
+  { ssr: false },
+);
+const WuSubtext = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuSubtext })),
+  { ssr: false },
+);
+const WuText = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuText })),
+  { ssr: false },
+);
+const WuAlert = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuAlert })),
+  { ssr: false },
+);
+const WuAvatar = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuAvatar })),
+  { ssr: false },
+);
+const WuRadioGroup = dynamic(
+  () => import('@npm-questionpro/wick-ui-lib').then((m) => ({ default: m.WuRadioGroup })),
+  { ssr: false },
+);
 
 type SurveyFolder = MockSurveyFolderId;
 
 const SURVEY_PAGE_SIZE = 100;
 
-function surveyStatusClass(status: MockSurveyOption['status']): string {
+type SurveyChipStyle = {
+  color?: 'success' | 'warning' | 'danger';
+  variant: 'primary' | 'secondary';
+};
+
+function surveyStatusChip(status: MockSurveyOption['status']): SurveyChipStyle {
   switch (status) {
     case 'Active':
     case 'Published':
-      return styles.statusActive;
+      return { color: 'success', variant: 'primary' };
     case 'Draft':
-      return styles.statusDraft;
+      return { variant: 'secondary' };
     case 'Paused':
-      return styles.statusPaused;
+      return { color: 'danger', variant: 'primary' };
     case 'Completed':
-      return styles.statusCompleted;
+      return { variant: 'secondary' };
     default:
-      return styles.statusDraft;
+      return { color: 'warning', variant: 'primary' };
   }
+}
+
+function AgentAvatar({ name, color }: { name: string; color: string }) {
+  return (
+    <WuAvatar
+      size="sm"
+      alt={name}
+      fallback={initials(name)}
+      style={{ backgroundColor: color, color: '#fff' }}
+    />
+  );
 }
 
 function surveyStatusLabel(status: MockSurveyOption['status']): string {
@@ -507,10 +552,6 @@ export function CreateProjectScreen() {
     [activeLocations, locationIds],
   );
 
-  const locationSelectOptions = useMemo((): SelectOption[] => {
-    return projectLocations.map((l) => ({ value: l.id, label: l.name }));
-  }, [projectLocations]);
-
   const saveDraftToStore = useCallback(
     (navigateAway = false) => {
       setBusy(true);
@@ -661,45 +702,117 @@ export function CreateProjectScreen() {
         {
           accessorKey: 'name',
           header: 'Name',
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 220,
+          minSize: 160,
           cell: ({ row }) => (
             <div className={styles.agentCell}>
-              <span
-                className={styles.avatar}
-                style={{ backgroundColor: row.original.color }}
-                aria-hidden
-              >
-                {initials(row.original.name)}
-              </span>
-              <span>{row.original.name}</span>
+              <AgentAvatar name={row.original.name} color={row.original.color} />
+              <span className={styles.agentName}>{row.original.name}</span>
             </div>
           ),
         },
-        { accessorKey: 'email', header: 'Email' },
+        {
+          accessorKey: 'email',
+          header: 'Email',
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 220,
+          minSize: 160,
+          cell: ({ row }) => (
+            <span className={styles.agentEmail} title={row.original.email}>
+              {row.original.email}
+            </span>
+          ),
+        },
         {
           id: 'phone',
+          accessorKey: 'phone',
           header: 'Phone',
-          cell: ({ row }) => row.original.phone ?? '—',
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 130,
+          minSize: 110,
+          maxSize: 150,
+          cell: ({ row }) => (
+            <span className={styles.agentPhone}>{row.original.phone ?? '—'}</span>
+          ),
         },
         {
           id: 'status',
+          accessorKey: 'status',
           header: 'Status',
-          cell: ({ row }) => {
-            const status = row.original.status;
-            if (status === 'ACTIVE') return 'Active';
-            if (status === 'INVITED') return 'Invited';
-            return status;
-          },
+          enableSorting: true,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 120,
+          minSize: 100,
+          maxSize: 140,
+          cell: ({ row }) => <AgentStatusBadge status={row.original.status} />,
         },
         {
           id: 'login',
           header: 'App login',
+          enableSorting: false,
+          cellAlign: 'left' as const,
+          headerAlign: 'left' as const,
+          size: 170,
+          minSize: 150,
+          maxSize: 200,
           cell: ({ row }) => {
             const agent = row.original;
+            if (agent.status === 'ACTIVE' && agent.inviteStatus !== 'FAILED') {
+              return <span className={styles.agentLoginMuted}>—</span>;
+            }
+            if (agent.inviteStatus === 'FAILED') {
+              return (
+                <span className={styles.chipInner}>
+                  <span className={styles.inviteFailed}>Invite failed</span>
+                  <WuButton
+                    variant="link"
+                    size="sm"
+                    className={styles.agentLoginAction}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resendInvitation(agent.id);
+                      showToast({ message: 'Invitation resent', variant: 'success' });
+                    }}
+                  >
+                    Send
+                  </WuButton>
+                </span>
+              );
+            }
+            if (agent.inviteStatus === 'NOT_SENT') {
+              return (
+                <span className={styles.chipInner}>
+                  <span className={styles.agentLoginMuted}>Invite not sent</span>
+                  <WuButton
+                    variant="link"
+                    size="sm"
+                    className={styles.agentLoginAction}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resendInvitation(agent.id);
+                      showToast({ message: 'Invitation sent', variant: 'success' });
+                    }}
+                  >
+                    Send
+                  </WuButton>
+                </span>
+              );
+            }
             return (
               <span className={styles.chipInner}>
-                Invite sent
+                <span className={styles.agentLoginMuted}>Invite sent</span>
                 <WuButton
                   variant="link"
+                  size="sm"
+                  className={styles.agentLoginAction}
                   onClick={(e) => {
                     e.stopPropagation();
                     resendInvitation(agent.id);
@@ -727,60 +840,143 @@ export function CreateProjectScreen() {
   };
 
   const renderAutonomyCard = (value: QcAutonomy, title: string, desc: string) => (
-    <button
-      type="button"
-      className={`${styles.radioCard} ${qcConfig.autonomy === value ? styles.radioCardActive : ''}`}
+    <WuCard
+      rounded
+      role="radio"
+      tabIndex={0}
+      aria-checked={qcConfig.autonomy === value}
+      className={`${styles.choiceCard} ${styles.choiceCardWrap} ${qcConfig.autonomy === value ? styles.choiceCardSelected : ''}`}
       onClick={() => setQcConfig((c) => ({ ...c, autonomy: value }))}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          setQcConfig((c) => ({ ...c, autonomy: value }));
+        }
+      }}
     >
-      <span className={styles.radioDot} aria-hidden />
-      <span className={styles.radioBody}>
-        <div className={styles.optionTitle}>{title}</div>
-        <div className={styles.optionDesc}>{desc}</div>
+      <span
+        className={`${styles.choiceRadio} ${qcConfig.autonomy === value ? styles.choiceRadioSelected : ''}`}
+        aria-hidden
+      />
+      <span className={styles.choiceText}>
+        <WuText size="sm" as="span" className={styles.optionTitle}>
+          {title}
+        </WuText>
+        <WuSubtext size="sm" as="span" className={styles.optionDesc}>
+          {desc}
+        </WuSubtext>
       </span>
-    </button>
+    </WuCard>
   );
 
   const renderCaptureRadios = (
     groupName: string,
     value: AuditCapturePoint,
     onChange: (point: AuditCapturePoint) => void,
+    disabled = false,
   ) => (
-    <div>
-      <div className={styles.auditLabel}>Capture points</div>
-      <div className={styles.captureRadio}>
-        {CAPTURE_POINT_OPTIONS.map((opt) => (
-          <label key={opt.value} className={styles.captureOption}>
-            <input
-              type="radio"
-              name={groupName}
-              checked={value === opt.value}
-              onChange={() => onChange(opt.value)}
-            />
-            {opt.label}
-          </label>
-        ))}
-      </div>
-    </div>
+    <WuFormGroup Label={<WuLabel>Capture points</WuLabel>}>
+      <WuRadioGroup
+        id={groupName}
+        orientation="vertical"
+        disabled={disabled}
+        options={CAPTURE_POINT_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+        value={value}
+        onChange={(next) => onChange(next as AuditCapturePoint)}
+      />
+    </WuFormGroup>
   );
 
   const reviewEdit = (stepId: WizardStepId) => (
-    <button
-      type="button"
-      className={styles.editBtn}
+    <WuButton
+      iconOnly
+      size="sm"
+      variant="link"
       aria-label={`Edit ${stepId}`}
+      title="Edit"
       onClick={() => jumpToStep(stepId)}
-    >
-      ✎
-    </button>
+      Icon={<span className="wm-edit" aria-hidden />}
+    />
   );
 
   const renderReviewCard = (title: string, stepId: WizardStepId, children: ReactNode) => (
-    <div className={styles.reviewCard}>
-      <div className={styles.reviewCardHead}>
-        <h3 className={styles.reviewCardTitle}>{title}</h3>
+    <WuCard rounded className={styles.reviewCard}>
+      <WuCardHeader className={styles.reviewCardHead}>
+        <WuSubtext size="sm" as="span" className={styles.reviewCardTitle}>
+          {title}
+        </WuSubtext>
         {reviewEdit(stepId)}
-      </div>
+      </WuCardHeader>
       {children}
+    </WuCard>
+  );
+
+  const renderReviewRow = (label: string, value: ReactNode) => (
+    <div className={styles.reviewRow}>
+      <WuSubtext size="sm" as="span">
+        {label}
+      </WuSubtext>
+      <WuText size="sm" as="span" className={styles.reviewRowValue}>
+        {value}
+      </WuText>
+    </div>
+  );
+
+  const renderReviewLine = (text: ReactNode, key?: string) => (
+    <WuText key={key} size="sm" as="p" className={styles.reviewLine}>
+      {text}
+    </WuText>
+  );
+
+  const renderInfoButton = (label: string, content: string) => (
+    <WuTooltip Content={content} position={{ side: 'top' }}>
+      <WuButton
+        iconOnly
+        size="sm"
+        variant="link"
+        aria-label={label}
+        Icon={<span className="wm-info" aria-hidden />}
+      />
+    </WuTooltip>
+  );
+
+  const renderChoiceBody = (
+    selected: boolean,
+    title: string,
+    description: string,
+    comingSoon?: boolean,
+  ) => (
+    <>
+      <span
+        className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
+        aria-hidden
+      />
+      <span className={styles.choiceText}>
+        <span className={styles.choiceTitleRow}>
+          <WuText size="sm" as="span" className={styles.choiceTitle}>
+            {title}
+          </WuText>
+          {comingSoon ? (
+            <WuChip size="sm" shape="rounded" variant="secondary">
+              Coming soon
+            </WuChip>
+          ) : null}
+        </span>
+        <WuSubtext size="sm" as="span" className={styles.choiceDescription}>
+          {description}
+        </WuSubtext>
+      </span>
+    </>
+  );
+
+  const renderSectionHeader = (title: string, hint?: string) => (
+    <div className={styles.sectionHeader}>
+      <WuHeading size="sm">{title}</WuHeading>
+      {hint ? (
+        <WuSubtext size="sm" as="p">
+          {hint}
+        </WuSubtext>
+      ) : null}
     </div>
   );
 
@@ -867,15 +1063,7 @@ export function CreateProjectScreen() {
                 Label={
                   <span className={styles.labelWithInfo}>
                     <WuLabel>Study type</WuLabel>
-                    <WuTooltip Content={STUDY_TYPE_INFO} position={{ side: 'top' }}>
-                      <button
-                        type="button"
-                        className={styles.infoButton}
-                        aria-label="About study type"
-                      >
-                        <span className="wm-info" aria-hidden />
-                      </button>
-                    </WuTooltip>
+                    {renderInfoButton('About study type', STUDY_TYPE_INFO)}
                   </span>
                 }
                 Input={
@@ -898,14 +1086,7 @@ export function CreateProjectScreen() {
                             }
                           }}
                         >
-                          <span
-                            className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
-                            aria-hidden
-                          />
-                          <span className={styles.choiceText}>
-                            <span className={styles.choiceTitle}>{opt.title}</span>
-                            <span className={styles.choiceDescription}>{opt.description}</span>
-                          </span>
+                          {renderChoiceBody(selected, opt.title, opt.description)}
                         </WuCard>
                       );
                     })}
@@ -917,15 +1098,7 @@ export function CreateProjectScreen() {
                 Label={
                   <span className={styles.labelWithInfo}>
                     <WuLabel>Collection mode</WuLabel>
-                    <WuTooltip Content={COLLECTION_MODE_INFO} position={{ side: 'top' }}>
-                      <button
-                        type="button"
-                        className={styles.infoButton}
-                        aria-label="About collection mode"
-                      >
-                        <span className="wm-info" aria-hidden />
-                      </button>
-                    </WuTooltip>
+                    {renderInfoButton('About collection mode', COLLECTION_MODE_INFO)}
                   </span>
                 }
                 Input={
@@ -952,14 +1125,7 @@ export function CreateProjectScreen() {
                             }
                           }}
                         >
-                          <span
-                            className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
-                            aria-hidden
-                          />
-                          <span className={styles.choiceText}>
-                            <span className={styles.choiceTitle}>{opt.title}</span>
-                            <span className={styles.choiceDescription}>{opt.description}</span>
-                          </span>
+                          {renderChoiceBody(selected, opt.title, opt.description)}
                         </WuCard>
                       );
                     })}
@@ -975,15 +1141,7 @@ export function CreateProjectScreen() {
                         Response target
                         <span className={styles.optionalMark}>(optional)</span>
                       </WuLabel>
-                      <WuTooltip Content={RESPONSES_INFO} position={{ side: 'top' }}>
-                        <button
-                          type="button"
-                          className={styles.infoButton}
-                          aria-label="About response target"
-                        >
-                          <span className="wm-info" aria-hidden />
-                        </button>
-                      </WuTooltip>
+                      {renderInfoButton('About response target', RESPONSES_INFO)}
                     </span>
                   }
                   Input={
@@ -1024,19 +1182,7 @@ export function CreateProjectScreen() {
                               }
                             }}
                           >
-                            <span
-                              className={`${styles.choiceRadio} ${selected ? styles.choiceRadioSelected : ''}`}
-                              aria-hidden
-                            />
-                            <span className={styles.choiceText}>
-                              <span className={styles.choiceTitleRow}>
-                                <span className={styles.choiceTitle}>{opt.title}</span>
-                                {opt.comingSoon ? (
-                                  <span className={styles.comingSoonChip}>Coming soon</span>
-                                ) : null}
-                              </span>
-                              <span className={styles.choiceDescription}>{opt.description}</span>
-                            </span>
+                            {renderChoiceBody(selected, opt.title, opt.description, opt.comingSoon)}
                           </WuCard>
                         );
                       })}
@@ -1084,15 +1230,16 @@ export function CreateProjectScreen() {
             <div className={styles.surveyLayout}>
               <aside className={styles.folderList} aria-label="Survey folders">
                 {SURVEY_FOLDERS.map((folder) => (
-                  <button
+                  <WuButton
                     key={folder.id}
-                    type="button"
-                    className={`${styles.folderBtn} ${surveyFolder === folder.id ? styles.folderBtnActive : ''}`}
+                    variant={surveyFolder === folder.id ? 'secondary' : 'link'}
+                    selected={surveyFolder === folder.id}
+                    className={styles.folderBtn}
+                    Icon={<span className={`wm-folder ${styles.folderIcon}`} aria-hidden />}
                     onClick={() => setSurveyFolder(folder.id)}
                   >
-                    <span className={`wm-folder ${styles.folderIcon}`} aria-hidden />
                     <span className={styles.folderLabel}>{folder.label}</span>
-                  </button>
+                  </WuButton>
                 ))}
               </aside>
               <div className={styles.surveyPane}>
@@ -1106,53 +1253,64 @@ export function CreateProjectScreen() {
                     />
                   </div>
                   <div className={styles.surveyToolbarMeta}>
-                    <span className={styles.surveyCount}>
+                    <WuSubtext size="sm" as="span" className={styles.surveyCount}>
                       {folderSurveys.length} survey{folderSurveys.length === 1 ? '' : 's'}
-                    </span>
+                    </WuSubtext>
                     <div className={styles.surveyPager}>
-                      <button
-                        type="button"
-                        className={styles.pagerBtn}
+                      <WuButton
+                        iconOnly
+                        size="sm"
+                        variant="outlined"
                         aria-label="Previous page"
                         disabled={surveyPage <= 0}
                         onClick={() => setSurveyPage((p) => Math.max(0, p - 1))}
-                      >
-                        ‹
-                      </button>
-                      <span className={styles.pagerRange}>{surveyRangeLabel}</span>
-                      <button
-                        type="button"
-                        className={styles.pagerBtn}
+                        Icon={<span className="wm-chevron-left" aria-hidden />}
+                      />
+                      <WuText size="sm" as="span" className={styles.pagerRange}>
+                        {surveyRangeLabel}
+                      </WuText>
+                      <WuButton
+                        iconOnly
+                        size="sm"
+                        variant="outlined"
                         aria-label="Next page"
                         disabled={surveyPage >= surveyPageCount - 1}
                         onClick={() =>
                           setSurveyPage((p) => Math.min(surveyPageCount - 1, p + 1))
                         }
-                      >
-                        ›
-                      </button>
+                        Icon={<span className="wm-chevron-right" aria-hidden />}
+                      />
                     </div>
                   </div>
                 </div>
                 <div className={styles.surveyTableWrap}>
                   <div className={`${styles.surveyRow} ${styles.surveyRowHeader}`} aria-hidden>
                     <span />
-                    <span>Survey</span>
-                    <span>Status</span>
-                    <span>Created on</span>
-                    <span>Completed responses</span>
+                    <WuText size="sm" as="span" className={styles.surveyHeaderCell}>
+                      Survey
+                    </WuText>
+                    <WuText size="sm" as="span" className={styles.surveyHeaderCell}>
+                      Status
+                    </WuText>
+                    <WuText size="sm" as="span" className={styles.surveyHeaderCell}>
+                      Created on
+                    </WuText>
+                    <WuText size="sm" as="span" className={styles.surveyHeaderCell}>
+                      Completed responses
+                    </WuText>
                   </div>
                   {pagedSurveys.length === 0 ? (
-                    <div className={styles.surveyEmpty}>No surveys in this folder.</div>
+                    <WuSubtext size="md" as="div" className={styles.surveyEmpty}>
+                      No surveys in this folder.
+                    </WuSubtext>
                   ) : (
                     pagedSurveys.map((survey) => {
                       const isDraft = survey.status === 'Draft';
                       const selected = surveyId === survey.id;
+                      const chip = surveyStatusChip(survey.status);
                       return (
-                        <button
+                        <div
                           key={survey.id}
-                          type="button"
-                          disabled={isDraft}
                           className={`${styles.surveyRow} ${selected ? styles.surveyRowSelected : ''} ${isDraft ? styles.surveyRowDisabled : ''}`}
                           onClick={() => {
                             if (!isDraft) setSurveyId(survey.id);
@@ -1160,39 +1318,48 @@ export function CreateProjectScreen() {
                         >
                           <input
                             type="radio"
+                            name="wizard-survey"
+                            className={styles.surveyRowRadio}
+                            aria-label={`Select ${survey.name}`}
                             checked={selected}
                             disabled={isDraft}
-                            onChange={() => setSurveyId(survey.id)}
-                            aria-label={`Select ${survey.name}`}
+                            onChange={() => {
+                              if (!isDraft) setSurveyId(survey.id);
+                            }}
+                            onClick={(event) => event.stopPropagation()}
                           />
                           <WuTooltip Content={survey.name} position={{ side: 'top' }}>
-                            <span className={styles.surveyName}>{survey.name}</span>
+                            <WuText size="sm" as="span" className={styles.surveyName}>
+                              {survey.name}
+                            </WuText>
                           </WuTooltip>
                           <span>
-                            <span
-                              className={`${styles.statusChip} ${surveyStatusClass(survey.status)}`}
-                            >
+                            <WuChip size="sm" color={chip.color} variant={chip.variant}>
                               {surveyStatusLabel(survey.status)}
-                            </span>
+                            </WuChip>
                           </span>
-                          <span className={styles.surveyMeta}>{survey.createdOn}</span>
-                          <span className={styles.surveyMeta}>
+                          <WuSubtext size="sm" as="span">
+                            {survey.createdOn}
+                          </WuSubtext>
+                          <WuSubtext size="sm" as="span">
                             {survey.completedResponses.toLocaleString()}
-                          </span>
-                        </button>
+                          </WuSubtext>
+                        </div>
                       );
                     })
                   )}
                 </div>
                 {selectedSurvey ? (
-                  <div className={styles.surveySelected}>
+                  <WuText size="sm" as="div" className={styles.surveySelected}>
                     Selected: <strong>{selectedSurvey.name}</strong>
                     <span aria-hidden> · </span>
                     {selectedSurvey.questionCount} question
                     {selectedSurvey.questionCount === 1 ? '' : 's'}
-                  </div>
+                  </WuText>
                 ) : (
-                  <div className={styles.surveySelectedMuted}>Select a survey to continue</div>
+                  <WuSubtext size="sm" as="div" className={styles.surveySelectedMuted}>
+                    Choose a survey to link it to this project.
+                  </WuSubtext>
                 )}
               </div>
             </div>
@@ -1209,75 +1376,99 @@ export function CreateProjectScreen() {
             (o) => o.value === (auditConfig.audioStartQuestionId ?? 'start'),
           ) ?? audioOptions[0];
         return (
-          <div className={styles.formCard}>
-            <div
+          <WuCard rounded className={styles.formCard}>
+            <WuCard
+              rounded
               className={`${styles.masterCard} ${auditConfig.enabled ? styles.masterCardOn : ''}`}
             >
               <div>
-                <div className={styles.masterTitle}>Audit Mode</div>
-                <p className={styles.masterDesc}>
+                <WuText size="md" as="div" className={styles.sectionTitle}>
+                  Audit Mode
+                </WuText>
+                <WuSubtext size="sm" as="p" className={styles.masterDesc}>
                   Turn on field auditing for this project and its linked survey.
                   {selectedSurvey
-                    ? ` ${selectedSurvey.name} · ${selectedSurvey.questionCount} questions`
+                    ? ` ${selectedSurvey.name} - ${selectedSurvey.questionCount} question${
+                        selectedSurvey.questionCount === 1 ? '' : 's'
+                      }`
                     : ''}
-                </p>
+                </WuSubtext>
               </div>
               <WuToggle
                 checked={auditConfig.enabled}
                 onChange={(checked) => setAuditConfig((a) => ({ ...a, enabled: checked }))}
               />
-            </div>
+            </WuCard>
 
             <div className={styles.auditGrid}>
-              <div className={`${styles.auditCard} ${auditDisabled ? styles.auditCardDisabled : ''}`}>
+              <WuCard
+                rounded
+                className={`${styles.auditCard} ${auditDisabled ? styles.auditCardDisabled : ''}`}
+              >
                 <div className={styles.auditCardHeader}>
-                  <span className={styles.auditCardTitle}>Record Audio</span>
+                  <WuText size="md" as="div" className={styles.sectionTitle}>
+                    Record Audio
+                  </WuText>
                   <WuToggle
                     checked={auditConfig.recordAudio}
                     disabled={auditDisabled}
                     onChange={(checked) => setAuditConfig((a) => ({ ...a, recordAudio: checked }))}
                   />
                 </div>
-                <>
-                  <div className={styles.auditLabel}>Start question</div>
-                  <WuSelect
-                    data={audioOptions}
-                    accessorKey={{ value: 'value', label: 'label' }}
-                    value={audioValue}
-                    onSelect={(option) => {
-                      if (
-                        option &&
-                        !Array.isArray(option) &&
-                        typeof option === 'object' &&
-                        'value' in option
-                      ) {
+                <div
+                  className={`${styles.auditFields}${
+                    auditDisabled || !auditConfig.recordAudio ? ` ${styles.auditSubDisabled}` : ''
+                  }`}
+                >
+                  <WuFormGroup Label={<WuLabel>Start question</WuLabel>}>
+                    <WuSelect
+                      data={audioOptions}
+                      accessorKey={{ value: 'value', label: 'label' }}
+                      value={audioValue}
+                      variant="outlined"
+                      disabled={auditDisabled || !auditConfig.recordAudio}
+                      onSelect={(option) => {
+                        if (
+                          option &&
+                          !Array.isArray(option) &&
+                          typeof option === 'object' &&
+                          'value' in option
+                        ) {
+                          setAuditConfig((a) => ({
+                            ...a,
+                            audioStartQuestionId: (option as SelectOption).value,
+                          }));
+                        }
+                      }}
+                    />
+                  </WuFormGroup>
+                  <WuFormGroup Label={<WuLabel>Duration</WuLabel>}>
+                    <WuInput
+                      variant="outlined"
+                      disabled={auditDisabled || !auditConfig.recordAudio}
+                      value={formatDuration(auditConfig.audioDurationSeconds)}
+                      onChange={(e) =>
                         setAuditConfig((a) => ({
                           ...a,
-                          audioStartQuestionId: (option as SelectOption).value,
-                        }));
+                          audioDurationSeconds: parseDuration(e.target.value),
+                        }))
                       }
-                    }}
-                  />
-                  <div className={styles.auditLabel}>Duration</div>
-                  <WuInput
-                    variant="outlined"
-                    value={formatDuration(auditConfig.audioDurationSeconds)}
-                    onChange={(e) =>
-                      setAuditConfig((a) => ({
-                        ...a,
-                        audioDurationSeconds: parseDuration(e.target.value),
-                      }))
-                    }
-                  />
-                  <p className={styles.previewLine}>
+                    />
+                  </WuFormGroup>
+                  <WuSubtext size="sm" as="p" className={styles.previewLine}>
                     Records audio for the full duration of the interview window.
-                  </p>
-                </>
-              </div>
+                  </WuSubtext>
+                </div>
+              </WuCard>
 
-              <div className={`${styles.auditCard} ${auditDisabled ? styles.auditCardDisabled : ''}`}>
+              <WuCard
+                rounded
+                className={`${styles.auditCard} ${auditDisabled ? styles.auditCardDisabled : ''}`}
+              >
                 <div className={styles.auditCardHeader}>
-                  <span className={styles.auditCardTitle}>Capture Picture</span>
+                  <WuText size="md" as="div" className={styles.sectionTitle}>
+                    Capture Picture
+                  </WuText>
                   <WuToggle
                     checked={auditConfig.capturePicture}
                     disabled={auditDisabled}
@@ -1286,24 +1477,39 @@ export function CreateProjectScreen() {
                     }
                   />
                 </div>
-                <>
-                  {renderCaptureRadios('audit-picture', picturePoint, (point) =>
-                    setAuditConfig((a) => ({
-                      ...a,
-                      pictureCapturePoint: point,
-                      capturePoint: point,
-                    })),
+                <div
+                  className={`${styles.auditFields}${
+                    auditDisabled || !auditConfig.capturePicture
+                      ? ` ${styles.auditSubDisabled}`
+                      : ''
+                  }`}
+                >
+                  {renderCaptureRadios(
+                    'audit-picture',
+                    picturePoint,
+                    (point) =>
+                      setAuditConfig((a) => ({
+                        ...a,
+                        pictureCapturePoint: point,
+                        capturePoint: point,
+                      })),
+                    auditDisabled || !auditConfig.capturePicture,
                   )}
-                  <p className={styles.previewLine}>
+                  <WuSubtext size="sm" as="p" className={styles.previewLine}>
                     Preview: {capturePreviewCount(picturePoint)} photo
                     {capturePreviewCount(picturePoint) === 1 ? '' : 's'} per interview
-                  </p>
-                </>
-              </div>
+                  </WuSubtext>
+                </div>
+              </WuCard>
 
-              <div className={`${styles.auditCard} ${auditDisabled ? styles.auditCardDisabled : ''}`}>
+              <WuCard
+                rounded
+                className={`${styles.auditCard} ${auditDisabled ? styles.auditCardDisabled : ''}`}
+              >
                 <div className={styles.auditCardHeader}>
-                  <span className={styles.auditCardTitle}>Capture Location</span>
+                  <WuText size="md" as="div" className={styles.sectionTitle}>
+                    Capture Location
+                  </WuText>
                   <WuToggle
                     checked={auditConfig.captureLocation}
                     disabled={auditDisabled}
@@ -1312,38 +1518,52 @@ export function CreateProjectScreen() {
                     }
                   />
                 </div>
-                <>
-                  {renderCaptureRadios('audit-location', locationPoint, (point) =>
-                    setAuditConfig((a) => ({ ...a, locationCapturePoint: point })),
+                <div
+                  className={`${styles.auditFields}${
+                    auditDisabled || !auditConfig.captureLocation
+                      ? ` ${styles.auditSubDisabled}`
+                      : ''
+                  }`}
+                >
+                  {renderCaptureRadios(
+                    'audit-location',
+                    locationPoint,
+                    (point) => setAuditConfig((a) => ({ ...a, locationCapturePoint: point })),
+                    auditDisabled || !auditConfig.captureLocation,
                   )}
-                  <p className={styles.previewLine}>
+                  <WuSubtext size="sm" as="p" className={styles.previewLine}>
                     Preview: {capturePreviewCount(locationPoint)} GPS point
                     {capturePreviewCount(locationPoint) === 1 ? '' : 's'} per interview
-                  </p>
-                </>
-              </div>
+                  </WuSubtext>
+                </div>
+              </WuCard>
             </div>
-            <p className={styles.footerNote}>
-              Audio, photos and location are stored in QuestionPro with the response. Field keeps
-              only these settings and sends them to the app when an agent syncs.
-            </p>
-          </div>
+            <WuSubtext size="sm" as="p" className={styles.footerNote}>
+              Audio, photos and location are stored in QuestionPro with the response. Field Ranger
+              keeps only these settings and sends them to the app when an agent syncs.
+            </WuSubtext>
+          </WuCard>
         );
       }
 
       case 'agents':
         return (
-          <div className={styles.formCard}>
+          <WuCard rounded className={styles.formCard}>
             <div className={styles.agentsToolbar}>
-              <WuInput
-                variant="outlined"
-                placeholder="Search Field Team"
-                value={agentSearch}
-                onChange={(e) => setAgentSearch(e.target.value)}
-              />
+              <div className={styles.agentsSearch}>
+                <WuInput
+                  variant="outlined"
+                  placeholder="Search by name, email, or phone..."
+                  value={agentSearch}
+                  onChange={(e) => setAgentSearch(e.target.value)}
+                  Icon={<span className="wm-search" aria-hidden />}
+                  iconPosition="left"
+                />
+              </div>
               <WuButton
                 variant="primary"
                 className={styles.agentsAddBtn}
+                Icon={<span className="wm-add" aria-hidden />}
                 onClick={() => setAddAgentOpen(true)}
               >
                 Add
@@ -1352,198 +1572,149 @@ export function CreateProjectScreen() {
             {filteredAgents.length === 0 ? (
               <EmptyState
                 title={
-                  agentSearch.trim() ? 'No one matches your search.' : 'No one on your Field Team yet'
+                  agentSearch.trim()
+                    ? 'No team members match these filters.'
+                    : 'No one on your Field Team yet'
                 }
                 description={
                   agentSearch.trim()
-                    ? ''
-                    : 'Add field agents or QC reviewers to assign to this project.'
+                    ? undefined
+                    : 'Add field agents to assign to this project.'
+                }
+                action={
+                  agentSearch.trim() ? undefined : (
+                    <WuButton
+                      variant="primary"
+                      Icon={<span className="wm-add" aria-hidden />}
+                      onClick={() => setAddAgentOpen(true)}
+                    >
+                      Add
+                    </WuButton>
+                  )
                 }
               />
             ) : (
-              <WuTable
-                data={filteredAgents as unknown[]}
-                columns={agentColumns as unknown as IWuTableColumnDef<unknown>[]}
-                variant="unstyled"
-                size="default"
-                tableLayout="fixed"
-                sort={{ enabled: true }}
-                rowSelection={agentSelection as unknown as IWuTableRowSelection<unknown>}
-                isLoading={false}
-              />
+              <div className={styles.agentsTableWrap}>
+                <WuTable
+                  data={filteredAgents as unknown[]}
+                  columns={agentColumns as unknown as IWuTableColumnDef<unknown>[]}
+                  variant="unstyled"
+                  size="default"
+                  tableLayout="fixed"
+                  sort={{ enabled: true }}
+                  rowSelection={agentSelection as unknown as IWuTableRowSelection<unknown>}
+                  isLoading={false}
+                />
+              </div>
             )}
             <div className={styles.agentMeta}>
               <span className={styles.agentMetaText}>
-                {filteredAgents.length} found · {agentIds.length} selected
+                {filteredAgents.length} agent{filteredAgents.length === 1 ? '' : 's'} found ·{' '}
+                {agentIds.length} selected
               </span>
-              <div className={styles.chips}>
-                {selectedAgents.map((agent) => (
-                  <WuChip
-                    key={agent.id}
-                    variant="secondary"
-                    size="lg"
-                    onClose={() => toggleAgent(agent.id)}
-                  >
-                    <span className={styles.chipInner}>
-                      <span className={styles.avatar} style={{ background: agent.color }}>
-                        {initials(agent.name)}
+              {selectedAgents.length > 0 ? (
+                <div className={styles.chips}>
+                  {selectedAgents.map((agent) => (
+                    <WuChip
+                      key={agent.id}
+                      variant="secondary"
+                      size="md"
+                      onClose={() => toggleAgent(agent.id)}
+                    >
+                      <span className={styles.chipInner}>
+                        <AgentAvatar name={agent.name} color={agent.color} />
+                        {agent.name}
                       </span>
-                      {agent.name}
-                    </span>
-                  </WuChip>
-                ))}
-              </div>
+                    </WuChip>
+                  ))}
+                </div>
+              ) : null}
             </div>
-          </div>
+          </WuCard>
         );
 
       case 'locations':
         return (
-          <div className={styles.formCard}>
-            <p className={styles.locIntro}>
-              Optional. Pick where this project&apos;s interviews happen, and narrow agents to some of
-              them. You can change this later in the project&apos;s Settings.
-            </p>
-            <div className={styles.locCard}>
-              <h3 className={styles.locCardTitle}>Interview locations</h3>
-              <p className={styles.locCardDesc}>
+          <WuCard rounded className={styles.formCard}>
+            <WuSubtext size="md" as="p" className={styles.locIntro}>
+              Optional. Add where this project&apos;s interviews happen. You can change this later in
+              the project&apos;s Settings.
+            </WuSubtext>
+            <WuCard rounded className={styles.locCard}>
+              <WuText size="md" as="div" className={styles.sectionTitle}>
+                Interview locations
+              </WuText>
+              <WuSubtext size="sm" as="p" className={styles.locCardDesc}>
                 Where this project&apos;s interviews are meant to happen. AI Quality Control can flag
                 interviews whose phone GPS is outside them.
-              </p>
-              {activeLocations.length === 0 ? (
+              </WuSubtext>
+              {projectLocations.length === 0 ? (
                 <div className={styles.locEmpty}>
-                  <span>
-                    Your account has no locations yet. Add the places this project&apos;s interviews
-                    happen at.
-                  </span>
-                  <WuButton variant="primary" onClick={() => setAddLocationOpen(true)}>
+                  <WuSubtext size="md" as="span">
+                    No locations added yet. Add the places this project&apos;s interviews happen at.
+                  </WuSubtext>
+                  <WuButton variant="outlined" onClick={() => setAddLocationOpen(true)}>
                     + Add location
                   </WuButton>
                 </div>
-              ) : null}
-              {activeLocations.length > 0 ? (
-                <>
-                  <div className={styles.sectionTitle} style={{ marginTop: 0 }}>
-                    Project locations
+              ) : (
+                <div className={styles.locRow}>
+                  <div className={`${styles.chips} ${styles.locSelectGrow}`}>
+                    {projectLocations.map((loc) => (
+                      <WuChip
+                        key={loc.id}
+                        variant="secondary"
+                        onClose={() => removeLocation(loc.id)}
+                      >
+                        {loc.name} ({formatRadiusLabel(loc.radiusKm)})
+                      </WuChip>
+                    ))}
                   </div>
-                  <div className={styles.locRow}>
-                    <div className={`${styles.chips} ${styles.locSelectGrow}`}>
-                      {projectLocations.map((loc) => (
-                        <WuChip
-                          key={loc.id}
-                          variant="secondary"
-                          onClose={() => removeLocation(loc.id)}
-                        >
-                          {loc.name} ({formatRadiusLabel(loc.radiusKm)})
-                        </WuChip>
-                      ))}
-                      {activeLocations
-                        .filter((l) => !locationIds.includes(l.id))
-                        .map((loc) => (
-                          <WuButton
-                            key={loc.id}
-                            variant="link"
-                            onClick={() => setLocationIds((ids) => [...ids, loc.id])}
-                          >
-                            + {loc.name}
-                          </WuButton>
-                        ))}
-                    </div>
-                    <WuButton variant="outlined" onClick={() => setAddLocationOpen(true)}>
-                      + Add location
-                    </WuButton>
-                  </div>
-                  <p className={styles.manageLink}>
-                    Manage the list on the{' '}
-                    <WuButton variant="link" onClick={() => navigate('/locations')}>
-                      Locations page
-                    </WuButton>
-                    .
-                  </p>
-                  {selectedAgents.length > 0 ? (
-                    <div className={styles.agentList}>
-                      <div className={styles.sectionTitle}>Agent locations</div>
-                      <p className={styles.sectionHint}>
-                        Narrow an agent to some of the project&apos;s locations. Left empty, the agent
-                        may interview at any of them.
-                      </p>
-                      {selectedAgents.map((agent) => (
-                        <div key={agent.id} className={styles.agentLocRow}>
-                          <span className={styles.agentLocName}>{agent.name}</span>
-                          <div className={styles.locSelectGrow}>
-                            <WuSelect
-                              multiple
-                              data={locationSelectOptions}
-                              accessorKey={{ value: 'value', label: 'label' }}
-                              placeholder="All project locations"
-                              value={locationSelectOptions.filter((o) =>
-                                (agentLocationMap[agent.id] ?? []).includes(o.value),
-                              )}
-                              onSelect={(selected) => {
-                                const picked = Array.isArray(selected)
-                                  ? selected
-                                  : selected
-                                    ? [selected]
-                                    : [];
-                                const ids = picked
-                                  .filter(
-                                    (o): o is SelectOption =>
-                                      Boolean(o) &&
-                                      typeof o === 'object' &&
-                                      'value' in o &&
-                                      typeof (o as SelectOption).value === 'string',
-                                  )
-                                  .map((o) => o.value);
-                                setAgentLocationMap((prev) => ({ ...prev, [agent.id]: ids }));
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-          </div>
+                  <WuButton variant="outlined" onClick={() => setAddLocationOpen(true)}>
+                    + Add location
+                  </WuButton>
+                </div>
+              )}
+            </WuCard>
+          </WuCard>
         );
 
       case 'contacts':
         return (
-          <div className={styles.formCard}>
+          <WuCard rounded className={styles.formCard}>
             <WizardContactsStep
               collectionMode={basic.collectionMode}
               contacts={wizardContacts}
               selectedAgents={selectedAgents}
               onChange={setWizardContacts}
             />
-          </div>
+          </WuCard>
         );
 
       case 'qc':
         return (
-          <div className={styles.formCard}>
-            <div
+          <WuCard rounded className={styles.formCard}>
+            <WuCard
+              rounded
               className={`${styles.masterCard} ${qcConfig.enabled ? styles.masterCardOn : ''}`}
             >
               <div>
-                <div className={styles.masterTitle}>AI quality control</div>
-                <p className={styles.masterDesc}>
+                <WuHeading size="sm">AI quality control</WuHeading>
+                <WuSubtext size="sm" as="p" className={styles.masterDesc}>
                   An AI agent checks every response as it syncs, calls the respondent back when
                   something looks off, and approves or rejects it. Only responses collected while
                   this is on are checked.
-                </p>
+                </WuSubtext>
               </div>
               <WuToggle
                 checked={qcConfig.enabled}
                 onChange={(checked) => setQcConfig((c) => ({ ...c, enabled: checked }))}
               />
-            </div>
+            </WuCard>
             {qcConfig.enabled ? (
               <>
-                <div className={styles.sectionTitle}>Autonomy</div>
-                <p className={styles.sectionHint}>How much the agent may decide without you.</p>
-                <div className={styles.radioGrid3}>
+                {renderSectionHeader('Autonomy', 'How much the agent may decide without you.')}
+                <div className={styles.radioGrid3} role="radiogroup" aria-label="Autonomy">
                   {renderAutonomyCard(
                     'SHADOW',
                     'Shadow',
@@ -1560,10 +1731,10 @@ export function CreateProjectScreen() {
                     'The agent approves and rejects on its own when it is confident, and asks you when it is not.',
                   )}
                 </div>
-                <p className={styles.sliderLabel}>
+                <WuText size="md" as="p" className={styles.sliderLabel}>
                   Ask me when the agent is less than <strong>{qcConfig.escalationThreshold}%</strong>{' '}
                   sure
-                </p>
+                </WuText>
                 <WuSlider
                   min={50}
                   max={95}
@@ -1575,18 +1746,23 @@ export function CreateProjectScreen() {
                   }}
                 />
                 <div className={styles.sliderEnds}>
-                  <span>50% · asks rarely</span>
-                  <span>95% · asks often</span>
+                  <WuSubtext size="sm" as="span">
+                    50% · asks rarely
+                  </WuSubtext>
+                  <WuSubtext size="sm" as="span">
+                    95% · asks often
+                  </WuSubtext>
                 </div>
-                <div className={styles.sectionTitle}>Checks</div>
-                <p className={styles.sectionHint}>
-                  What gets a response flagged. Screening rules can be added later under Quality
-                  Control → AI Quality Control.
-                </p>
+                {renderSectionHeader(
+                  'Checks',
+                  'What gets a response flagged. Screening rules can be added later under Quality Control → AI Quality Control.',
+                )}
                 <div className={styles.radioGrid3}>
-                  <div className={styles.checkCard}>
+                  <WuCard rounded className={styles.checkCard}>
                     <div className={styles.checkHeader}>
-                      <span className={styles.optionTitle}>Speeding</span>
+                      <WuText size="sm" as="span" className={styles.optionTitle}>
+                        Speeding
+                      </WuText>
                       <WuToggle
                         checked={qcConfig.speedingEnabled}
                         onChange={(checked) =>
@@ -1594,13 +1770,15 @@ export function CreateProjectScreen() {
                         }
                       />
                     </div>
-                    <p className={styles.optionDesc}>
+                    <WuSubtext size="sm" as="p" className={styles.optionDesc}>
                       Flag interviews finished in under 40% of the usual time.
-                    </p>
-                  </div>
-                  <div className={styles.checkCard}>
+                    </WuSubtext>
+                  </WuCard>
+                  <WuCard rounded className={styles.checkCard}>
                     <div className={styles.checkHeader}>
-                      <span className={styles.optionTitle}>AI answer review</span>
+                      <WuText size="sm" as="span" className={styles.optionTitle}>
+                        AI answer review
+                      </WuText>
                       <WuToggle
                         checked={qcConfig.aiAnswerReviewEnabled}
                         onChange={(checked) =>
@@ -1608,13 +1786,15 @@ export function CreateProjectScreen() {
                         }
                       />
                     </div>
-                    <p className={styles.optionDesc}>
+                    <WuSubtext size="sm" as="p" className={styles.optionDesc}>
                       The AI reads every answer for straightlined grids, junk text and contradictions.
-                    </p>
-                  </div>
-                  <div className={styles.checkCard}>
+                    </WuSubtext>
+                  </WuCard>
+                  <WuCard rounded className={styles.checkCard}>
                     <div className={styles.checkHeader}>
-                      <span className={styles.optionTitle}>QuestionPro&apos;s quality signals</span>
+                      <WuText size="sm" as="span" className={styles.optionTitle}>
+                        QuestionPro&apos;s quality signals
+                      </WuText>
                       <WuToggle
                         checked={qcConfig.questionproSignalsEnabled}
                         onChange={(checked) =>
@@ -1622,10 +1802,10 @@ export function CreateProjectScreen() {
                         }
                       />
                     </div>
-                    <p className={styles.optionDesc}>
+                    <WuSubtext size="sm" as="p" className={styles.optionDesc}>
                       Flag responses QuestionPro marks as duplicates or low quality.
-                    </p>
-                  </div>
+                    </WuSubtext>
+                  </WuCard>
                 </div>
                 <WuFormGroup
                   Label={
@@ -1647,16 +1827,15 @@ export function CreateProjectScreen() {
                     />
                   }
                 />
-                <div className={styles.sectionTitle}>Call-back</div>
-                <p className={styles.sectionHint}>
-                  The agent phones the respondent of a flagged response to confirm the interview
-                  happened.
-                </p>
-                <div className={styles.callbackCard}>
+                {renderSectionHeader(
+                  'Call-back',
+                  'The agent phones the respondent of a flagged response to confirm the interview happened.',
+                )}
+                <WuCard rounded className={styles.callbackCard}>
                   <div className={styles.checkHeader}>
-                    <span className={styles.optionTitle}>
+                    <WuText size="sm" as="span" className={styles.optionTitle}>
                       Call respondents back when a response is flagged
-                    </span>
+                    </WuText>
                     <WuToggle
                       checked={qcConfig.callbackEnabled}
                       onChange={(checked) =>
@@ -1680,10 +1859,10 @@ export function CreateProjectScreen() {
                       />
                     }
                   />
-                </div>
+                </WuCard>
               </>
             ) : null}
-          </div>
+          </WuCard>
         );
 
       case 'review': {
@@ -1694,6 +1873,16 @@ export function CreateProjectScreen() {
           projectLocations.length > 0
             ? projectLocations.map((l) => l.name).join(', ')
             : '—';
+        const readyChip = (
+          <WuChip size="sm" color="success" variant="primary">
+            ✓ Ready
+          </WuChip>
+        );
+        const attentionChip = (
+          <WuChip size="sm" color="warning" variant="primary">
+            Needs attention
+          </WuChip>
+        );
         return (
           <div className={styles.gridReview}>
             <div className={styles.reviewStack}>
@@ -1701,107 +1890,76 @@ export function CreateProjectScreen() {
                 'BASIC DETAILS',
                 'basic',
                 <>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Project Name</span>
-                    <span className={styles.reviewRowValue}>{basic.name || '—'}</span>
-                  </div>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Collection Mode</span>
-                    <span className={styles.reviewRowValue}>{collectionLabel}</span>
-                  </div>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Study Type</span>
-                    <span className={styles.reviewRowValue}>
-                      {basic.studyType === 'LONGITUDINAL'
-                        ? 'Longitudinal / Case-Based'
-                        : 'Single survey'}
-                    </span>
-                  </div>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Response target</span>
-                    <span className={styles.reviewRowValue}>
-                      {basic.responseMode === 'NONE'
-                        ? 'None'
-                        : basic.responseMode === 'QUOTA'
-                          ? 'Quotas (coming soon)'
-                          : basic.responseTarget != null
-                            ? `Open · ${basic.responseTarget.toLocaleString()}`
-                            : 'Open · no target set'}
-                    </span>
-                  </div>
+                  {renderReviewRow('Project Name', basic.name || '—')}
+                  {renderReviewRow('Collection Mode', collectionLabel)}
+                  {renderReviewRow(
+                    'Study Type',
+                    basic.studyType === 'LONGITUDINAL' ? 'Longitudinal / Case-Based' : 'Single survey',
+                  )}
+                  {renderReviewRow(
+                    'Response target',
+                    basic.responseMode === 'NONE'
+                      ? 'None'
+                      : basic.responseMode === 'QUOTA'
+                        ? 'Quotas (coming soon)'
+                        : basic.responseTarget != null
+                          ? `Open · ${basic.responseTarget.toLocaleString()}`
+                          : 'Open · no target set',
+                  )}
                 </>,
               )}
               {renderReviewCard(
                 'DESCRIPTION',
                 'basic',
-                <p className={styles.reviewLine}>{basic.description.trim() || '—'}</p>,
+                renderReviewLine(basic.description.trim() || '—'),
               )}
               {renderReviewCard(
                 'SURVEY',
                 'survey',
                 <>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Survey Name</span>
-                    <span className={styles.reviewRowValue}>
-                      {selectedSurvey?.name ?? '—'}
-                    </span>
-                  </div>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Questions</span>
-                    <span className={styles.reviewRowValue}>
-                      {selectedSurvey ? String(selectedSurvey.questionCount) : '—'}
-                    </span>
-                  </div>
-                  <div className={styles.reviewRow}>
-                    <span className={styles.reviewRowLabel}>Estimated Time</span>
-                    <span className={styles.reviewRowValue}>
-                      {selectedSurvey ? `${selectedSurvey.estimatedMinutes} min` : '—'}
-                    </span>
-                  </div>
+                  {renderReviewRow('Survey Name', selectedSurvey?.name ?? '—')}
+                  {renderReviewRow(
+                    'Questions',
+                    selectedSurvey ? String(selectedSurvey.questionCount) : '—',
+                  )}
+                  {renderReviewRow(
+                    'Estimated Time',
+                    selectedSurvey ? `${selectedSurvey.estimatedMinutes} min` : '—',
+                  )}
                 </>,
               )}
               {renderReviewCard(
                 'AUDIT MODE',
                 'audit',
-                auditLines.map((line) => (
-                  <p key={line} className={styles.reviewLine}>
-                    {line}
-                  </p>
-                )),
+                <>{auditLines.map((line) => renderReviewLine(line, line))}</>,
               )}
-              {renderReviewCard(
-                'LOCATIONS',
-                'locations',
-                <p className={styles.reviewLine}>{locationSummary}</p>,
-              )}
+              {renderReviewCard('LOCATIONS', 'locations', renderReviewLine(locationSummary))}
               {basic.collectionMode === 'ASSIGNED'
                 ? renderReviewCard(
                     'CONTACTS',
                     'contacts',
-                    <p className={styles.reviewLine}>
-                      {wizardContacts.length > 0
+                    renderReviewLine(
+                      wizardContacts.length > 0
                         ? `${wizardContacts.length} contact${wizardContacts.length === 1 ? '' : 's'}`
-                        : 'None added'}
-                    </p>,
+                        : 'None added',
+                    ),
                   )
                 : null}
               {renderReviewCard(
                 'AI QUALITY CONTROL',
                 'qc',
                 <>
-                  <p className={styles.reviewLine}>
-                    {qcConfig.enabled
+                  {renderReviewLine(
+                    qcConfig.enabled
                       ? autonomyReviewLine(qcConfig.autonomy, qcConfig.escalationThreshold)
-                      : 'AI QC is off'}
-                  </p>
+                      : 'AI QC is off',
+                  )}
                   {qcConfig.enabled ? (
                     <>
-                      <p className={styles.reviewLine}>{qcChecksLine(qcConfig)}</p>
-                      {qcConfig.callbackEnabled ? (
-                        <p className={styles.reviewLine}>
-                          Calls respondents back when a response is flagged
-                        </p>
-                      ) : null}
+                      {renderReviewLine(qcChecksLine(qcConfig))}
+                      {qcConfig.callbackEnabled
+                        ? renderReviewLine('Calls respondents back when a response is flagged')
+                        : null}
                     </>
                   ) : null}
                 </>,
@@ -1809,30 +1967,28 @@ export function CreateProjectScreen() {
               {renderReviewCard(
                 'SPOT-CHECK %',
                 'qc',
-                <p className={styles.reviewLine}>{qcConfig.spotCheckPercent}%</p>,
+                renderReviewLine(`${qcConfig.spotCheckPercent}%`),
               )}
               {renderReviewCard(
                 'AGENCY NAME',
                 'qc',
-                <p className={styles.reviewLine}>{qcConfig.agencyName.trim() || '—'}</p>,
+                renderReviewLine(qcConfig.agencyName.trim() || '—'),
               )}
               {renderReviewCard(
                 'AGENTS',
                 'agents',
                 <>
-                  <p className={styles.reviewLine}>
-                    <strong>
-                      {agentIds.length} selected
-                    </strong>
-                  </p>
+                  <WuText size="sm" as="p" className={styles.reviewLine}>
+                    <strong>{agentIds.length} selected</strong>
+                  </WuText>
                   {selectedAgents.length > 0 ? (
                     <div className={styles.agentList}>
                       {selectedAgents.map((a) => (
                         <div key={a.id} className={styles.agentCell}>
-                          <span className={styles.avatar} style={{ background: a.color }}>
-                            {initials(a.name)}
-                          </span>
-                          <span>{a.name}</span>
+                          <AgentAvatar name={a.name} color={a.color} />
+                          <WuText size="sm" as="span">
+                            {a.name}
+                          </WuText>
                         </div>
                       ))}
                     </div>
@@ -1840,33 +1996,30 @@ export function CreateProjectScreen() {
                 </>,
               )}
             </div>
-            <div>
-              <div className={styles.sidebarCard}>
-                <h4 className={styles.sidebarTitle}>SUMMARY</h4>
-                <div className={styles.reviewRow}>
-                  <span className={styles.reviewRowLabel}>Field Team</span>
-                  <span className={styles.reviewRowValue}>{agentIds.length}</span>
-                </div>
-              </div>
-              <div className={styles.sidebarCard}>
-                <h4 className={styles.sidebarTitle}>CHECKLIST</h4>
+            <div className={styles.reviewSidebar}>
+              <WuCard rounded className={styles.sidebarCard}>
+                <WuHeading size="sm" className={styles.sidebarTitle}>
+                  SUMMARY
+                </WuHeading>
+                {renderReviewRow('Field Team', agentIds.length)}
+              </WuCard>
+              <WuCard rounded className={styles.sidebarCard}>
+                <WuHeading size="sm" className={styles.sidebarTitle}>
+                  CHECKLIST
+                </WuHeading>
                 <div className={styles.checkListRow}>
-                  <span>Survey selected</span>
-                  {surveyId ? (
-                    <span className={styles.readyChip}>✓ Ready</span>
-                  ) : (
-                    <span>Needs attention</span>
-                  )}
+                  <WuText size="sm" as="span">
+                    Survey selected
+                  </WuText>
+                  {surveyId ? readyChip : attentionChip}
                 </div>
                 <div className={styles.checkListRow}>
-                  <span>Field Team</span>
-                  {agentIds.length > 0 ? (
-                    <span className={styles.readyChip}>✓ Ready</span>
-                  ) : (
-                    <span>Needs attention</span>
-                  )}
+                  <WuText size="sm" as="span">
+                    Field Team
+                  </WuText>
+                  {agentIds.length > 0 ? readyChip : attentionChip}
                 </div>
-              </div>
+              </WuCard>
             </div>
           </div>
         );
@@ -1887,8 +2040,12 @@ export function CreateProjectScreen() {
             <WuButton variant="link" onClick={() => navigate('/projects')}>
               Projects
             </WuButton>
-            <span aria-hidden>/</span>
-            <span>New Project</span>
+            <WuSubtext size="sm" as="span" aria-hidden>
+              /
+            </WuSubtext>
+            <WuSubtext size="sm" as="span">
+              New Project
+            </WuSubtext>
           </nav>
           <div className={styles.stepperWrap}>
             <Stepper
@@ -1902,34 +2059,44 @@ export function CreateProjectScreen() {
       <div ref={scrollRef} className={styles.scrollBody}>
         <div className={styles.wizardBody}>
           <div className={styles.stepIntro}>
-            <h1 className={styles.pageTitle}>{currentStepMeta.label}</h1>
-            <p className={styles.pageSubtitle}>{currentStepMeta.subtitle}</p>
+            <WuHeading size="xl" className={styles.pageTitle}>
+              {currentStepMeta.label}
+            </WuHeading>
+            <WuSubtext size="md" className={styles.pageSubtitle}>
+              {currentStepMeta.subtitle}
+            </WuSubtext>
           </div>
           <div className={styles.formColumn}>
             {renderStepContent()}
-            {stepError ? <p className={styles.error}>{stepError}</p> : null}
+            {stepError ? (
+              <WuAlert variant="danger" role="alert" className={styles.error}>
+                {stepError}
+              </WuAlert>
+            ) : null}
           </div>
         </div>
       </div>
 
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
-          <WuButton
-            variant="outlined"
-            disabled={busy}
-            onClick={() => {
-              if (stepIndex === 0) navigate('/projects');
-              else goBack();
-            }}
-          >
-            {stepIndex === 0 ? 'Cancel' : 'Back'}
-          </WuButton>
+          {!isReview ? (
+            <WuButton variant="link" disabled={busy} onClick={() => saveDraftToStore(true)}>
+              Save as Draft
+            </WuButton>
+          ) : (
+            <span />
+          )}
           <div className={styles.footerRight}>
-            {!isReview ? (
-              <WuButton variant="link" disabled={busy} onClick={() => saveDraftToStore(true)}>
-                Save as Draft
-              </WuButton>
-            ) : null}
+            <WuButton
+              variant="outlined"
+              disabled={busy}
+              onClick={() => {
+                if (stepIndex === 0) navigate('/projects');
+                else goBack();
+              }}
+            >
+              {stepIndex === 0 ? 'Cancel' : 'Back'}
+            </WuButton>
             {isReview ? (
               <WuButton variant="primary" disabled={busy} onClick={createProject}>
                 {busy ? 'Please wait...' : 'Create Project'}

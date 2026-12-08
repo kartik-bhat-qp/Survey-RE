@@ -9,15 +9,10 @@
 }
 
 .title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--fr-gray-700);
   margin: 0;
 }
 
 .description {
-  font-size: 14px;
-  color: var(--fr-gray-400);
   margin: 0;
   max-width: 420px;
 }

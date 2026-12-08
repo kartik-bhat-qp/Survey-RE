@@ -201,7 +201,7 @@ export function WizardContactsStep({
 
   const columns = useMemo(() => {
     if (!wick) return [] as IWuTableColumnDef<WizardContactDraft>[];
-    const { WuSelect } = wick;
+    const { WuButton, WuChip, WuSelect, WuSubtext, WuText } = wick;
 
     return [
       {
@@ -218,8 +218,14 @@ export function WizardContactsStep({
           const unassigned = !contact.assignedAgentId;
           return (
             <div className={styles.nameCell}>
-              <span className={styles.contactName}>{contact.name}</span>
-              {unassigned ? <span className={styles.unassignedBadge}>Unassigned</span> : null}
+              <WuText size="sm" as="span" className={styles.contactName}>
+                {contact.name}
+              </WuText>
+              {unassigned ? (
+                <WuChip size="sm" shape="rounded" color="warning" variant="primary">
+                  Unassigned
+                </WuChip>
+              ) : null}
             </div>
           );
         },
@@ -233,7 +239,9 @@ export function WizardContactsStep({
         size: 130,
         minSize: 110,
         cell: ({ row }) => (
-          <span className={styles.metaCell}>{row.original.phone || '—'}</span>
+          <WuSubtext size="sm" as="span" className={styles.metaCell}>
+            {row.original.phone || '—'}
+          </WuSubtext>
         ),
       },
       {
@@ -245,7 +253,9 @@ export function WizardContactsStep({
         size: 180,
         minSize: 140,
         cell: ({ row }) => (
-          <span className={styles.metaCell}>{row.original.email ?? '—'}</span>
+          <WuSubtext size="sm" as="span" className={styles.metaCell}>
+            {row.original.email ?? '—'}
+          </WuSubtext>
         ),
       },
       {
@@ -294,14 +304,16 @@ export function WizardContactsStep({
         minSize: 56,
         maxSize: 56,
         cell: ({ row }) => (
-          <button
-            type="button"
-            className={styles.removeBtn}
+          <WuButton
+            iconOnly
+            size="sm"
+            variant="secondary"
+            color="error"
             aria-label={`Remove ${row.original.name}`}
+            title="Remove"
             onClick={() => setDeleteTarget(row.original)}
-          >
-            <span className="wm-delete" aria-hidden />
-          </button>
+            Icon={<span className="wm-delete" aria-hidden />}
+          />
         ),
       },
     ] as IWuTableColumnDef<WizardContactDraft>[];
@@ -336,17 +348,19 @@ export function WizardContactsStep({
     WuModalFooter,
     WuModalHeader,
     WuSelect,
+    WuSubtext,
     WuTable,
+    WuText,
   } = wick;
 
   return (
     <div className={styles.wrap}>
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
-          <p className={styles.listCount}>
+          <WuSubtext size="sm" as="p" className={styles.listCount}>
             {contacts.length} contact{contacts.length === 1 ? '' : 's'}
             {unassignedCount > 0 ? ` · ${unassignedCount} unassigned` : ''}
-          </p>
+          </WuSubtext>
         </div>
         <div className={styles.toolbarRight}>
           <WuButton
@@ -391,10 +405,10 @@ export function WizardContactsStep({
       ) : (
         <>
           {unassignedCount > 0 ? (
-            <p className={styles.helperText} role="status">
+            <WuSubtext size="sm" as="p" className={styles.helperText} role="status">
               {unassignedCount} contact{unassignedCount === 1 ? '' : 's'} still unassigned. Assign
               now or continue and finish later.
-            </p>
+            </WuSubtext>
           ) : null}
           <div className={styles.tableWrap}>
             <WuTable
@@ -421,10 +435,10 @@ export function WizardContactsStep({
           <WuModalContent>
             {orgLists.length === 0 ? (
               <div className={styles.fromListEmpty}>
-                <p className={styles.modalCopy}>
+                <WuSubtext size="sm" as="p" className={styles.modalCopy}>
                   No contact lists yet. Create lists and add people on the Contacts page, then come
                   back here.
-                </p>
+                </WuSubtext>
                 <WuButton variant="primary" onClick={() => navigate('/contacts')}>
                   Manage Contacts
                 </WuButton>
@@ -448,14 +462,14 @@ export function WizardContactsStep({
                   placeholder="Select contact list"
                 />
                 <div className={styles.listPickToolbar}>
-                  <span className={styles.modalCopy}>
+                  <WuSubtext size="sm" as="span" className={styles.modalCopy}>
                     {loadingList
                       ? 'Loading contacts…'
                       : `${pickedIds.length} of ${listContactsData.length} selected`}
-                  </span>
-                  <button
-                    type="button"
-                    className={styles.textBtn}
+                  </WuSubtext>
+                  <WuButton
+                    variant="link"
+                    size="sm"
                     onClick={() =>
                       setPickedIds(
                         pickedIds.length === listContactsData.length
@@ -465,7 +479,7 @@ export function WizardContactsStep({
                     }
                   >
                     {pickedIds.length === listContactsData.length ? 'Clear all' : 'Select all'}
-                  </button>
+                  </WuButton>
                 </div>
                 <div className={styles.listPick}>
                   {listContactsData.map((contact) => {
@@ -485,16 +499,20 @@ export function WizardContactsStep({
                           }}
                         />
                         <span className={styles.checkCopy}>
-                          <span className={styles.checkName}>{contact.name}</span>
-                          <span className={styles.checkMeta}>
+                          <WuText size="sm" as="span" className={styles.checkName}>
+                            {contact.name}
+                          </WuText>
+                          <WuSubtext size="sm" as="span" className={styles.checkMeta}>
                             {[contact.email, contact.phone].filter(Boolean).join(' · ') || '—'}
-                          </span>
+                          </WuSubtext>
                         </span>
                       </label>
                     );
                   })}
                   {!loadingList && listContactsData.length === 0 ? (
-                    <p className={styles.modalCopy}>This list has no people yet.</p>
+                    <WuSubtext size="sm" as="p" className={styles.modalCopy}>
+                      This list has no people yet.
+                    </WuSubtext>
                   ) : null}
                 </div>
               </div>
