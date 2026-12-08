@@ -12,10 +12,10 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { useWickUILib } from '@/components/ui/useWickUILib';
 import { CreateDashboardModal } from '@/components/dashboards/CreateDashboardModal';
-import { saveRuntimeDashboard } from '@/data/dashboard-runtime';
+import { dashboardCatalog } from '@/data/dashboard-runtime';
+import { useBiCatalog } from '@/hooks/useBiCatalog';
 import {
   DASHBOARDS_PER_PAGE,
-  MOCK_DASHBOARDS,
   type Dashboard,
 } from '@/data/mock-dashboards';
 import { formatSmartDate } from '@/data/mock-utils';
@@ -121,7 +121,7 @@ export default function DashboardsPage() {
   const basePath = useBiProductBasePath();
   const dashboardsPath = withBiProductBasePath(basePath, '/dashboards');
   const { showToast } = useWuShowToast();
-  const [dashboards, setDashboards] = useState<Dashboard[]>(MOCK_DASHBOARDS);
+  const { items: dashboards, save: saveDashboard } = useBiCatalog(dashboardCatalog);
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Dashboard | null>(null);
@@ -204,8 +204,7 @@ export default function DashboardsPage() {
       type,
       ...(survey ? { surveyId: survey.id, surveyName: survey.name } : {}),
     };
-    saveRuntimeDashboard(newDashboard);
-    setDashboards((prev) => [newDashboard, ...prev]);
+    if (!saveDashboard(newDashboard)) return;
     showToast({
       message: `Dashboard '${name}' created successfully`,
       variant: 'success',
@@ -221,7 +220,7 @@ export default function DashboardsPage() {
 
   function handleDelete() {
     if (!deleteTarget) return;
-    setDashboards((prev) => prev.filter((d) => d.id !== deleteTarget.id));
+    if (!saveDashboard(deleteTarget, true)) return;
     showToast({
       message: `Dashboard '${deleteTarget.name}' deleted successfully`,
       variant: 'success',
@@ -231,11 +230,7 @@ export default function DashboardsPage() {
 
   function handleRename() {
     if (!renameTarget || !renameValue.trim()) return;
-    setDashboards((prev) =>
-      prev.map((d) =>
-        d.id === renameTarget.id ? { ...d, name: renameValue.trim() } : d
-      )
-    );
+    if (!saveDashboard({ ...renameTarget, name: renameValue.trim() })) return;
     showToast({
       message: `Dashboard renamed to '${renameValue.trim()}'`,
       variant: 'success',
@@ -246,11 +241,13 @@ export default function DashboardsPage() {
   function handleCopy() {
     if (!copyTarget || !copyName.trim()) return;
     const copy: Dashboard = {
+      ...copyTarget,
+      enableSharing: false,
       id: Date.now(),
       name: copyName.trim(),
       creationDate: new Date().toISOString(),
     };
-    setDashboards((prev) => [copy, ...prev]);
+    if (!saveDashboard(copy)) return;
     showToast({
       message: `'${copyTarget.name}' copied successfully to '${copy.name}'`,
       variant: 'success',

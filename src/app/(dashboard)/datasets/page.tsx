@@ -10,7 +10,8 @@ import { CreateDatasetsModal } from '@/components/datasets/CreateDatasetsModal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import type { CreateDatasetPayload } from '@/data/mock-create-dataset';
-import { MOCK_DATASETS, type Dataset } from '@/data/mock-datasets';
+import { useBiCatalog } from '@/hooks/useBiCatalog';
+import { datasetCatalog, type Dataset } from '@/data/mock-datasets';
 import { useBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import styles from './DatasetsTable.module.css';
 
@@ -81,18 +82,13 @@ export default function DatasetsPage() {
   const { showToast } = useWuShowToast();
   const basePath = useBiProductBasePath();
   const datasetsPath = withBiProductBasePath(basePath, '/datasets');
-  const [datasets, setDatasets] = useState<Dataset[]>(MOCK_DATASETS);
+  const { items: datasets, save: saveDataset } = useBiCatalog(datasetCatalog);
   const [searchTerm, setSearchTerm] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Dataset | null>(null);
 
-  function handleCreateDataset(payload: CreateDatasetPayload): void {
-    const nextId =
-      Math.max(
-        0,
-        ...datasets.map((dataset) => dataset.id),
-        ...MOCK_DATASETS.map((dataset) => dataset.id)
-      ) + 1;
+  function handleCreateDataset(payload: CreateDatasetPayload): boolean {
+    const nextId = Date.now();
     const isImport = payload.subType === 'import';
     const nextDataset: Dataset = {
       id: nextId,
@@ -103,9 +99,9 @@ export default function DatasetsPage() {
       createdOn: new Date().toISOString().slice(0, 10),
       surveyName: payload.surveyName,
     };
-    setDatasets((prev) => [nextDataset, ...prev]);
-    MOCK_DATASETS.unshift(nextDataset);
+    if (!saveDataset(nextDataset)) return false;
     router.push(`${datasetsPath}/${nextId}`);
+    return true;
   }
 
   function handleEdit(dataset: Dataset): void {
@@ -117,7 +113,7 @@ export default function DatasetsPage() {
 
   function handleConfirmDelete(): void {
     if (!deleteTarget) return;
-    setDatasets((prev) => prev.filter((dataset) => dataset.id !== deleteTarget.id));
+    if (!saveDataset(deleteTarget, true)) return;
     showToast({
       message: `"${deleteTarget.name}" deleted`,
       variant: 'success',

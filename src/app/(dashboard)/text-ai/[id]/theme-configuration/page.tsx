@@ -2,9 +2,9 @@
 
 import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { Title as DialogTitle } from '@radix-ui/react-dialog';
 import { SharedDashboardDateFilter } from '@/components/dashboards/SharedDashboardDateFilter';
 import { filterThemeResponses } from '@/data/text-ai-theme-configuration-view';
 import { createConfigurationResponseExamples } from '@/data/mock-text-ai-configuration-responses';
@@ -653,6 +653,7 @@ export default function TextAiThemeConfigurationPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const textAiPath = withBiProductBasePath(useBiProductBasePath(), '/text-ai');
   const numericDashboardId = Number(id);
   const dashboard = getTextAiDashboardById(numericDashboardId);
   const questions = dashboard?.questions?.length ? dashboard.questions : FALLBACK_QUESTIONS;
@@ -1276,7 +1277,7 @@ export default function TextAiThemeConfigurationPage({
           icon="wc-ai"
           title="Theme configuration cannot be loaded."
           description="This TextAI dashboard may have been deleted or you do not have access."
-          action={<Link href="/text-ai" className={styles.backLink}>Back to TextAI dashboards</Link>}
+          action={<Link href={textAiPath} className={styles.backLink}>Back to TextAI dashboards</Link>}
         />
       </PageContainer>
     );
@@ -1511,7 +1512,7 @@ export default function TextAiThemeConfigurationPage({
           </button>
           <WuButton type="button" variant="iconOnly" size="sm" className={styles.settingsAction} aria-label="Theme configuration settings"
             Icon={<span className="wm-settings" aria-hidden />} onClick={() => setSettingsModalOpen(true)} />
-          <Link href={`/text-ai/${dashboard.id}`} className={styles.dashboardLink} aria-label={`Back to ${dashboard.name} dashboard`} title="Dashboard">
+          <Link href={`${textAiPath}/${dashboard.id}`} className={styles.dashboardLink} aria-label={`Back to ${dashboard.name} dashboard`} title="Dashboard">
             <span className="wc-report" aria-hidden />
           </Link>
           <button type="button" className={styles.recodeTrigger} disabled={hasTagChanges}
@@ -1816,7 +1817,6 @@ export default function TextAiThemeConfigurationPage({
 
       <WuModal open={configurationAction !== null} onOpenChange={(open) => { if (!open) setConfigurationAction(null); }}
         size="md" variant={configurationAction === 'delete' ? 'critical' : 'action'} aria-describedby="code-frame-action-description">
-        <DialogTitle className={styles.srOnly}>{configurationAction === 'new-theme' ? 'New theme' : configurationAction === 'new-sub-theme' ? 'New sub-theme' : configurationAction === 'merge' ? 'Merge sub-themes' : 'Delete selected items?'}</DialogTitle>
         <WuModalHeader>{configurationAction === 'new-theme' ? 'New theme' : configurationAction === 'new-sub-theme' ? 'New sub-theme' : configurationAction === 'merge' ? 'Merge sub-themes' : 'Delete selected items?'}</WuModalHeader>
         <WuModalContent>
           {configurationAction === 'delete' ? <div className={styles.tagConfirmationContent}>
@@ -1859,7 +1859,6 @@ export default function TextAiThemeConfigurationPage({
       <WuModal open={tagConfirmation !== null} onOpenChange={(open) => { if (!open) { setTagConfirmation(null); setPendingHref(null); } }}
         size="md" variant={tagConfirmation === 'discard' ? 'critical' : 'action'}
         aria-describedby="theme-confirmation-description">
-        <DialogTitle className={styles.srOnly}>{tagConfirmation === 'discard' ? 'Discard theme changes?' : 'Save theme changes?'}</DialogTitle>
         <WuModalHeader>{tagConfirmation === 'discard' ? 'Discard theme changes?' : 'Save theme changes?'}</WuModalHeader>
         <WuModalContent>
           <div className={styles.tagConfirmationContent}>
@@ -1890,7 +1889,6 @@ export default function TextAiThemeConfigurationPage({
       </WuModal>
 
       <WuModal open={taggingResponseIds.length > 0} onOpenChange={(open) => { if (!open) { setTaggingResponseIds([]); } }} size="md" variant="action" aria-describedby="tag-picker-description">
-        <DialogTitle className={styles.srOnly}>Tag responses</DialogTitle>
         <WuModalHeader>Tag responses</WuModalHeader>
         <WuModalContent>
           <p id="tag-picker-description" className={styles.tagPickerDescription}>Choose sub-themes for {taggingResponseIds.length} response{taggingResponseIds.length === 1 ? '' : 's'}. Changes stay unsaved until you select Save.</p>
@@ -1987,7 +1985,6 @@ export default function TextAiThemeConfigurationPage({
         size="md"
         variant="action"
       >
-        <DialogTitle className={styles.srOnly}>Recode</DialogTitle>
         <WuModalHeader>Recode</WuModalHeader>
         <WuModalContent>
           <div className={styles.recodeModalContent}>
@@ -2112,7 +2109,6 @@ export default function TextAiThemeConfigurationPage({
         size="md"
         variant="action"
       >
-        <DialogTitle className={styles.srOnly}>Edit sub-theme</DialogTitle>
         <WuModalHeader>Edit sub-theme</WuModalHeader>
         <WuModalContent>
           <div className={styles.editSubThemeModalContent}>
@@ -2169,13 +2165,11 @@ export default function TextAiThemeConfigurationPage({
       </WuModal>
 
       <WuModal open={historyOpen} onOpenChange={setHistoryOpen} size="lg" variant="action">
-        <DialogTitle className={styles.srOnly}>Theme history</DialogTitle>
         <WuModalHeader>Theme history</WuModalHeader>
         <WuModalContent><TextAiThemeLogs dashboardId={numericDashboardId} /></WuModalContent>
         <WuModalFooter><WuButton onClick={() => setHistoryOpen(false)}>Close</WuButton></WuModalFooter>
       </WuModal>
       <WuModal open={moveModalOpen} onOpenChange={setMoveModalOpen} size="sm" variant="action">
-        <DialogTitle className={styles.srOnly}>Move to theme</DialogTitle>
         <WuModalHeader>Move to theme</WuModalHeader>
         <WuModalContent><div className={styles.configurationForm}>
           <label><span>Select theme</span><select aria-label="Move destination theme" value={moveParentId} onChange={event => { setMoveParentId(event.target.value); setMoveError(''); }}>
@@ -2191,9 +2185,6 @@ export default function TextAiThemeConfigurationPage({
         size="lg"
         variant="action"
       >
-        <DialogTitle className={styles.srOnly}>
-          Theme configuration settings
-        </DialogTitle>
         <WuModalHeader>Theme configuration settings</WuModalHeader>
         <WuModalContent className={styles.settingsModalBody}>
           <div className={styles.settingsModalContent}>

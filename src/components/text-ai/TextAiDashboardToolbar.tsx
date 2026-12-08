@@ -42,7 +42,7 @@ interface TextAiDashboardToolbarProps {
   responseFilter?:TextAiResponseFilter;
   onResponseFilterChange?:(filter:TextAiResponseFilter)=>void;
   name: string;
-  onNameChange: (name: string) => void;
+  onNameChange: (name: string) => boolean;
   onAddWidget?: () => void;
   onShare?: () => void;
   onOpenSettings?: () => void;
@@ -99,7 +99,11 @@ export function TextAiDashboardToolbar({
       return;
     }
     if (trimmed !== name) {
-      onNameChange(trimmed);
+      if (!onNameChange(trimmed)) {
+        setNameState(name);
+        showToast({ message: 'Could not save the dashboard name in this browser.', variant: 'error' });
+        return;
+      }
       showToast({
         message: `Dashboard renamed to '${trimmed}'`,
         variant: 'success',

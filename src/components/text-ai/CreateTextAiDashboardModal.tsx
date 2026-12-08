@@ -44,7 +44,7 @@ interface CreateTextAiDashboardModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultName: string;
-  onCreate: (payload: TextAiDashboardCreatePayload) => void;
+  onCreate: (payload: TextAiDashboardCreatePayload) => boolean | void;
 }
 
 export function CreateTextAiDashboardModal({
@@ -117,7 +117,7 @@ export function CreateTextAiDashboardModal({
       showToast({ message: 'Select at least one question', variant: 'error' });
       return;
     }
-    onCreate({
+    const created = onCreate({
       codebookSource: modelSetup.codebookSource,
       codebookFileDataUrl: modelSetup.codebookFileDataUrl,
       codebookFileName: modelSetup.codebookFileName,
@@ -135,7 +135,7 @@ export function CreateTextAiDashboardModal({
       censoredSubthemesEnabled: modelSetup.censoredSubthemesEnabled,
       segmentFilters: normalizeTextAiSegmentFilters(segmentFilters),
     });
-    handleOpenChange(false);
+    if (created !== false) handleOpenChange(false);
   }
 
   function handleBack(): void {

@@ -8,6 +8,7 @@ import { getTextAiLanguageDemo } from '@/data/mock-text-ai-language-demos';
 import { use, useEffect, useMemo, useState } from 'react';
 import { EMPTY_TEXT_AI_FILTER, type TextAiResponseFilter } from '@/data/text-ai-widget-settings';
 import Link from 'next/link';
+import { useBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import { DEFAULT_DASHBOARD_DESIGN, getTextAiDashboardDesign, saveTextAiDashboardDesign, type DashboardDesign } from '@/data/dashboard-design';
 import { useRouter } from 'next/navigation';
 import { TextAiAddWidgetModal } from '@/components/text-ai/TextAiAddWidgetModal';
@@ -24,7 +25,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { StandardLoader } from '@/components/ui/StandardLoader';
 import { useWickUILib } from '@/components/ui/useWickUILib';
-import { getTextAiDashboardById } from '@/data/get-text-ai-dashboard-by-id';
+import { getTextAiDashboardById, textAiDashboardCatalog } from '@/data/get-text-ai-dashboard-by-id';
+import { useMounted } from '@/hooks/useMounted';
 import { saveRuntimeTextAiDashboard } from '@/data/text-ai-dashboard-runtime';
 import {
   createDefaultSegmentFilterState,
@@ -59,6 +61,7 @@ function resolveDashboardQuestions(
 
 function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
   const router = useRouter();
+  const textAiPath = withBiProductBasePath(useBiProductBasePath(), '/text-ai');
   const wick = useWickUILib();
   const dashboard = getTextAiDashboardById(numericId);
   const languageDemo = getTextAiLanguageDemo(numericId);
@@ -179,7 +182,7 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
           title="TextAI dashboard cannot be loaded."
           description="This dashboard may have been deleted or you do not have access."
           action={
-            <Link href="/text-ai">
+            <Link href={textAiPath}>
               <WuButton>Back to TextAI dashboards</WuButton>
             </Link>
           }
@@ -261,7 +264,11 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
         responseFilter={responseFilter}
         onResponseFilterChange={setResponseFilter}
         name={name}
-        onNameChange={setName}
+        onNameChange={nextName => {
+          if (!textAiDashboardCatalog.save({ ...currentDashboard, name: nextName })) return false;
+          setName(nextName);
+          return true;
+        }}
         onAddWidget={() => setAddWidgetOpen(true)}
         onShare={() => {
           if (sharing.enabled && shareDashboard) setSharing(current => ({ ...current, dashboard: shareDashboard }));
@@ -269,7 +276,7 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
         }}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenThemeConfiguration={() =>
-          router.push(`/text-ai/${numericId}/theme-configuration`)
+          router.push(`${textAiPath}/${numericId}/theme-configuration`)
         }
         questions={availableQuestions}
         selectedQuestion={selectedQuestion}
@@ -326,6 +333,7 @@ export default function TextAiDashboardDetailPage({
 }) {
   const { id } = use(params);
   const numericId = Number(id);
-
+  const mounted = useMounted();
+  if (!mounted) return <StandardLoader message="Loading dashboard…" />;
   return <TextAiDashboardDetailContent key={numericId} numericId={numericId} />;
 }

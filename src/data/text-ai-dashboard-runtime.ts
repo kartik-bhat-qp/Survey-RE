@@ -1,11 +1,11 @@
 import type { TextAiDashboard } from '@/data/mock-text-ai-dashboards';
 
-const STORAGE_KEY = 'bi-stats-created-text-ai-dashboards';
+export const TEXT_AI_DASHBOARD_STORAGE_KEY = 'bi-stats-created-text-ai-dashboards';
 
 export function getRuntimeTextAiDashboards(): TextAiDashboard[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(TEXT_AI_DASHBOARD_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as TextAiDashboard[]) : [];
   } catch {
     return [];
@@ -21,5 +21,5 @@ export function saveRuntimeTextAiDashboard(dashboard: TextAiDashboard): void {
     ...dashboard.creationPreferences,
     censoredSubthemesEnabled: previous.creationPreferences?.censoredSubthemesEnabled ?? true,
   } : previous.creationPreferences } : dashboard;
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify([next, ...existing]));
+  sessionStorage.setItem(TEXT_AI_DASHBOARD_STORAGE_KEY, JSON.stringify([next, ...existing]));
 }

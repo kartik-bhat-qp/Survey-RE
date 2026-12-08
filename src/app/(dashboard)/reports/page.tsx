@@ -15,7 +15,8 @@ import {
   getCreateReportTypeOption,
   getDefaultCreateReportName,
 } from '@/data/mock-create-report';
-import { MOCK_REPORTS, type Report } from '@/data/mock-reports';
+import { useBiCatalog } from '@/hooks/useBiCatalog';
+import { reportCatalog, type Report } from '@/data/mock-reports';
 import { formatSmartDate } from '@/data/mock-utils';
 import { getSectionBasePath, withSectionBasePath } from '@/lib/section-base-path';
 import styles from './ReportsTable.module.css';
@@ -43,7 +44,7 @@ export default function ReportsPage() {
   const basePath = getSectionBasePath(pathname);
   const reportsPath = withSectionBasePath(basePath, '/reports');
   const { showToast } = useWuShowToast();
-  const [reports, setReports] = useState<Report[]>(MOCK_REPORTS);
+  const { items: reports, save: saveReport } = useBiCatalog(reportCatalog);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -244,8 +245,7 @@ export default function ReportsPage() {
             questionLabel:
               typeId === 'conjoint' ? MOCK_CONJOINT_REPORT.questionLabel : undefined,
           };
-          setReports((prev) => [nextReport, ...prev]);
-          MOCK_REPORTS.unshift(nextReport);
+          if (!saveReport(nextReport)) return;
           setTypeFilter('all');
           showToast({
             message: `"${name}" created from "${survey.name}"`,

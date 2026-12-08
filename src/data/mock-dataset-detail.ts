@@ -1,5 +1,5 @@
 import type { Dataset } from '@/data/mock-datasets';
-import { MOCK_DATASETS } from '@/data/mock-datasets';
+import { datasetCatalog } from '@/data/mock-datasets';
 
 export type DatasetVariableKind = 'question' | 'category' | 'numeric';
 export type DatasetVariableStatus = 'ready' | 'processing';
@@ -163,24 +163,21 @@ const DETAIL_BY_DATASET_ID: Record<number, DatasetDetailData> = {
 export const DEFAULT_SURVEY_VARIABLE_COUNT = 12;
 export const DEFAULT_SURVEY_ROW_COUNT = 8400;
 
-/** Seeds mock survey variables/rows onto a dataset that still has none. */
+/** A mock import populates a newly created empty dataset with the survey example. */
 export function ensureDatasetSurveyMock(datasetId: number): DatasetDetailData | null {
-  const dataset = MOCK_DATASETS.find((item) => item.id === datasetId);
+  const dataset = datasetCatalog.list().find(item => item.id === datasetId);
   if (!dataset) return null;
-
-  if (dataset.variableCount <= 0) {
-    dataset.variableCount = DEFAULT_SURVEY_VARIABLE_COUNT;
-  }
-  if (dataset.rowCount <= 0) {
-    dataset.rowCount = DEFAULT_SURVEY_ROW_COUNT;
-  }
-
-  return getDatasetDetailData(datasetId);
+  return getDatasetDetailData(datasetId, {
+    ...dataset,
+    detail: undefined,
+    variableCount: dataset.variableCount || DEFAULT_SURVEY_VARIABLE_COUNT,
+    rowCount: dataset.rowCount || DEFAULT_SURVEY_ROW_COUNT,
+  });
 }
 
-export function getDatasetDetailData(datasetId: number): DatasetDetailData | null {
-  const dataset = MOCK_DATASETS.find((item) => item.id === datasetId);
+export function getDatasetDetailData(datasetId: number, dataset = datasetCatalog.list().find(item => item.id === datasetId)): DatasetDetailData | null {
   if (!dataset) return null;
+  if (dataset.detail) return dataset.detail;
 
   const existing = DETAIL_BY_DATASET_ID[datasetId];
   if (existing) return existing;

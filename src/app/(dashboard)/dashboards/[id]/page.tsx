@@ -26,7 +26,8 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import {
   type DesignTypographyOptions,
 } from '@/components/dashboards/DashboardDesignSettingsTab';
-import { getDashboardById } from '@/data/get-dashboard-by-id';
+import { dashboardCatalog } from '@/data/dashboard-runtime';
+import { useBiCatalog } from '@/hooks/useBiCatalog';
 import { useDashboardReportingYear } from '@/hooks/useDashboardReportingYear';
 import { resolveReportingYearSelection } from '@/data/dashboard-reporting-year';
 import { useDashboardDesign } from '@/hooks/useDashboardDesign';
@@ -58,9 +59,10 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
   const basePath = useBiProductBasePath();
   const dashboardsPath = withBiProductBasePath(basePath, '/dashboards');
   const { showToast } = useWuShowToast();
-  const dashboard = getDashboardById(numericId);
+  const { items: dashboards, save: saveDashboard } = useBiCatalog(dashboardCatalog);
+  const dashboard = dashboards.find(item => item.id === numericId);
   const refreshFrequencyStorageKey = `survey-re:dashboard:${numericId}:ai-insight-refresh-frequency`;
-  const [name, setName] = useState(dashboard?.name ?? 'Untitled');
+  const name = dashboard?.name ?? 'Untitled';
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState('general');
   const [shareOpen, setShareOpen] = useState(false);
@@ -170,6 +172,10 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
       completedAt,
     };
   };
+  function renameDashboard(nextName: string) {
+    return dashboard ? saveDashboard({ ...dashboard, name: nextName }) : false;
+  }
+
   if (!dashboard) {
     return (
       <PageContainer>
@@ -194,7 +200,7 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
       <DashboardDetailToolbar
         key={`${numericId}-${name}`}
         name={name}
-        onNameChange={setName}
+        onNameChange={renameDashboard}
         showPresentation
         onAddWidget={() => {
           if (activeWidgetTab.startsWith('report-')) { showToast({ message: 'Select a dashboard tab to add a widget. External report tabs cannot contain widgets.', variant: 'info' }); return; }
@@ -262,7 +268,7 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
         dashboardId={numericId}
         sharedLinks={sharing.links}
         onSharedLinksChange={(links) => setSharing((previous) => ({ ...previous, links }))}
-        onNameChange={setName}
+        onNameChange={renameDashboard}
         appliedDesignTypography={designTypography}
         appliedDesign={dashboardDesign}
         onDesignChange={setDashboardDesign}
@@ -282,6 +288,7 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
         onRetryFailedInsights={(widgetIds) => runDashboardInsightRefresh(widgetIds, [])}
         savedFilters={savedFilters}
         onDelete={() => {
+          if (!saveDashboard(dashboard, true)) return;
           showToast({
             message: `Dashboard '${name}' deleted successfully`,
             variant: 'success',

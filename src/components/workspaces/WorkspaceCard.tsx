@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import type { Workspace } from '@/data/mock-workspaces';
 import { formatLongDate } from '@/data/mock-utils';
@@ -19,6 +20,7 @@ interface WorkspaceCardProps {
 
 export function WorkspaceCard({ workspace }: WorkspaceCardProps) {
   const router = useRouter();
+  const basePath = useBiProductBasePath();
   const { showToast } = useWuShowToast();
 
   function handleSelect(): void {
@@ -26,7 +28,7 @@ export function WorkspaceCard({ workspace }: WorkspaceCardProps) {
       message: `Switched to workspace '${workspace.name}'`,
       variant: 'success',
     });
-    router.push('/dashboards');
+    router.push(withBiProductBasePath(basePath, '/dashboards'));
   }
 
   return (

@@ -1,3 +1,4 @@
+import { createBiSessionCatalog } from '@/data/bi-session-catalog';
 import type { CreateReportTypeId } from '@/data/mock-create-report';
 
 export interface Report {
@@ -117,6 +118,8 @@ export const MOCK_REPORTS: Report[] = [
   },
 ];
 
+export const reportCatalog = createBiSessionCatalog('bi-created-reports', MOCK_REPORTS);
+
 export function getReportById(id: number): Report | undefined {
-  return MOCK_REPORTS.find((report) => report.id === id);
+  return reportCatalog.list().find((report) => report.id === id);
 }

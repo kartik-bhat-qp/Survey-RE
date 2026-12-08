@@ -1,8 +1,5 @@
-import { getRuntimeDashboards } from '@/data/dashboard-runtime';
-import { MOCK_DASHBOARDS, type Dashboard } from '@/data/mock-dashboards';
+import { dashboardCatalog } from '@/data/dashboard-runtime';
 
-export function getDashboardById(id: number): Dashboard | undefined {
-  const runtime = getRuntimeDashboards().find((d) => d.id === id);
-  if (runtime) return runtime;
-  return MOCK_DASHBOARDS.find((d) => d.id === id);
+export function getDashboardById(id: number) {
+  return dashboardCatalog.list().find(dashboard => dashboard.id === id);
 }
