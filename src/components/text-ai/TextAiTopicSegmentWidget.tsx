@@ -668,6 +668,7 @@ export function TextAiTopicSegmentWidgetCard({
       {settings && (
         <p className={styles.baseNote}>
           Percentages retain the source response base; categories may overlap.
+          {s.showBase && " Each column uses its own analyzed-response base. Exact base counts are unavailable for these sample results."}
         </p>
       )}
       {showChiSquare ? (

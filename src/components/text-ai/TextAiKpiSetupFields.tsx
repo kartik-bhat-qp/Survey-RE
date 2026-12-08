@@ -103,7 +103,14 @@ export function KpiScoringFields({ value, answers, answerHeading = 'Response opt
 }
 
 /** Retain incomplete edits without ever calculating a partially configured metric. */
-export function TextAiKpiSettingsFields({ value, onChange }: { value: TextAiKpiConfig; onChange: (value: TextAiKpiConfig) => void }) {
-  const [draft, setDraft] = useState(value);
-  return <TextAiKpiSetupFields value={draft} onChange={next => { setDraft(next); if (!validateTextAiKpiConfig(next)) onChange(next); }} />;
+export function TextAiKpiSettingsFields({ value, onChange }: { value: TextAiKpiConfig; onChange: (value: TextAiKpiConfig) => boolean }) {
+  const [incomplete, setIncomplete] = useState<TextAiKpiConfig>();
+  return <TextAiKpiSetupFields value={incomplete ?? value} onChange={next => {
+    if (validateTextAiKpiConfig(next)) {
+      setIncomplete(next);
+      return;
+    }
+    onChange(next);
+    setIncomplete(undefined);
+  }} />;
 }

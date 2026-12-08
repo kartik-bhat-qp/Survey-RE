@@ -336,14 +336,16 @@ export function selectTextAiItems<T extends { id: string }>(
         settings.selectedIds.includes(row.id)) &&
       (!settings.hideEmpty || count(row) > 0),
   );
+  if (settings.display.startsWith("Top ")) {
+    result.sort((a, b) => count(b) - count(a));
+    result = result.slice(0, Number(settings.display.slice(4)));
+  }
   if (settings.order === "Ascending")
     result.sort((a, b) => count(a) - count(b));
-  if (settings.order === "Descending" || settings.display.startsWith("Top "))
+  if (settings.order === "Descending")
     result.sort((a, b) => count(b) - count(a));
   if (settings.order === "Alphabetical")
     result.sort((a, b) => label(a).localeCompare(label(b)));
-  if (settings.display.startsWith("Top "))
-    result = result.slice(0, Number(settings.display.slice(4)));
   return result;
 }
 export function textAiMetricLabel(
@@ -365,29 +367,41 @@ export const TEXT_AI_SENTIMENT_OBSERVATIONS = Array.from(
     score: Math.round((0.35 + i / 300 + Math.sin(i / 9) * 0.2) * 100) / 100,
     base: 20 + (i % 11),
   }),
-);
+).filter(({ date }) => date < "2026-05-11" || date >= "2026-05-25");
 export function textAiTrendPoints(interval: TextAiWidgetSettings["interval"]) {
-  const groups = new Map<string, { score: number; base: number }>();
+  const groups = new Map<string, { score: number; base: number; slot: number }>();
   for (const row of TEXT_AI_SENTIMENT_OBSERVATIONS) {
     const d = new Date(`${row.date}T00:00:00Z`);
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth();
     let key = row.date.slice(0, 7);
-    if (interval === "Yearly") key = row.date.slice(0, 4);
-    if (interval === "Quarterly")
-      key = `${d.getUTCFullYear()} Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
+    let slot = year * 12 + month;
+    if (interval === "Yearly") {
+      key = row.date.slice(0, 4);
+      slot = year;
+    }
+    if (interval === "Quarterly") {
+      const quarter = Math.floor(month / 3);
+      key = `${year} Q${quarter + 1}`;
+      slot = year * 4 + quarter;
+    }
     if (interval === "Weekly") {
       d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
       key = d.toISOString().slice(0, 10);
+      slot = Math.floor(d.getTime() / (7 * 24 * 60 * 60 * 1000));
     }
     const g = groups.get(key) ?? { score: 0, base: 0 };
     groups.set(key, {
       score: g.score + row.score * row.base,
       base: g.base + row.base,
+      slot,
     });
   }
   return [...groups].map(([period, g]) => ({
     period,
     value: g.score / g.base,
     base: g.base,
+    slot: g.slot,
   }));
 }
 export function saveTextAiWidgetSettings(

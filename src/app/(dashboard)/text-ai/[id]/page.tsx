@@ -38,7 +38,7 @@ import {
   createTextAiComparativeChartWidget,
   type TextAiTopicSegmentWidget,
 } from '@/data/mock-text-ai-topic-segment-widget';
-import { createDefaultTextAiKpiWidget, type TextAiKpiConfig, type TextAiKpiWidgetInstance } from '@/data/mock-text-ai-kpi-by-theme';
+import { createDefaultTextAiKpiWidget, validateTextAiKpiConfig, type TextAiKpiConfig, type TextAiKpiWidgetInstance } from '@/data/mock-text-ai-kpi-by-theme';
 import type { TextAiSubthemeTrendWidgetInstance } from '@/data/mock-text-ai-subtheme-trend';
 import {
   getTextAiThemePreferences,
@@ -97,6 +97,7 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
     TextAiTopicSegmentWidget[]
   >([]);
   const [addedWidgets, setAddedWidgets] = useState<TextAiAddedWidget[]>([]);
+  const kpiStorageKey = `text-ai-kpi-widgets:v1:${numericId}`;
   const [addedKpiWidgets, setAddedKpiWidgets] = useState<
     TextAiKpiWidgetInstance[]
   >(() => [createDefaultTextAiKpiWidget(
@@ -108,6 +109,38 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
   >([]);
   const [collectionReady,setCollectionReady]=useState(false);
   const [collectionError,setCollectionError]=useState('');
+  useEffect(() => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(kpiStorageKey) ?? 'null');
+      if (!Array.isArray(stored)) return;
+      const valid = stored.filter((widget: TextAiKpiWidgetInstance) => {
+        try {
+          return typeof widget.id === 'string' && typeof widget.question === 'string'
+            && widget.config && !validateTextAiKpiConfig(widget.config);
+        } catch {
+          return false;
+        }
+      });
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (valid.length) setAddedKpiWidgets(valid);
+    } catch { /* Keep the default KPI when its saved collection is unavailable. */ }
+  }, [kpiStorageKey]);
+
+  function saveKpiWidgets(next: TextAiKpiWidgetInstance[]): boolean {
+    try {
+      localStorage.setItem(kpiStorageKey, JSON.stringify(next));
+      setAddedKpiWidgets(next);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function updateKpiWidget(widgetId: string, config: TextAiKpiConfig): boolean {
+    return saveKpiWidgets(addedKpiWidgets.map(widget =>
+      widget.id === widgetId ? { ...widget, config, kpiId: config.questionId } : widget,
+    ));
+  }
   useEffect(()=>{
     try {
       const saved=JSON.parse(localStorage.getItem(`text-ai-widget-collection:v1:${numericId}`)??'null');
@@ -218,7 +251,9 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
   ): void {
     if (chartTypeId === 'kpi-by-theme') {
       if (!kpi) return;
-      setAddedKpiWidgets(previous => [{ id: `kpi-by-theme-${question.code}-${Date.now()}`, question: question.text, kpiId: kpi.questionId, name: 'Impact on KPI', config: kpi }, ...previous]);
+      const added = { id: `kpi-by-theme-${question.code}-${Date.now()}`, question: question.text, kpiId: kpi.questionId, name: 'Impact on KPI', config: kpi };
+      const saved = saveKpiWidgets([added, ...addedKpiWidgets]);
+      setCollectionError(saved ? '' : 'Impact on KPI could not be added because browser storage is unavailable.');
       return;
     }
     const dashboardQuestion: TextAiDashboardQuestion = availableQuestions.find(entry=>entry.text===question.text) ?? {
@@ -298,7 +333,7 @@ function TextAiDashboardDetailContent({ numericId }: { numericId: number }) {
         addedWidgets={addedWidgets}
         addedTopicSegmentWidgets={addedTopicSegmentWidgets}
         addedKpiWidgets={addedKpiWidgets}
-        onKpiChange={(widgetId,config)=>setAddedKpiWidgets(previous=>previous.map(widget=>widget.id===widgetId?{...widget,config,kpiId:config.questionId}:widget))}
+        onKpiChange={updateKpiWidget}
         addedSubthemeTrendWidgets={addedSubthemeTrendWidgets}
         themePreferences={themePreferences}
         design={design}
