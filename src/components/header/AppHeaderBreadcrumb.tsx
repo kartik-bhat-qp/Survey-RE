@@ -5,10 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getDashboardById } from '@/data/get-dashboard-by-id';
 import { getTextAiDashboardById } from '@/data/get-text-ai-dashboard-by-id';
-import { MOCK_DATASETS } from '@/data/mock-datasets';
+import { datasetCatalog } from '@/data/mock-datasets';
 import { getReportById } from '@/data/mock-reports';
 import { MOCK_CURRENT_WORKSPACE } from '@/data/mock-workspace';
-import { getBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import { getSectionBasePath, withSectionBasePath } from '@/lib/section-base-path';
 import styles from './AppHeaderBreadcrumb.module.css';
 
@@ -23,19 +22,11 @@ interface BreadcrumbItem {
 }
 
 function buildBreadcrumbItems(pathname: string): BreadcrumbItem[] {
-  const biBasePath = getBiProductBasePath(pathname);
-  const sectionBasePath = getSectionBasePath(pathname);
-  const basePath = biBasePath || sectionBasePath;
-  const routePath =
-    basePath && pathname.startsWith(basePath)
-      ? pathname.slice(basePath.length) || '/'
-      : pathname;
-  const path = (href: string) =>
-    biBasePath
-      ? withBiProductBasePath(biBasePath, href)
-      : withSectionBasePath(sectionBasePath, href);
+  const basePath = getSectionBasePath(pathname);
+  const routePath = pathname.slice(basePath.length) || '/';
+  const path = (href: string) => withSectionBasePath(basePath, href);
 
-  const workspaces: BreadcrumbItem = { label: 'Workspaces', href: '/workspaces' };
+  const workspaces: BreadcrumbItem = { label: 'Workspaces', href: path('/workspaces') };
   const workspace: BreadcrumbItem = { label: MOCK_CURRENT_WORKSPACE.name };
   const dashboards: BreadcrumbItem = { label: 'Dashboards', href: path('/dashboards') };
 
@@ -76,7 +67,7 @@ function buildBreadcrumbItems(pathname: string): BreadcrumbItem[] {
 
   const datasetMatch = routePath.match(/^\/datasets\/(\d+)$/);
   if (datasetMatch) {
-    const dataset = MOCK_DATASETS.find((item) => item.id === Number(datasetMatch[1]));
+    const dataset = datasetCatalog.list().find((item) => item.id === Number(datasetMatch[1]));
     return [
       workspace,
       { label: 'Data set', href: path('/datasets') },

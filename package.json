@@ -14,7 +14,8 @@
     "test:text-ai-kpi": "node --test tests/text-ai-kpi-impact.test.mjs",
     "test:ai-dashboard-references": "node --test tests/ai-dashboard-references.test.mjs",
     "test:integrity": "node --test tests/integrity-policy.test.mjs",
-    "postinstall": "node scripts/patch-wick-ui-editor.cjs && node scripts/patch-wick-ui-lib-css.cjs"
+    "postinstall": "node scripts/patch-wick-ui-editor.cjs && node scripts/patch-wick-ui-lib-css.cjs",
+    "test:bi-ui": "playwright test tests/browser/bi-textai.spec.mjs --output=.task-tmp/bi-ui-results"
   },
   "dependencies": {
     "@amcharts/amcharts5": "^5.17.2",
@@ -81,6 +82,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^20",

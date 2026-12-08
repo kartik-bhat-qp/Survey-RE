@@ -1,24 +1,15 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { getSectionBasePath } from '@/lib/section-base-path';
 
-export const BI_PRODUCT_PREFIXES = ['/bi-package'] as const;
-
-export type BiProductPrefix = (typeof BI_PRODUCT_PREFIXES)[number];
-
-export function getBiProductBasePath(pathname: string): string {
-  const match = BI_PRODUCT_PREFIXES.find(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
-  return match ?? '';
-}
+export {
+  BI_PRODUCT_PREFIXES,
+  type BiProductPrefix,
+  getSectionBasePath as getBiProductBasePath,
+  withSectionBasePath as withBiProductBasePath,
+} from '@/lib/section-base-path';
 
 export function useBiProductBasePath(): string {
-  const pathname = usePathname();
-  return getBiProductBasePath(pathname);
-}
-
-export function withBiProductBasePath(basePath: string, href: string): string {
-  if (!basePath) return href;
-  return `${basePath}${href}`;
+  return getSectionBasePath(usePathname());
 }

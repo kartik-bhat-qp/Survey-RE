@@ -39,7 +39,7 @@ export type DatasetCreateType = 'fresh' | 'map';
 interface CreateDatasetsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate?: (payload: CreateDatasetPayload) => void;
+  onCreate?: (payload: CreateDatasetPayload) => boolean | void;
 }
 
 interface DatasetTypeCardProps {
@@ -123,7 +123,7 @@ export function CreateDatasetsModal({
   const showStepper = createType === 'map' && step !== 'type';
 
   function finishCreate(payload: CreateDatasetPayload): void {
-    onCreate?.(payload);
+    if (onCreate?.(payload) === false) return;
     showToast({
       message: `"${payload.name}" created from "${payload.surveyName}".`,
       variant: 'success',

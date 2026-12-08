@@ -26,7 +26,7 @@ const DASHBOARD_SETTINGS_TOOLTIP = 'Dashboard settings';
 
 interface DashboardDetailToolbarProps {
   name: string;
-  onNameChange: (name: string) => void;
+  onNameChange: (name: string) => void | boolean;
   showPresentation?: boolean;
   onAddWidget?: () => void;
   onOpenSettings?: () => void;
@@ -60,7 +60,10 @@ export function DashboardDetailToolbar({
       return;
     }
     if (trimmed !== name) {
-      onNameChange(trimmed);
+      if (onNameChange(trimmed) === false) {
+        setNameState(name);
+        return;
+      }
       showToast({
         message: `Dashboard renamed to '${trimmed}'`,
         variant: 'success',

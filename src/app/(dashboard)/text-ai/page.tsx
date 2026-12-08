@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import type { IWuTableColumnDef } from '@npm-questionpro/wick-ui-lib';
@@ -9,11 +10,10 @@ import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
 import { CreateTextAiDashboardModal } from '@/components/text-ai/CreateTextAiDashboardModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageContainer } from '@/components/ui/PageContainer';
-import {
-  MOCK_TEXT_AI_DASHBOARDS,
-  type TextAiDashboard,
-} from '@/data/mock-text-ai-dashboards';
-import { getRuntimeTextAiDashboards, saveRuntimeTextAiDashboard } from '@/data/text-ai-dashboard-runtime';
+import type { TextAiDashboard } from '@/data/mock-text-ai-dashboards';
+import { textAiDashboardCatalog } from '@/data/get-text-ai-dashboard-by-id';
+import { useBiCatalog } from '@/hooks/useBiCatalog';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import type { TextAiDashboardCreatePayload } from '@/data/text-ai-dashboard-create';
 import { getTextAiQuestionById } from '@/data/mock-text-ai-questions';
 import { getTextAiResponseExclusions } from '@/data/mock-text-ai-segment-filters';
@@ -39,18 +39,12 @@ const WuTooltip = dynamic(
 
 export default function TextAiPage() {
   const router = useRouter();
+  const textAiPath = withBiProductBasePath(useBiProductBasePath(), '/text-ai');
   const { showToast } = useWuShowToast();
-  const [dashboards, setDashboards] = useState<TextAiDashboard[]>(MOCK_TEXT_AI_DASHBOARDS);
+  const { items: dashboards, save } = useBiCatalog(textAiDashboardCatalog);
+  const [deleteTarget, setDeleteTarget] = useState<TextAiDashboard | null>(null);
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  useEffect(() => {
-    const saved = getRuntimeTextAiDashboards();
-    if (!saved.length) return;
-    const savedIds = new Set(saved.map(dashboard => dashboard.id));
-    // Restore the browser's created dashboards after hydration and navigation.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDashboards([...saved, ...MOCK_TEXT_AI_DASHBOARDS.filter(dashboard => !savedIds.has(dashboard.id))]);
-  }, []);
 
   const filteredDashboards = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -66,7 +60,7 @@ export default function TextAiPage() {
         enableSorting: true,
         cell: ({ row }) => (
           <Link
-            href={`/text-ai/${row.original.id}`}
+            href={`${textAiPath}/${row.original.id}`}
             className={styles.dashboardNameLink}
           >
             {row.original.name}
@@ -114,7 +108,7 @@ export default function TextAiPage() {
                   aria-label="Edit dashboard"
                   onClick={(event) => {
                     event.stopPropagation();
-                    showToast({ message: `Edit '${item.name}'`, variant: 'info' });
+                    router.push(`${textAiPath}/${item.id}`);
                   }}
                   Icon={<span className="wm-edit" aria-hidden />}
                 />
@@ -128,7 +122,7 @@ export default function TextAiPage() {
                   aria-label="Theme configuration"
                   onClick={(event) => {
                     event.stopPropagation();
-                    router.push(`/text-ai/${item.id}/theme-configuration`);
+                    router.push(`${textAiPath}/${item.id}/theme-configuration`);
                   }}
                   Icon={<span className="wm-table-edit" aria-hidden />}
                 />
@@ -142,7 +136,7 @@ export default function TextAiPage() {
                   aria-label="Delete dashboard"
                   onClick={(event) => {
                     event.stopPropagation();
-                    showToast({ message: `Delete '${item.name}'`, variant: 'info' });
+                    setDeleteTarget(item);
                   }}
                   Icon={<span className="wm-delete" aria-hidden />}
                 />
@@ -152,7 +146,7 @@ export default function TextAiPage() {
         },
       },
     ],
-    [router, showToast]
+    [router, textAiPath]
   );
 
   function handleCreate({
@@ -171,7 +165,7 @@ export default function TextAiPage() {
     alsoTranslateVerbatim,
     censoredSubthemesEnabled,
     segmentFilters,
-  }: TextAiDashboardCreatePayload): void {
+  }: TextAiDashboardCreatePayload): boolean {
     const baseTimestamp = Date.now();
     const estimatedComments = questionIds.length * 964;
     const selectedQuestions = questionIds.map((questionId, index) => {
@@ -248,8 +242,10 @@ export default function TextAiPage() {
           },
         ];
 
-    createdDashboards.forEach((dashboard) => saveRuntimeTextAiDashboard(dashboard));
-    setDashboards((prev) => [...createdDashboards, ...prev]);
+    if (!textAiDashboardCatalog.saveAll(createdDashboards)) {
+      showToast({ message: 'Could not save these dashboards in this browser.', variant: 'error' });
+      return false;
+    }
 
     if (createdDashboards.length > 1) {
       showToast({
@@ -280,7 +276,8 @@ export default function TextAiPage() {
       });
     }
 
-    router.push(`/text-ai/${createdDashboards[0].id}`);
+    router.push(`${textAiPath}/${createdDashboards[0].id}`);
+    return true;
   }
 
   return (
@@ -326,6 +323,17 @@ export default function TextAiPage() {
         />
       </div>
 
+      <ConfirmModal
+        open={!!deleteTarget}
+        onOpenChange={open => { if (!open) setDeleteTarget(null); }}
+        title="Delete dashboard"
+        description={`Delete “${deleteTarget?.name}”?`}
+        confirmLabel="Delete"
+        variant="critical"
+        onConfirm={() => {
+          if (deleteTarget && save(deleteTarget, true)) setDeleteTarget(null);
+        }}
+      />
       <CreateTextAiDashboardModal
         open={createOpen}
         onOpenChange={setCreateOpen}

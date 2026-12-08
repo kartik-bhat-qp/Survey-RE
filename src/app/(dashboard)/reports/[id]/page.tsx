@@ -6,7 +6,10 @@ import ConjointReportView from '@/components/reports/conjoint/ConjointReportView
 import CrosstabReportView from '@/components/reports/crosstab/CrosstabReportView';
 import { MOCK_CONJOINT_REPORT } from '@/data/mock-conjoint-report';
 import { MOCK_CROSSTAB_REPORT } from '@/data/mock-crosstab-report';
-import { getReportById } from '@/data/mock-reports';
+import { useBiCatalog } from '@/hooks/useBiCatalog';
+import { reportCatalog } from '@/data/mock-reports';
+import Link from 'next/link';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { getSectionBasePath, withSectionBasePath } from '@/lib/section-base-path';
 
 export default function ReportDetailPage() {
@@ -14,11 +17,17 @@ export default function ReportDetailPage() {
   const pathname = usePathname();
   const { showToast } = useWuShowToast();
   const reportId = Number(params.id);
-  const report = getReportById(reportId);
+  const { items: reports } = useBiCatalog(reportCatalog);
+  const report = reports.find(item => item.id === reportId);
   const basePath = getSectionBasePath(pathname);
   const reportsPath = withSectionBasePath(basePath, '/reports');
 
-  if (report?.typeId === 'conjoint') {
+  if (!report) {
+    return <EmptyState icon="wc-report" title="Report not found" description="This report is unavailable."
+      action={<Link href={reportsPath}>Back to reports</Link>} />;
+  }
+
+  if (report.typeId === 'conjoint') {
     return (
       <ConjointReportView
         reportName={report.name}
@@ -38,8 +47,9 @@ export default function ReportDetailPage() {
 
   return (
     <CrosstabReportView
-      reportName={report?.name ?? MOCK_CROSSTAB_REPORT.title}
-      surveyName={report?.surveyName ?? MOCK_CROSSTAB_REPORT.surveyName}
+      key={report.id}
+      reportName={report.name}
+      surveyName={report.surveyName ?? MOCK_CROSSTAB_REPORT.surveyName}
     />
   );
 }

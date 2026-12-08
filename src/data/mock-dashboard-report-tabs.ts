@@ -1,5 +1,5 @@
-import { MOCK_REPORTS, type Report } from '@/data/mock-reports';
-import { MOCK_TEXT_AI_DASHBOARDS } from '@/data/mock-text-ai-dashboards';
+import { reportCatalog, type Report } from '@/data/mock-reports';
+import { textAiDashboardCatalog } from '@/data/get-text-ai-dashboard-by-id';
 
 export type DashboardReportTabCategory = 'crosstab' | 'text-ai' | 'conjoint';
 
@@ -41,29 +41,16 @@ const EXTRA_CROSSTAB_REPORTS: DashboardReportPickItem[] = [
 ];
 
 /** TextAI dashboards available to attach as a report tab (same list as TextAI dashboards page). */
-const TEXT_AI_DASHBOARD_PICK_ITEMS: DashboardReportPickItem[] = MOCK_TEXT_AI_DASHBOARDS.map(
-  (dashboard) => ({
-    // Offset avoids colliding with crosstab report ids.
-    id: 1000 + dashboard.id,
-    name: dashboard.name,
-    creationDate: dashboard.creationDate,
-    category: 'text-ai' as const,
-    textAiDashboardId: dashboard.id,
-  })
-);
-
-export const DASHBOARD_REPORT_PICK_ITEMS: DashboardReportPickItem[] = [
-  ...MOCK_REPORTS.map((report) => ({
-    ...report,
-    category: 'crosstab' as const,
-  })),
-  ...EXTRA_CROSSTAB_REPORTS,
-  ...TEXT_AI_DASHBOARD_PICK_ITEMS,
-];
-
 export function getDashboardReportsByCategory(
   category: DashboardReportTabCategory
 ): DashboardReportPickItem[] {
   if (category === 'conjoint') return [];
-  return DASHBOARD_REPORT_PICK_ITEMS.filter((report) => report.category === category);
+  if (category === 'text-ai') return textAiDashboardCatalog.list().map(dashboard => ({
+    id: 1000 + dashboard.id,
+    name: dashboard.name,
+    creationDate: dashboard.creationDate,
+    category,
+    textAiDashboardId: dashboard.id,
+  }));
+  return [...reportCatalog.list().map(report => ({ ...report, category })), ...EXTRA_CROSSTAB_REPORTS];
 }

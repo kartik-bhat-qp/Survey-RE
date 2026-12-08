@@ -12,6 +12,7 @@ import { UploadDataModal } from '@/components/datasets/UploadDataModal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
+  DEFAULT_SURVEY_ROW_COUNT,
   ensureDatasetSurveyMock,
   getDatasetDetailData,
   type DatasetResponseRow,
@@ -29,7 +30,8 @@ import {
   isTextAiProcessingVariable,
   isTextAiVariableId,
 } from '@/data/mock-dataset-textai';
-import { MOCK_DATASETS } from '@/data/mock-datasets';
+import { datasetCatalog } from '@/data/mock-datasets';
+import { useMounted } from '@/hooks/useMounted';
 import { useBiProductBasePath, withBiProductBasePath } from '@/hooks/useBiProductBasePath';
 import styles from './DatasetDetail.module.css';
 
@@ -77,14 +79,18 @@ function VariableTypeIcon({ kind }: { kind: DatasetVariableKind }) {
 }
 
 export default function DatasetDetailPage() {
-  const params = useParams();
+  const { id } = useParams<{ id: string }>();
+  const mounted = useMounted();
+  return mounted ? <DatasetDetail key={id} datasetId={Number(id)} /> : null;
+}
+
+function DatasetDetail({ datasetId }: { datasetId: number }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useWuShowToast();
   const basePath = useBiProductBasePath();
   const datasetsPath = withBiProductBasePath(basePath, '/datasets');
-  const datasetId = Number(params.id);
-  const dataset = MOCK_DATASETS.find((item) => item.id === datasetId);
+  const dataset = datasetCatalog.list().find(item => item.id === datasetId);
   const detail = useMemo(() => getDatasetDetailData(datasetId), [datasetId]);
   const textAiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const responseRowsRef = useRef<DatasetResponseRow[]>(detail?.rows ?? []);
@@ -104,7 +110,7 @@ export default function DatasetDetailPage() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [uploadSource, setUploadSource] = useState<'manual' | 'textai'>('manual');
   const [isCreateVariableOpen, setIsCreateVariableOpen] = useState(false);
-  const [datasetName, setDatasetName] = useState(dataset?.name ?? '');
+  const datasetName = dataset?.name ?? '';
 
   function clearTextAiTimer(): void {
     if (textAiTimerRef.current) {
@@ -118,37 +124,9 @@ export default function DatasetDetailPage() {
   }, [responseRows]);
 
   useEffect(() => {
-    const nextDetail = getDatasetDetailData(datasetId);
-    clearTextAiTimer();
-    textAiImportStartedRef.current = false;
-    if (!nextDetail) {
-      setVariables([]);
-      setResponseRows([]);
-      responseRowsRef.current = [];
-      setSelectedRows([]);
-      return;
-    }
-    setVariableSearch('');
-    setResponseSearch('');
-    setVariables(nextDetail.variables);
-    setResponseRows(nextDetail.rows);
-    responseRowsRef.current = nextDetail.rows;
-    setSelectedRows(
-      nextDetail.variables.filter((variable) =>
-        nextDetail.defaultSelectedVariableIds.includes(variable.id)
-      )
-    );
-    setDeleteTarget(null);
-    setIsUploadOpen(false);
-    setUploadSource('manual');
-    setIsCreateVariableOpen(false);
-    const nextDataset = MOCK_DATASETS.find((item) => item.id === datasetId);
-    setDatasetName(nextDataset?.name ?? '');
-  }, [datasetId]);
-
-  useEffect(() => {
     return () => {
       clearTextAiTimer();
+      textAiImportStartedRef.current = false;
     };
   }, []);
 
@@ -176,6 +154,22 @@ export default function DatasetDetailPage() {
     rowUniqueKey: 'id',
   };
 
+  function saveDetail(nextVariables: DatasetVariable[], nextRows: DatasetResponseRow[]): boolean {
+    const current = datasetCatalog.list().find(item => item.id === datasetId);
+    if (!current) return false;
+    const saved = datasetCatalog.save({
+      ...current,
+      variableCount: nextVariables.length,
+      rowCount: current.rowCount || (nextRows.length ? DEFAULT_SURVEY_ROW_COUNT : 0),
+      detail: {
+        datasetId, variables: nextVariables, rows: nextRows,
+        defaultSelectedVariableIds: nextVariables.slice(0, 2).map(variable => variable.id),
+      },
+    });
+    if (!saved) showToast({ message: 'Could not save this dataset in this browser.', variant: 'error' });
+    return saved;
+  }
+
   function startTextAiImport(sourceLabel: string): void {
     clearTextAiTimer();
     const processingVariables = createTextAiProcessingVariables();
@@ -189,6 +183,7 @@ export default function DatasetDetailPage() {
       const seeded = ensureDatasetSurveyMock(datasetId);
       surveyVariables = seeded?.variables ?? [];
       surveyRows = seeded?.rows ?? [];
+      if (!saveDetail(surveyVariables, surveyRows)) return;
       setResponseRows(surveyRows);
       responseRowsRef.current = surveyRows;
       setSelectedRows(surveyVariables.slice(0, 2));
@@ -216,25 +211,22 @@ export default function DatasetDetailPage() {
         },
       }));
 
-      setVariables((prev) => {
-        const withoutTextAi = prev.filter((variable) => !isTextAiVariableId(variable.id));
-        return [...withoutTextAi, ...readyVariables];
-      });
+      const latest = getDatasetDetailData(datasetId);
+      if (!latest) return;
+      const nextVariables = [...latest.variables.filter(variable => !isTextAiVariableId(variable.id)), ...readyVariables];
+      textAiTimerRef.current = null;
+      if (!saveDetail(nextVariables, nextRows)) {
+        setVariables(latest.variables);
+        return;
+      }
+      setVariables(nextVariables);
       setResponseRows(nextRows);
       responseRowsRef.current = nextRows;
-      setSelectedRows((prev) => prev.filter((variable) => !isTextAiVariableId(variable.id)));
-      const target = MOCK_DATASETS.find((item) => item.id === datasetId);
-      if (target) {
-        target.variableCount = Math.max(
-          target.variableCount,
-          surveyVariables.length + readyVariables.length
-        );
-      }
+      setSelectedRows(prev => prev.filter(variable => !isTextAiVariableId(variable.id)));
       showToast({
         message: 'Themes, sub-themes and sentiment are ready.',
         variant: 'success',
       });
-      textAiTimerRef.current = null;
     }, TEXT_AI_PROCESS_MS);
   }
 
@@ -250,6 +242,8 @@ export default function DatasetDetailPage() {
     const seeded = ensureDatasetSurveyMock(datasetId);
     const surveyVariables = seeded?.variables ?? [];
     const surveyRows = seeded?.rows ?? [];
+    if (!saveDetail(surveyVariables, surveyRows)) return;
+    clearTextAiTimer();
     setVariables(surveyVariables);
     setResponseRows(surveyRows);
     responseRowsRef.current = surveyRows;
@@ -293,7 +287,9 @@ export default function DatasetDetailPage() {
       responses: 0,
       status: 'ready',
     };
-    setVariables((prev) => [...prev, newVariable]);
+    const saved = getDatasetDetailData(datasetId);
+    if (!saved || !saveDetail([...saved.variables, newVariable], saved.rows)) return;
+    setVariables(prev => [...prev, newVariable]);
     showToast({
       message: `"${payload.name}" created`,
       variant: 'success',
@@ -310,7 +306,9 @@ export default function DatasetDetailPage() {
 
   function handleConfirmDelete(): void {
     if (!deleteTarget) return;
-    setVariables((prev) => prev.filter((variable) => variable.id !== deleteTarget.id));
+    const saved = getDatasetDetailData(datasetId);
+    if (!saved || !saveDetail(saved.variables.filter(variable => variable.id !== deleteTarget.id), saved.rows)) return;
+    setVariables(prev => prev.filter(variable => variable.id !== deleteTarget.id));
     setSelectedRows((prev) => prev.filter((variable) => variable.id !== deleteTarget.id));
     showToast({
       message: `"${deleteTarget.name}" deleted`,

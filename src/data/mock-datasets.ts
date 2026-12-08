@@ -1,3 +1,6 @@
+import { createBiSessionCatalog } from '@/data/bi-session-catalog';
+import type { DatasetDetailData } from '@/data/mock-dataset-detail';
+
 export type DatasetDataType = 'Survey (Composite)' | 'External';
 
 export interface Dataset {
@@ -8,6 +11,7 @@ export interface Dataset {
   dataType: DatasetDataType;
   createdOn: string;
   surveyName?: string;
+  detail?: DatasetDetailData;
 }
 
 export const MOCK_DATASETS: Dataset[] = [
@@ -116,3 +120,5 @@ export const MOCK_DATASETS: Dataset[] = [
     createdOn: '2026-07-16',
   },
 ];
+
+export const datasetCatalog = createBiSessionCatalog('bi-datasets', MOCK_DATASETS);
