@@ -92,7 +92,8 @@
 .modeToggle { display: flex; flex: none; gap: 4px; }
 .methodPicker { display: grid; gap: 7px; margin-bottom: 14px; }
 .methodPicker label { font-weight: 600; }
-.methodPicker p, .methodPicker small { margin: 0; color: #516476; }
+.methodLabel { display:flex; align-items:center; gap:6px; }
+.methodLabel button { display:inline-flex; align-items:center; justify-content:center; padding:2px; border:0; background:transparent; color:#516476; cursor:help; }
 @container (max-width: 380px) { .modeToggle button { padding-inline: 7px; } }
 .modeToggle button, .resetButton { padding: 7px 14px; border: 1px solid #bdcbd9; border-radius: 4px; background: white; color: #24496c; font: inherit; cursor: pointer; }
 .modeToggle button[aria-pressed="true"] { color: white; background: var(--driver-accent, #245b92); border-color: var(--driver-accent, #245b92); }
@@ -147,12 +148,9 @@
 .settingsDialog > section { overflow-y: auto; }
 .settingsDialog > section > .widget { flex: none; }
 
-.optionScores { margin-block: 18px; font-size: 14px; }
-.optionScores h4 { margin: 0; }
-.optionScores p { color: #545e6b; margin: 6px 0 10px; }
-.weightActions { display:flex; align-items:center; gap:8px; }
-.weightActions span { flex:1; }
-.optionScores button, .weightTabs button { cursor:pointer; background:white; color:#1b3380; border:1px solid #c9d1d9; padding:5px 10px; border-radius:3px; font:inherit; }
+.modifyWeights { display:flex; justify-content:flex-end; margin:4px 0 12px; }
+.restoreWeights { margin-right:auto; }
+.modifyWeights > button, .weightTabs button { cursor:pointer; background:white; color:#1b3380; border:1px solid #c9d1d9; padding:5px 10px; border-radius:3px; font:inherit; }
 .weightModal { width:min(640px, 95vw); max-height:85dvh; overflow:auto; }
 .weightModal > label { display:grid; gap:5px; }
 .weightModal input:not([type="checkbox"]) { border:1px solid #aab3bb; border-radius:3px; padding:6px 8px; font:inherit; }

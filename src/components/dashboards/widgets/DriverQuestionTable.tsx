@@ -51,7 +51,6 @@ export function DriverQuestionTable({ surveyId, questions, choices, primary, sel
   return <WidgetQuestionSelection surveyId={surveyId} questionCatalog={questions} multiSelect={multiple}
     wholeQuestionsOnly={false} showSelectAll={false} selectedQuestionId={checked[0]} selectedQuestionIds={checked}
     unavailableQuestionIds={Object.keys(reasons).map(Number)} unavailableQuestionReasons={reasons}
-    toolbarContent={multiple && <span aria-live="polite">{selected.length} of 10 drivers selected</span>}
     onSelectQuestion={q => onChange(idsByPicker.get(q.id) ?? [])}
     onToggleQuestion={(q, include) => {
       const ids = idsByPicker.get(q.id) ?? [];

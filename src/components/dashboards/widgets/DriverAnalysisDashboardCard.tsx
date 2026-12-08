@@ -149,11 +149,11 @@ export function DriverAnalysisDashboardCard({
             <DriverQuestionPicker multiple choices={choices.filter(item => item.outcome.rowId !== draftConfig.outcome?.rowId)}
               selected={draftConfig.drivers.map(driver => driver.id)}
               onChange={ids => updateAnalytics({ ...draftConfig, drivers: selectedDrivers(choices, ids) }, draft)} />
+            <DriverOptionScoreFields questions={choices.filter(choice => draftConfig.drivers.some(driver => driver.id === choice.outcome.rowId))}
+              settings={draftConfig} onChange={weights => updateAnalytics({ ...draftConfig, ...weights }, draft)} />
             {!draftConfig.drivers.length && <p role="alert">Select at least one driver to apply your changes.</p>}
             <DriverMethodPicker method={savedDriverMethod(draftConfig.method)}
               onChange={method => updateAnalytics({ ...draftConfig, method }, draft)} />
-            <DriverOptionScoreFields questions={choices.filter(choice => draftConfig.drivers.some(driver => driver.id === choice.outcome.rowId))}
-              settings={draftConfig} onChange={weights => updateAnalytics({ ...draftConfig, ...weights }, draft)} />
             <DriverScoringFields outcome={draftConfig.outcome} primaryScoring={draft}
               onPrimaryChange={next => updateAnalytics(draftConfig, next)} />
           </>}

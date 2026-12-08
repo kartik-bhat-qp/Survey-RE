@@ -42,10 +42,11 @@ export function TextAiKpiSetupFields({ value, onChange }: { value: TextAiKpiConf
   </div>;
 }
 
-export function KpiScoringFields({ value, answers, answerHeading = 'Response option', defaultName, onChange }: {
+export function KpiScoringFields({ value, answers, answerHeading = 'Response option', showFormula = true, defaultName, onChange }: {
   value: KpiScoring;
   answers: Array<{ score: number; label: string }>;
   answerHeading?: string;
+  showFormula?: boolean;
   defaultName: (metric: TextAiKpiMetric) => string;
   onChange: (next: KpiScoring) => void;
 }) {
@@ -80,7 +81,7 @@ export function KpiScoringFields({ value, answers, answerHeading = 'Response opt
       }} />}
     {answers.length > 0 && <>
       <div className={styles.mappingTitle}>Answer configuration</div>
-      <p className={styles.formula}>{textAiKpiFormula(value)} Excluded answers are removed from the base.</p>
+      {showFormula && <p className={styles.formula}>{textAiKpiFormula(value)} Excluded answers are removed from the base.</p>}
       <table className={styles.mapping}><thead><tr><th>{answerHeading}</th><th>{numeric ? 'Score' : 'Classification'}</th></tr></thead><tbody>
         {answers.map(({ score: answer, label }) => <tr key={answer}><td>{label}</td><td>
           {numeric ? <div className={styles.meanRow}><input type="number" step="any" aria-label={`Score for ${label}`} disabled={value.mappings[answer] === 'exclude'} value={typeof value.mappings[answer] === 'number' && Number.isFinite(value.mappings[answer]) ? value.mappings[answer] : ''} onChange={event => update({ mappings: { ...value.mappings, [answer]: event.target.value === '' ? NaN : Number(event.target.value) } })} /><label><input type="checkbox" checked={value.mappings[answer] === 'exclude'} onChange={event => update({ mappings: { ...value.mappings, [answer]: event.target.checked ? 'exclude' : answer } })} />Exclude</label></div>
