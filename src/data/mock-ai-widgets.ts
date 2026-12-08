@@ -25,6 +25,7 @@ export type AiWidgetType =
   | 'segment-trend'
   | 'wordcloud'
   | 'heat-map'
+  | 'advanced-heatmap'
   | 'driver-analysis';
 
 /** Driver-analysis selections captured when the widget is added. */

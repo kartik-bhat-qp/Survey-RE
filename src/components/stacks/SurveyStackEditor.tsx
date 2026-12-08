@@ -8,22 +8,15 @@ import {MOCK_SURVEYS} from '@/data/mock-survey-folders';
 import {useBiProductBasePath,withBiProductBasePath} from '@/hooks/useBiProductBasePath';
 import {readCreatedSurveyStacks,saveCreatedSurveyStack,type PrototypeSurveyStack} from '@/data/prototype-survey-stacks';
 import {autoMapSource,compatibleFieldQuestions,mapFieldQuestion,seedStackFields,setFieldAnswer,type MappedStackField,type StackSource} from '@/data/survey-stack-model';
+import {demoSurveyStack,getSurveyStackFields} from '@/data/question-stack-source';
 import {StackButton,StackDialog,StackInput,StackSelect,StackTypeIcon} from './StackControls';
 import {StackSurveyPicker} from './StackSurveyPicker';
 import styles from './Stacks.module.css';
 const names=['Customer Experience Portfolio','Market Insights Program','Brand Health Benchmark','Product Feedback Initiative','Employee Engagement Suite','Executive Pulse Tracker','Compliance Readiness Review'];
 function loadDraft(id:number):PrototypeSurveyStack{
  const existing=readCreatedSurveyStacks().find(s=>s.id===id);if(existing)return existing;
+ if(id===demoSurveyStack.id)return demoSurveyStack;
  return {id,name:names[id-1]??'Survey stack',createdOn:'2026-05-05',completedResponses:6,sourceNames:['QuestionPro : Understanding Your Audience','New QuestionPro : Understanding Your Audience'],sourceIds:[MOCK_SURVEYS[0].id,MOCK_SURVEYS[1].id],fields:[]};
-}
-function migrateFields(record:PrototypeSurveyStack,sources:StackSource[]){
- if(record.mappedFields)return structuredClone(record.mappedFields);
- if(!record.fields.length)return seedStackFields(sources,getQuestionsBySurvey);
- return record.fields.map(old=>{
-  let field:MappedStackField={id:String(old.id),label:old.fieldLabel,answers:[],sources:{}};
-  sources.forEach((source,index)=>{const qs=getQuestionsBySurvey(source.id);const oldId=index===0?old.sourceOneValue:old.sourceTwoValue;const q=qs.find(q=>String(q.id)===oldId)??qs.find(q=>oldId==='gender'&&q.code==='Q1');if(q){field=mapFieldQuestion(field,source.id,q);if(index===1&&old.optionMatches.length)field.sources[source.id].answers=old.optionMatches.map(label=>q.options?.indexOf(label)??-1);}});
-  return field;
- });
 }
 export default function SurveyStackEditor({newName}:{newName?:string}={}){
  const params=useParams<{id:string}>();const id=Number(params.id);const [record,setRecord]=useState<PrototypeSurveyStack|null>(null);const [error,setError]=useState('');
@@ -36,7 +29,7 @@ export default function SurveyStackEditor({newName}:{newName?:string}={}){
 function Editor({initial,isNew}:{initial:PrototypeSurveyStack;isNew:boolean}){
  const router=useRouter(),base=useBiProductBasePath();const path=withBiProductBasePath(base,'/survey-stacks');const {showToast}=useWuShowToast();
  const initialSources=initial.sources??initial.sourceIds?.map((id,i)=>({id,name:initial.sourceNames[i]}))??[];
- const [sources,setSources]=useState<StackSource[]>(initialSources);const [fields,setFields]=useState<MappedStackField[]>(()=>migrateFields(initial,initialSources));const [expanded,setExpanded]=useState<string[]>([]);const [picker,setPicker]=useState<'add'|number|null>(null);const [menu,setMenu]=useState<number|null>(null);const [remove,setRemove]=useState<{kind:'field'|'survey';id:string|number}|null>(null);const [error,setError]=useState('');const [discard,setDiscard]=useState(false);const [savedSnapshot,setSavedSnapshot]=useState(()=>JSON.stringify({sources,fields}));
+ const [sources,setSources]=useState<StackSource[]>(initialSources);const [fields,setFields]=useState<MappedStackField[]>(()=>structuredClone(getSurveyStackFields(initial,initialSources)));const [expanded,setExpanded]=useState<string[]>([]);const [picker,setPicker]=useState<'add'|number|null>(null);const [menu,setMenu]=useState<number|null>(null);const [remove,setRemove]=useState<{kind:'field'|'survey';id:string|number}|null>(null);const [error,setError]=useState('');const [discard,setDiscard]=useState(false);const [savedSnapshot,setSavedSnapshot]=useState(()=>JSON.stringify({sources,fields}));
  function save(){try{saveCreatedSurveyStack({...initial,sources,mappedFields:fields,sourceNames:[sources[0]?.name??'',sources[1]?.name??''],completedResponses:sources.reduce((n,s)=>n+(MOCK_SURVEYS.find(q=>q.id===s.id)?.completedResponses??0),0)});showToast({message:isNew?'Survey stack created':`Survey stack '${initial.name}' updated successfully`,variant:'success'});if(isNew)router.push(path);else setSavedSnapshot(JSON.stringify({sources,fields}));}catch{setError('Could not save changes. Your draft is still available.');}}
  function addSources(added:StackSource[]){
   if(typeof picker==='number'){const old=picker;const next=sources.map(s=>s.id===old?added[0]:s);setSources(next);setFields(fields.map(f=>{const rest={...f.sources};delete rest[old];return autoMapSource({...f,sources:rest},added[0].id,getQuestionsBySurvey(added[0].id));}));}

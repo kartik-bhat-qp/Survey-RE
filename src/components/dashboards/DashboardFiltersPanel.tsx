@@ -20,6 +20,7 @@ interface DashboardFiltersPanelProps {
   open: boolean;
   onFilterChange?: (filter: DashboardActiveFilter) => void;
   extraQuestions?: DashboardFilterQuestion[];
+  stackOnly?: boolean;
   onManageFilters: () => void;
   onSaveFilter: (filter: DashboardSavedFilter) => void;
 }
@@ -98,6 +99,7 @@ export function DashboardFiltersPanel({
   onSaveFilter,
   onFilterChange,
   extraQuestions,
+  stackOnly = false,
 }: DashboardFiltersPanelProps) {
   const { showToast } = useWuShowToast();
   const [mode, setMode] = useState<FilterMode>('extended');
@@ -115,7 +117,7 @@ export function DashboardFiltersPanel({
   }
   const [saveOpen, setSaveOpen] = useState(false);
 
-  const questions = useMemo(() => [...DASHBOARD_FILTER_QUESTIONS, ...(extraQuestions ?? [])], [extraQuestions]);
+  const questions = useMemo(() => [...(stackOnly ? [] : DASHBOARD_FILTER_QUESTIONS), ...(extraQuestions ?? [])], [extraQuestions, stackOnly]);
   useEffect(() => { onFilterChange?.({ hasCriteria, questionId, operator, value, responseStatus, dateRange, dateSelection }); }, [onFilterChange, hasCriteria, questionId, operator, value, responseStatus, dateRange, dateSelection]);
 
   const question = useMemo(
@@ -218,9 +220,9 @@ export function DashboardFiltersPanel({
                     </select>
                   </label>
                   <label>
-                    <span>Survey question</span>
+                    <span>{stackOnly ? 'Question Stack field' : 'Survey question'}</span>
                     <select
-                      aria-label="Survey question"
+                      aria-label={stackOnly ? 'Question Stack field' : 'Survey question'}
                       value={questionId}
                       onChange={(event) => {
                         setQuestionId(event.target.value);

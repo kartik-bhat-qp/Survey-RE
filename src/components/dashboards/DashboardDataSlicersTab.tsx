@@ -4,6 +4,8 @@ import { useCallback, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { IWuTableColumnDef } from '@npm-questionpro/wick-ui-lib';
 import { useWuShowToast } from '@npm-questionpro/wick-ui-lib';
+import { StackButton, StackDialog, StackInput, StackSelect } from '@/components/stacks/StackControls';
+import type { DashboardFilterQuestion } from '@/data/mock-dashboard-filters';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
   DATA_SLICER_LICENSE_LIMIT,
@@ -37,10 +39,10 @@ const WuTooltip = dynamic(
   { ssr: false }
 );
 
-function CreateDataSlicerButton({ disabled, limit }: { disabled: boolean; limit:number }) {
+function CreateDataSlicerButton({ disabled, limit, onCreate }: { disabled: boolean; limit:number; onCreate?: () => void }) {
   const tooltip=limit===DATA_SLICER_LICENSE_LIMIT ? DATA_SLICER_LIMIT_TOOLTIP : `You can create up to ${limit} data slicers.`;
   const button = (
-    <WuButton Icon={<span className="wm-add" />} disabled={disabled}>
+    <WuButton Icon={<span className="wm-add" />} disabled={disabled} onClick={onCreate}>
       Create data slicer
     </WuButton>
   );
@@ -58,7 +60,7 @@ function CreateDataSlicerButton({ disabled, limit }: { disabled: boolean; limit:
   );
 }
 
-export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange }: { dataSlicers?: DataSlicer[]; onDataSlicersChange?: (slices:DataSlicer[])=>void }) {
+export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange, stackFields = [] }: { dataSlicers?: DataSlicer[]; onDataSlicersChange?: (slices:DataSlicer[])=>void; stackFields?: DashboardFilterQuestion[] }) {
   const { showToast } = useWuShowToast();
   const showLicenseRestrictions = useBiLicenseRestrictions();
   const [localSlicers, setLocalSlicers] = useState<DataSlicer[]>(MOCK_DATA_SLICERS);
@@ -67,6 +69,12 @@ export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange }: { 
     const next=update(slicers);
     if(onDataSlicersChange) onDataSlicersChange(next); else setLocalSlicers(next);
   },[slicers,onDataSlicersChange]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [fieldId, setFieldId] = useState('');
+  const [operator, setOperator] = useState<'is' | 'is-not'>('is');
+  const [value, setValue] = useState('');
+  const field = stackFields.find(item => item.id === fieldId);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
@@ -162,6 +170,21 @@ export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange }: { 
     [expandedId, showToast, slicers, setSlicers]
   );
 
+  function openCreate() {
+    if (!stackFields.length) return;
+    setName(''); setFieldId(''); setOperator('is'); setValue(''); setCreateOpen(true);
+  }
+
+  function create() {
+    if (!field || !name.trim() || !field.values.includes(value)) return;
+    const description = `${field.label} ${operator === 'is' ? 'is' : 'is not'} ${value}`;
+    setSlicers(previous => [...previous, { id: Math.max(0, ...previous.map(item => item.id)) + 1, name: name.trim(),
+      applyToDashboard: previous.filter(item => item.applyToDashboard).length < DATA_SLICER_APPLIED_LIMIT,
+      description, stackCriterion: { questionId: field.id, operator, value },
+    }]);
+    setCreateOpen(false);
+  }
+
   return (
     <div className={`${styles.panel} dashboard-settings-data-slicers-panel`}>
       <div className={styles.toolbarRow}>
@@ -178,7 +201,7 @@ export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange }: { 
       </div>
 
       <div className={styles.actionsRow}>
-        <CreateDataSlicerButton disabled={atSlicerLimit} limit={showLicenseRestrictions ? DATA_SLICER_LICENSE_LIMIT : DATA_SLICER_CREATION_LIMIT} />
+        <CreateDataSlicerButton disabled={atSlicerLimit} limit={showLicenseRestrictions ? DATA_SLICER_LICENSE_LIMIT : DATA_SLICER_CREATION_LIMIT} onCreate={openCreate} />
         <button
           type="button"
           className={styles.manageLink}
@@ -191,6 +214,14 @@ export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange }: { 
         </button>
       </div>
 
+      {createOpen && <StackDialog title="Create data slicer" onClose={() => setCreateOpen(false)} footer={<StackButton disabled={!name.trim() || !field?.values.includes(value)} onClick={create}>Save data slicer</StackButton>}>
+        <div className={styles.slicerForm}>
+          <label>Slicer name<StackInput value={name} aria-label="Slicer name" onChange={event => setName(event.target.value)} /></label>
+          <StackSelect label="Question Stack field" value={fieldId} placeholder="Select a field" options={stackFields.map(item => ({ value: item.id, label: item.label }))} onChange={id => { setFieldId(id); setValue(''); }} />
+          <StackSelect label="Operator" value={operator} options={[{ value: 'is', label: 'Is' }, { value: 'is-not', label: 'Is not' }]} onChange={next => setOperator(next === 'is-not' ? 'is-not' : 'is')} />
+          <StackSelect label="Mapped answer or source value" value={value} placeholder="Select a value" disabled={!field} options={(field?.values ?? []).map(item => ({ value: item, label: item }))} onChange={setValue} />
+        </div>
+      </StackDialog>}
       <div className={styles.tableWrap}>
         <WuTable
           data={filteredSlicers as unknown[]}
@@ -207,7 +238,7 @@ export function DashboardDataSlicersTab({ dataSlicers, onDataSlicersChange }: { 
                   ? 'Try adjusting your search'
                   : 'Create a data slicer to filter dashboard widgets'
               }
-              action={!search.trim() ? <CreateDataSlicerButton disabled={atSlicerLimit} limit={showLicenseRestrictions ? DATA_SLICER_LICENSE_LIMIT : DATA_SLICER_CREATION_LIMIT} /> : undefined}
+              action={!search.trim() ? <CreateDataSlicerButton disabled={atSlicerLimit} limit={showLicenseRestrictions ? DATA_SLICER_LICENSE_LIMIT : DATA_SLICER_CREATION_LIMIT} onCreate={openCreate} /> : undefined}
             />
           }
         />

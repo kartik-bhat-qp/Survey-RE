@@ -80,6 +80,8 @@ interface DashboardDetailTabBarProps {
   onInsightsRefreshed?: (widgetId: string, refreshedAt: string) => void;
   /** Widgets added from the Add widget flow. */
   addedWidgets?: AiWidgetConfig[];
+  includeSeedWidgets?: boolean;
+  onStackWidgetChange?: (widget: AiWidgetConfig) => void;
 }
 
 export function DashboardDetailTabBar({
@@ -97,7 +99,7 @@ export function DashboardDetailTabBar({
   globalInsightRefreshFailedWidgetIds,
   lastAiInsightsRefreshAt,
   onInsightsRefreshed,
-  addedWidgets,
+  addedWidgets, includeSeedWidgets, onStackWidgetChange,
 }: DashboardDetailTabBarProps) {
   const { showToast } = useWuShowToast();
   const [tabs, setTabs] = useState<DashboardTab[]>(INITIAL_TABS);
@@ -167,7 +169,7 @@ export function DashboardDetailTabBar({
             category={activeTab.reportCategory}
           />
         ) : (
-          <AiDashboardCanvas dataSlicers={dataSlicers}
+          <AiDashboardCanvas dataSlicers={dataSlicers} includeSeedWidgets={includeSeedWidgets} onStackWidgetChange={onStackWidgetChange}
             builtWidgets={builtWidgets.filter(widget => widget.tabId === activeTab.id)}
             onBuiltWidgetChange={onBuiltWidgetChange}
             advancedHeatmaps={advancedHeatmaps.filter(widget => widget.tabId === activeTab.id)}

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {readCreatedSurveyStacks,saveCreatedSurveyStack,SURVEY_STACK_STORAGE_KEY,type PrototypeSurveyStack} from '@/data/prototype-survey-stacks';
+import { demoSurveyStack } from '@/data/question-stack-source';
 import { MOCK_SURVEYS } from '@/data/mock-survey-folders';
 import { useQuestionStacks } from '@/hooks/useQuestionStacks';
 import { StackDialog,StackButton,StackInput } from '@/components/stacks/StackControls';
@@ -30,6 +31,7 @@ const WuTable = dynamic(
 );
 
 const SURVEY_STACKS: SurveyStack[] = [
+  demoSurveyStack,
   {
     id: 1,
     name: 'Customer Experience Portfolio',
@@ -90,7 +92,7 @@ export default function SurveyStacksPage() {
   // Hydrate browser-only prototype persistence after the server render.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{try{setCreatedSurveyStacks(readCreatedSurveyStacks());setHidden(JSON.parse(localStorage.getItem('survey-re:hidden-survey-stacks')??'[]'));}catch{/* Preserve baseline stacks when saved demo data is unavailable. */}},[]);
-  const allStacks: SurveyStack[] = useMemo(()=>[...SURVEY_STACKS.filter(s=>!hidden.includes(Number(s.id))&&!createdSurveyStacks.some(saved=>saved.id===s.id)),...createdSurveyStacks.filter(s=>!hidden.includes(s.id)),...questionStacks.map(stack=>({id:stack.id,name:stack.name,createdOn:stack.createdOn,completedResponses:MOCK_SURVEYS.find(s=>s.id===stack.surveyId)?.completedResponses??0,kind:'Question Stack'}))],[questionStacks,createdSurveyStacks,hidden]);
+  const allStacks: SurveyStack[] = useMemo(()=>[...SURVEY_STACKS.filter(s=>!hidden.includes(Number(s.id))&&!createdSurveyStacks.some(saved=>saved.id===s.id)),...createdSurveyStacks.filter(s=>!hidden.includes(s.id)),...questionStacks.map(stack=>({id:stack.id,name:stack.name,createdOn:stack.createdOn,completedResponses:stack.surveyStackId===undefined?(MOCK_SURVEYS.find(s=>s.id===stack.surveyId)?.completedResponses??0):([...createdSurveyStacks,...SURVEY_STACKS].find(s=>s.id===stack.surveyStackId)?.completedResponses??0),kind:'Question Stack'}))],[questionStacks,createdSurveyStacks,hidden]);
 
   function applyAction(){
     if(!action)return;
@@ -103,7 +105,7 @@ export default function SurveyStacksPage() {
         const next=[...hidden,Number(stack.id)];localStorage.setItem('survey-re:hidden-survey-stacks',JSON.stringify(next));setHidden(next);
         const kept=readCreatedSurveyStacks().filter(s=>s.id!==stack.id);localStorage.setItem(SURVEY_STACK_STORAGE_KEY,JSON.stringify(kept));setCreatedSurveyStacks(kept);
       }else{
-        const current=readCreatedSurveyStacks().find(s=>s.id===stack.id)??{id:Number(stack.id),name:stack.name,createdOn:stack.createdOn,completedResponses:stack.completedResponses,sourceNames:['QuestionPro : Understanding Your Audience','New QuestionPro : Understanding Your Audience'] as [string,string],sourceIds:[MOCK_SURVEYS[0].id,MOCK_SURVEYS[1].id] as [number,number],fields:[]};
+        const current=readCreatedSurveyStacks().find(s=>s.id===stack.id)??(stack.id===demoSurveyStack.id?demoSurveyStack:undefined)??{id:Number(stack.id),name:stack.name,createdOn:stack.createdOn,completedResponses:stack.completedResponses,sourceNames:['QuestionPro : Understanding Your Audience','New QuestionPro : Understanding Your Audience'] as [string,string],sourceIds:[MOCK_SURVEYS[0].id,MOCK_SURVEYS[1].id] as [number,number],fields:[]};
         saveCreatedSurveyStack({...current,name:actionName.trim()});setCreatedSurveyStacks(readCreatedSurveyStacks());
       }
       setAction(null);setActionError('');
@@ -166,7 +168,7 @@ export default function SurveyStacksPage() {
       {error && <p role="alert" className={stackStyles.error}>{error}</p>}
       {chooseType && <StackDialog wide title="Select stack type" onClose={()=>setChooseType(false)}><div className={stackStyles.choices}>
         <button className={stackStyles.choice} onClick={()=>router.push(withBiProductBasePath(basePath,`/survey-stacks/new?name=${encodeURIComponent(newName.trim())}`))}><span className={stackStyles.choiceIcon}><span className="wm-bar-chart" aria-hidden="true"/></span><div><strong>Survey Stack</strong><p>Create unified analysis using questions from multiple surveys</p></div></button>
-        <button className={stackStyles.choice} onClick={()=>router.push(withBiProductBasePath(basePath,`/question-stacks/new?name=${encodeURIComponent(newName.trim())}`))}><span className={stackStyles.choiceIcon}><span className="wm-layers" aria-hidden="true"/></span><div><strong>Question Stack</strong><p>Create unified analysis using questions from a single survey</p></div></button>
+        <button className={stackStyles.choice} onClick={()=>router.push(withBiProductBasePath(basePath,`/question-stacks/new?name=${encodeURIComponent(newName.trim())}`))}><span className={stackStyles.choiceIcon}><span className="wm-layers" aria-hidden="true"/></span><div><strong>Question Stack</strong><p>Group related questions from a survey or a Survey Stack</p></div></button>
       </div></StackDialog>}
       <section className="px-[31px] pt-[33px]">
         <div className={stackStyles.stackListToolbar}>

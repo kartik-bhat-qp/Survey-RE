@@ -14,6 +14,7 @@ export interface DataSlicer {
   /** Summary shown when details are expanded */
   description?: string;
   criteria?: Partial<Record<SlicerField, string>>;
+  stackCriterion?: { questionId: string; operator: 'is' | 'is-not'; value: string };
 }
 
 export const MOCK_DATA_SLICERS: DataSlicer[] = [

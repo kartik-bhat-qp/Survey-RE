@@ -4,13 +4,13 @@ import {createPrototypeId} from '@/lib/prototype-id.mjs';
 import {Fragment,Suspense,useState} from 'react';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {useWuShowToast} from '@npm-questionpro/wick-ui-lib';
-import {getQuestionsBySurvey} from '@/data/mock-survey-questions';
+import {resolveStackSource} from '@/data/question-stack-source';
 import {alignMetricGroupBaseline,setAnswerMapping,validateMetricGroup,type MetricGroup,type QuestionStack,type StackQuestion} from '@/data/question-stacks';
 import {useQuestionStacks} from '@/hooks/useQuestionStacks';
 import {useBiProductBasePath,withBiProductBasePath} from '@/hooks/useBiProductBasePath';
 import {MetricGroupEditor} from './MetricGroupEditor';
 import {StackSurveyPicker} from './StackSurveyPicker';
-import {StackButton,StackDialog,StackSelect,StackTypeIcon} from './StackControls';
+import {StackButton,StackDialog,StackInput,StackSelect,StackTypeIcon} from './StackControls';
 import styles from './Stacks.module.css';
 
 export function QuestionStackEditor({id}:{id:string}) {
@@ -34,7 +34,7 @@ function emptyGroup():MetricGroup {
 function Editor({initial,name,saveStack}:{initial?:QuestionStack;name:string;saveStack:(stack:QuestionStack)=>void}) {
   const router=useRouter(),base=useBiProductBasePath(),{showToast}=useWuShowToast();
   const path=withBiProductBasePath(base,'/survey-stacks');
-  const [draft,setDraft]=useState<QuestionStack>(()=>initial?{...structuredClone(initial),groups:initial.groups.map(group=>alignMetricGroupBaseline(group,getQuestionsBySurvey(initial.surveyId)))}:{id:`question-${createPrototypeId()}`,name,surveyId:0,surveyName:'',createdOn:new Date().toISOString().slice(0,10),groups:[]});
+  const [draft,setDraft]=useState<QuestionStack>(()=>initial?{...structuredClone(initial),groups:initial.groups.map(group=>alignMetricGroupBaseline(group,resolveStackSource(initial).questions))}:{id:`question-${createPrototypeId()}`,name,surveyId:0,surveyName:'',createdOn:new Date().toISOString().slice(0,10),groups:[]});
   const [picker,setPicker]=useState(false);
   const [editing,setEditing]=useState<MetricGroup>();
   const [pendingGroup,setPendingGroup]=useState<MetricGroup>();
@@ -43,7 +43,8 @@ function Editor({initial,name,saveStack}:{initial?:QuestionStack;name:string;sav
   const [error,setError]=useState('');
   const [discard,setDiscard]=useState(false);
   const [savedSnapshot,setSavedSnapshot]=useState(()=>JSON.stringify(draft));
-  const questions=getQuestionsBySurvey(draft.surveyId);
+  const source=resolveStackSource(draft);
+  const questions=source.questions;
   const duplicateNames=new Set(draft.groups.map(g=>g.name.trim().toLowerCase())).size!==draft.groups.length;
   const invalid=duplicateNames||draft.groups.some(g=>validateMetricGroup(g,questions,draft.surveyId));
 
@@ -53,11 +54,18 @@ function Editor({initial,name,saveStack}:{initial?:QuestionStack;name:string;sav
   function cancel() {
     if(JSON.stringify(draft)!==savedSnapshot)setDiscard(true);else router.push(path);
   }
+  function selectSource(surveyId:number,surveyName:string,surveyStackId?:number) {
+    const changed=surveyId!==draft.surveyId||surveyStackId!==draft.surveyStackId;
+    if(changed){setDraft({...draft,surveyId,surveyName,surveyStackId,groups:[]});setExpanded([]);}
+    setPicker(false);
+    if(!draft.groups.length||changed)setEditing(!changed&&pendingGroup?pendingGroup:emptyGroup());
+    setPendingGroup(undefined);
+  }
   function addGroup() {
     if(!draft.surveyId)setPicker(true);else setEditing(emptyGroup());
   }
   function save() {
-    if(!draft.name.trim()||!draft.surveyId||!draft.groups.length||invalid)return;
+    if(!draft.name.trim()||!draft.surveyId||!draft.groups.length||!source.available||invalid)return;
     try {
       saveStack(draft);
       showToast({message:`Question Stack '${draft.name}' saved`,variant:'success'});
@@ -71,10 +79,11 @@ function Editor({initial,name,saveStack}:{initial?:QuestionStack;name:string;sav
       <h1>{draft.name}</h1>
       <div className={styles.actions}>
         <StackButton variant="outline" onClick={cancel}>Cancel</StackButton>
-        {!!draft.groups.length&&<StackButton disabled={!!invalid} onClick={save}>{initial?'Update':'Save'}</StackButton>}
+        {!!draft.groups.length&&<StackButton disabled={!!invalid||!source.available} onClick={save}>{initial?'Update':'Save'}</StackButton>}
       </div>
     </header>
-    {!!draft.surveyId&&<div className={styles.questionStackSource}><span>Data source: <strong>{draft.surveyName}</strong></span></div>}
+    {!!draft.surveyId&&<div className={styles.questionStackSource}><span>Data source: <strong>{source.name ?? draft.surveyName}</strong>{draft.surveyStackId!==undefined&&<> · Survey Stack · {source.waves.length} survey waves</>}</span></div>}
+    {draft.surveyId!==0&&!source.available&&<p role="alert" className={styles.error}>This source is unavailable. Restore the source to use its metric groups.</p>}
     {error&&<p role="alert" className={styles.error}>{error}</p>}
     {duplicateNames&&<p role="alert" className={styles.error}>Use unique metric group names within this stack.</p>}
     {!draft.groups.length?<div className={styles.productionEmpty}>
@@ -108,14 +117,7 @@ function Editor({initial,name,saveStack}:{initial?:QuestionStack;name:string;sav
       </div>
       <div className={styles.addFieldBar}><StackButton onClick={addGroup}>＋ Add metric group</StackButton></div>
     </>}
-    {picker&&<StackSurveyPicker single advanceOnSelect initialSelected={draft.surveyId?[draft.surveyId]:[]} onClose={()=>{setPicker(false);setPendingGroup(undefined);}} onSave={surveys=>{
-      const survey=surveys[0];
-      const changed=survey.id!==draft.surveyId;
-      if(changed){setDraft({...draft,surveyId:survey.id,surveyName:survey.name,groups:[]});setExpanded([]);}
-      setPicker(false);
-      if(!draft.groups.length||changed)setEditing(!changed&&pendingGroup?pendingGroup:emptyGroup());
-      setPendingGroup(undefined);
-    }}/>}
+    {picker&&<StackSurveyPicker single advanceOnSelect initialSurveyStackId={draft.surveyStackId} initialSelected={draft.surveyStackId===undefined&&draft.surveyId?[draft.surveyId]:[]} onClose={()=>{setPicker(false);setPendingGroup(undefined);}} onSave={([survey])=>selectSource(survey.id,survey.name)} onSelectSurveyStack={stack=>selectSource(stack.id,stack.name,stack.id)}/>}
     {editing&&<MetricGroupEditor group={editing} questions={questions} surveyId={draft.surveyId} existingNames={draft.groups.filter(g=>g.id!==editing.id).map(g=>g.name)} onClose={()=>setEditing(undefined)} onBack={group=>{
       setEditing(undefined);
       if(!draft.groups.length){setPendingGroup(group);setPicker(true);}
@@ -131,10 +133,20 @@ function Editor({initial,name,saveStack}:{initial?:QuestionStack;name:string;sav
 
 function AnswerMappings({group,questions,onChange}:{group:MetricGroup;questions:StackQuestion[];onChange:(group:MetricGroup)=>void}) {
   return <div className={`${styles.groupMapping} ${styles.questionAnswerMapping}`} role="region" aria-label={`${group.name} answer mappings`} tabIndex={0}>
-    <table className={styles.table} style={{width:group.questionIds.length*280}}>
-      <colgroup>{group.questionIds.map(id=><col key={id} style={{width:280}}/>)}</colgroup>
-      <thead><tr>{group.questionIds.map((id,index)=>{const q=questions.find(q=>q.id===id);return <th key={id}><span>{q?`${q.code} · ${q.text}`:'Unavailable question'}</span>{index===0&&<small>Baseline</small>}</th>;})}</tr></thead>
+    <table className={styles.table} style={{width:120+group.questionIds.length*280}}>
+      <colgroup><col style={{width:120}}/>{group.questionIds.map(id=><col key={id} style={{width:280}}/>)}</colgroup>
+      <thead><tr><th scope="col">Score</th>{group.questionIds.map((id,index)=>{const q=questions.find(q=>q.id===id);return <th key={id}><span>{q?`${q.code} · ${q.text}`:'Unavailable question'}</span>{index===0&&<small>Baseline</small>}</th>;})}</tr></thead>
       <tbody>{group.labels.map((label,i)=><tr key={i}>
+        <td><StackInput
+          type="number"
+          step="any"
+          aria-label={`Score for ${label}`}
+          value={Number.isFinite(group.scores[i]) ? String(group.scores[i]) : ''}
+          onChange={event => {
+            const score = event.currentTarget.valueAsNumber;
+            onChange({...group, scores:group.scores.map((current,index)=>index===i?score:current)});
+          }}
+        /></td>
         {group.questionIds.map((id,index)=>{
           const q=questions.find(q=>q.id===id);
           if(!q)return <td key={id}>Unavailable question</td>;

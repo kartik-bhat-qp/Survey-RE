@@ -3,13 +3,14 @@ import {createPrototypeId} from '@/lib/prototype-id.mjs';
 
 import {useState} from 'react';
 import {useWuShowToast} from '@npm-questionpro/wick-ui-lib';
+import type {SurveyQuestion} from '@/data/mock-survey-questions';
 import {WidgetQuestionSelection} from '@/components/dashboards/WidgetQuestionSelection';
-import {alignMetricGroupBaseline,autoMapAnswers,compatibleStackQuestions,type MetricGroup,type StackQuestion} from '@/data/question-stacks';
+import {alignMetricGroupBaseline,autoMapAnswers,compatibleStackQuestions,type MetricGroup} from '@/data/question-stacks';
 import {StackButton,StackDialog,StackInput} from './StackControls';
 import styles from './Stacks.module.css';
 
 export function MetricGroupEditor({group,questions,surveyId,existingNames=[],onSave,onClose,onBack}:{
-  group?:MetricGroup; questions:StackQuestion[]; surveyId:number; existingNames?:string[];
+  group?:MetricGroup; questions:SurveyQuestion[]; surveyId:number; existingNames?:string[];
   onSave:(group:MetricGroup)=>void; onClose:()=>void; onBack?:(group:MetricGroup)=>void;
 }) {
   const [draft,setDraft]=useState<MetricGroup>(()=>group?structuredClone(group):{id:createPrototypeId(),name:'',questionIds:[],labels:[],scores:[],mappings:{}});
@@ -19,7 +20,7 @@ export function MetricGroupEditor({group,questions,surveyId,existingNames=[],onS
   const duplicate=existingNames.some(name=>name.trim().toLowerCase()===draft.name.trim().toLowerCase());
   const reason=draft.questionIds.length<2?'Please select at least 2 questions':!draft.name.trim()?'Enter a metric group name':duplicate?'Use a unique metric group name':'';
 
-  function toggle(q:StackQuestion) {
+  function toggle(q:SurveyQuestion) {
     if(draft.questionIds.includes(q.id)) {
       const ids=draft.questionIds.filter(id=>id!==q.id);
       setDraft(alignMetricGroupBaseline({...draft,questionIds:ids,mappings:Object.fromEntries(Object.entries(draft.mappings).filter(([id])=>ids.includes(Number(id)))),...(!ids.length?{labels:[],scores:[],mappings:{}}:{})},questions));
@@ -30,7 +31,7 @@ export function MetricGroupEditor({group,questions,surveyId,existingNames=[],onS
       return;
     }
     const labels=draft.labels.length?draft.labels:[...q.options!];
-    setDraft({...draft,labels,scores:draft.scores.length?draft.scores:labels.map((_,i)=>i+1),questionIds:[...draft.questionIds,q.id],mappings:{...draft.mappings,[q.id]:autoMapAnswers(q.options!,labels)}});
+    setDraft({...draft,labels,scores:draft.scores.length?draft.scores:labels.map((_,i)=>q.type==='NPS'?i:i+1),questionIds:[...draft.questionIds,q.id],mappings:{...draft.mappings,[q.id]:autoMapAnswers(q.options!,labels)}});
   }
 
   return <StackDialog wide flush title="Select questions" onClose={onClose} footer={<>
@@ -40,7 +41,7 @@ export function MetricGroupEditor({group,questions,surveyId,existingNames=[],onS
   </>}>
     <div className={styles.questionPicker}>
       <WidgetQuestionSelection
-        surveyId={surveyId} wholeQuestionsOnly multiSelect showSelectAll={false}
+        surveyId={surveyId} questionCatalog={questions} wholeQuestionsOnly multiSelect showSelectAll={false}
         selectedQuestionIds={draft.questionIds} excludeQuestionIds={excluded}
         hideSearch={draft.questionIds.length>0}
         toolbarContent={draft.questionIds.length>0?<label className={styles.metricName}>Metric group name<span aria-hidden="true">*</span><StackInput autoFocus required aria-label="Metric group name" placeholder="Enter metric group name" variant="flat" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>:undefined}

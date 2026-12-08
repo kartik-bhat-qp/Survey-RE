@@ -28,6 +28,8 @@ import {
 } from '@/components/dashboards/DashboardDesignSettingsTab';
 import { dashboardCatalog } from '@/data/dashboard-runtime';
 import { useBiCatalog } from '@/hooks/useBiCatalog';
+import { stackFilterQuestions } from '@/data/question-stack-source';
+import { useQuestionStacks } from '@/hooks/useQuestionStacks';
 import { useDashboardReportingYear } from '@/hooks/useDashboardReportingYear';
 import { resolveReportingYearSelection } from '@/data/dashboard-reporting-year';
 import { useDashboardDesign } from '@/hooks/useDashboardDesign';
@@ -106,7 +108,19 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
   }, []);
 
   const [hasAddedWidget, setHasAddedWidget] = useState(false);
-  const [dataSlicers,setDataSlicers]=useState<DataSlicer[]>(MOCK_DATA_SLICERS);
+  const { stacks } = useQuestionStacks();
+  const slicerKey = `survey-re:dashboard:${numericId}:stack-slicers`;
+  const [dataSlicers, setDataSlicers] = useState<DataSlicer[]>(() => {
+    const defaults = dashboard?.type === 'blank' ? [] : MOCK_DATA_SLICERS;
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(slicerKey) ?? 'null');
+      return Array.isArray(saved) ? saved : defaults;
+    } catch { return defaults; }
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem(slicerKey, JSON.stringify(dataSlicers)); }
+    catch { /* Dashboard slicers are still available in memory. */ }
+  }, [slicerKey, dataSlicers]);
   const [dashboardFilter, setDashboardFilter] = useState<DashboardActiveFilter>();
   const [reportingYearSetting, setReportingYearSetting] = useDashboardReportingYear(numericId);
   const effectiveDates = resolveReportingYearSelection(dashboardFilter?.dateSelection, reportingYearSetting);
@@ -120,16 +134,27 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
   const designTypography = dashboardDesign.typography;
   const setDesignTypography = (typography: DesignTypographyOptions) => setDashboardDesign({ ...dashboardDesign, typography });
   const driverListKey = `survey-re:dashboard:${numericId}:driver-widgets`;
+  const stackWidgetKey = `survey-re:dashboard:${numericId}:question-stack-widgets`;
   const [addedWidgets, setAddedWidgets] = useState<AiWidgetConfig[]>(() => {
     try {
       const stored: unknown = JSON.parse(sessionStorage.getItem(driverListKey) ?? '[]');
-      return Array.isArray(stored) ? stored.filter(widget => widget?.type === 'driver-analysis' && widget.driverAnalysis?.outcome) : [];
+      const stackWidgets: unknown = JSON.parse(sessionStorage.getItem(stackWidgetKey) ?? '[]');
+      const drivers = Array.isArray(stored) ? stored.filter(widget => widget?.type === 'driver-analysis' && widget.driverAnalysis?.outcome) : [];
+      const questionWidgets = Array.isArray(stackWidgets) ? stackWidgets.filter(widget => typeof widget?.questionStack?.stackId === 'string') : [];
+      return [...drivers, ...questionWidgets];
     } catch { return []; }
   });
   useEffect(() => {
-    try { sessionStorage.setItem(driverListKey, JSON.stringify(addedWidgets.filter(widget => widget.driverAnalysis))); }
+    try {
+      sessionStorage.setItem(driverListKey, JSON.stringify(addedWidgets.filter(widget => widget.driverAnalysis)));
+      sessionStorage.setItem(stackWidgetKey, JSON.stringify(addedWidgets.filter(widget => widget.questionStack)));
+    }
     catch { /* The dashboard remains usable in memory. */ }
-  }, [addedWidgets, driverListKey]);
+  }, [addedWidgets, driverListKey, stackWidgetKey]);
+  const stackIds = new Set(addedWidgets.flatMap(widget => widget.questionStack ? [widget.questionStack.stackId] : []));
+  const stackFields = stacks.filter(stack => stackIds.has(stack.id)).flatMap(stackFilterQuestions);
+  const includeSeedWidgets = dashboard?.type !== 'blank' || hasAddedWidget;
+  const stackOnly = stackIds.size > 0 && !includeSeedWidgets && addedWidgets.every(widget => Boolean(widget.questionStack)) && !advancedHeatmaps.length && !builtWidgets.length;
   const [insightRefreshFrequency, setInsightRefreshFrequency] =
     useState<AiInsightRefreshFrequency>(() => {
       if (typeof window === 'undefined') return DEFAULT_AI_INSIGHT_REFRESH_FREQUENCY;
@@ -218,7 +243,8 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
         <DashboardFiltersPanel
           reportingYearEnabled={reportingYearSetting.enabled}
           onFilterChange={setDashboardFilter}
-          extraQuestions={HEAT_MAP_DASHBOARD_FILTER_QUESTIONS}
+          extraQuestions={stackOnly ? stackFields : [...HEAT_MAP_DASHBOARD_FILTER_QUESTIONS, ...stackFields]}
+          stackOnly={stackOnly}
           open={filtersOpen}
           onManageFilters={() => {
             setFiltersOpen(false);
@@ -259,7 +285,7 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
         onSettingsChange={(settings) => setSharing((previous) => ({ ...previous, settings }))}
         onOpenSharedLinks={() => { setShareOpen(false); setSettingsTab('shared-url'); setSettingsOpen(true); }} />
 
-      <DashboardSettingsModal reportingYearSetting={reportingYearSetting} onReportingYearChange={setReportingYearSetting} dataSlicers={dataSlicers} onDataSlicersChange={setDataSlicers}
+      <DashboardSettingsModal reportingYearSetting={reportingYearSetting} onReportingYearChange={setReportingYearSetting} dataSlicers={dataSlicers} onDataSlicersChange={setDataSlicers} stackFilterFields={stackFields}
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         dashboardName={name}
@@ -329,7 +355,7 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
             .id
         }
         onWidgetAdded={(widget) => {
-          setHasAddedWidget(true);
+          if (!widget?.questionStack && !widget?.driverAnalysis) setHasAddedWidget(true);
           if (widget?.driverAnalysis) {
             const scoped = { ...widget, driverAnalysis: { ...widget.driverAnalysis, tabId: activeWidgetTab } };
             setAddedWidgets(current => [...current, scoped]);
@@ -348,7 +374,8 @@ function DashboardDetailContent({ numericId }: { numericId: number }) {
         onAddWidget={() => setHasAddedWidget(true)}
       />
 
-      <DashboardDetailTabBar dataSlicers={dataSlicers}
+      <DashboardDetailTabBar dataSlicers={dataSlicers} includeSeedWidgets={includeSeedWidgets}
+        onStackWidgetChange={widget => setAddedWidgets(items => items.map(item => item.id === widget.id ? widget : item))}
         builtWidgets={builtWidgets}
         onBuiltWidgetChange={widget => setBuiltWidgets(items => items.map(item => item.id === widget.id ? widget : item))}
         dashboardName={name}

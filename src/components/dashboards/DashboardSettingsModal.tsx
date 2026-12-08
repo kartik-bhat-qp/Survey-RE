@@ -68,6 +68,7 @@ const SETTINGS_TAB_WIDTHS: Record<string, string> = {
 
 interface DashboardSettingsModalProps extends ReportingYearSettingsProps {
   dataSlicers?:DataSlicer[];
+  stackFilterFields?: import('@/data/mock-dashboard-filters').DashboardFilterQuestion[];
   onDataSlicersChange?:(slices:DataSlicer[])=>void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -235,7 +236,7 @@ function AiSettingsTab({
 
 export function DashboardSettingsModal({
   reportingYearSetting, onReportingYearChange,
-  dataSlicers, onDataSlicersChange,
+  dataSlicers, onDataSlicersChange, stackFilterFields,
   open,
   onOpenChange,
   dashboardName,
@@ -442,7 +443,7 @@ export function DashboardSettingsModal({
       {
         value: 'data-slicers',
         Trigger: 'Data slicers',
-        Content: <DashboardDataSlicersTab dataSlicers={dataSlicers} onDataSlicersChange={onDataSlicersChange} />,
+        Content: <DashboardDataSlicersTab dataSlicers={dataSlicers} onDataSlicersChange={onDataSlicersChange} stackFields={stackFilterFields} />,
       },
       {
         value: 'design',
@@ -514,7 +515,7 @@ export function DashboardSettingsModal({
           onInsightRefreshFrequencyChange,
       regeneratingInsights,
       updateDesignSelect,
-      savedFilters, dataSlicers, onDataSlicersChange, reportingYearSetting, onReportingYearChange,
+      savedFilters, dataSlicers, onDataSlicersChange, stackFilterFields, reportingYearSetting, onReportingYearChange,
     ]
   );
 

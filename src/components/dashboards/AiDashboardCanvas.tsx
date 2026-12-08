@@ -45,6 +45,7 @@ import { AdvancedHeatmapWidget } from './advanced-heatmap/AdvancedHeatmapWidget'
 import { HeatMapBaseline } from '@/components/dashboards/heat-map/HeatMapBaseline';
 import { heatMapWidgetStorageKey, discardRetiredHeatMapCollections } from '@/data/heat-map-baseline';
 import { DashboardWidgetCard } from '@/components/dashboards/widgets/DashboardWidgetCard';
+import { StackWidgetSettings } from '@/components/stacks/StackWidgetSettings';
 import { QuestionStackWidget } from '@/components/stacks/QuestionStackWidget';
 import { AiWidgetRenderer } from '@/components/dashboards/widgets/AiWidgetRenderer';
 import { TimeSeriesDashboardCard } from '@/components/dashboards/widgets/TimeSeriesDashboardCard';
@@ -109,6 +110,8 @@ interface AiDashboardCanvasProps {
   onInsightsRefreshed?: (widgetId: string, refreshedAt: string) => void;
   /** Widgets added from the Add widget flow — appended below the seeded widgets. */
   addedWidgets?: AiWidgetConfig[];
+  includeSeedWidgets?: boolean;
+  onStackWidgetChange?: (widget: AiWidgetConfig) => void;
   /** Dashboard name used in the Research agent opening summary. */
   dashboardName?: string;
   readOnly?: boolean;
@@ -133,6 +136,7 @@ export function AiDashboardCanvas({
   lastAiInsightsRefreshAt = '2026-09-01T06:30:00.000Z',
   onInsightsRefreshed,
   addedWidgets = NO_ADDED_WIDGETS,
+  includeSeedWidgets = true, onStackWidgetChange,
   dashboardName = 'this dashboard',
   readOnly = false,
   renderWidget,
@@ -140,11 +144,13 @@ export function AiDashboardCanvas({
   footer,
 }: AiDashboardCanvasProps) {
   const { showToast } = useWuShowToast();
+  const [stackSettingsId, setStackSettingsId] = useState<string | null>(null);
+  const stackSettingsWidget = addedWidgets.find(widget => widget.id === stackSettingsId);
   const [defaultAdvancedHeatmap, setDefaultAdvancedHeatmap] = useState(() => createDefaultAdvancedHeatmap(adaptHeatmapQuestions(getAdvancedHeatmapQuestions(1))));
-  const advancedHeatmaps = useMemo(() => [defaultAdvancedHeatmap, ...addedAdvancedHeatmaps.filter(w => w.id !== defaultAdvancedHeatmap.id)], [defaultAdvancedHeatmap, addedAdvancedHeatmaps]);
+  const advancedHeatmaps = useMemo(() => [...(includeSeedWidgets ? [defaultAdvancedHeatmap] : []), ...addedAdvancedHeatmaps.filter(w => w.id !== defaultAdvancedHeatmap.id)], [defaultAdvancedHeatmap, addedAdvancedHeatmaps, includeSeedWidgets]);
   const isMobile = useIsMobile();
   const showLicenseRestrictions = useBiLicenseRestrictions();
-  const [desktopLayout, setDesktopLayout] = useState<Layout>(AI_DASHBOARD_LAYOUT);
+  const [desktopLayout, setDesktopLayout] = useState<Layout>(() => includeSeedWidgets ? AI_DASHBOARD_LAYOUT : []);
   const [activeInsightWidgetId, setActiveInsightWidgetId] = useState<string | null>(null);
   const [researchAgentOpen, setResearchAgentOpen] = useState(false);
   const [refreshingWidgetId, setRefreshingWidgetId] = useState<string | null>(null);
@@ -199,7 +205,9 @@ export function AiDashboardCanvas({
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [fullWidthIds, isMobile]);
   const displayLayout = useMemo(() => {
-    const layout = [...desktopLayout];
+    const seeded = AI_DASHBOARD_LAYOUT.filter(item => AI_DASHBOARD_WIDGETS.some(widget => widget.id === item.i));
+    const layout = includeSeedWidgets ? [...desktopLayout, ...seeded.filter(item => !desktopLayout.some(saved => saved.i === item.i))]
+      : desktopLayout.filter(item => !seeded.some(seed => seed.i === item.i) && item.i !== defaultAdvancedHeatmap.id);
     for (const widget of [...advancedHeatmaps, ...builtWidgets]) {
       if (!layout.some(item => item.i === widget.id)) {
         const bottom = layout.reduce((lowest, item) => Math.max(lowest, item.y + item.h), 0);
@@ -212,13 +220,13 @@ export function AiDashboardCanvas({
     ]));
     return isMobile ? stackLayoutSingleColumn(enforceFullWidthWidgets(layout, fullWidthIds, 1), heights)
       : enforceFullWidthWidgets(layout, fullWidthIds, AI_DASHBOARD_GRID_COLS, heights);
-  }, [isMobile, desktopLayout, advancedHeatmaps, builtWidgets, fullWidthIds, driverHeights]);
+  }, [isMobile, desktopLayout, advancedHeatmaps, builtWidgets, fullWidthIds, driverHeights, includeSeedWidgets, defaultAdvancedHeatmap.id]);
   const widgetById = useMemo(
     () =>
       new Map(
-        [...AI_DASHBOARD_WIDGETS, ...addedWidgets].map((widget) => [widget.id, widget])
+        [...(includeSeedWidgets ? AI_DASHBOARD_WIDGETS : []), ...addedWidgets].map((widget) => [widget.id, widget])
       ),
-    [addedWidgets]
+    [addedWidgets, includeSeedWidgets]
   );
 
   const [previousAddedWidgets, setPreviousAddedWidgets] = useState<AiWidgetConfig[] | null>(null);
@@ -501,7 +509,7 @@ export function AiDashboardCanvas({
 
           return (
             <div key={widget.id} className={`${styles.gridItem} ${widget.type === 'driver-analysis' ? styles.autoHeightGridItem : ''}`} data-widget-id={widget.id}>
-              {widget.questionStack ? <DashboardWidgetCard title={widget.title} showInsights={false} shared={readOnly} dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle}><QuestionStackWidget config={widget.questionStack} dashboardFilter={dashboardFilter}/></DashboardWidgetCard> : !renderWidget && (widget.type === 'segment-trend' || widget.type === 'scoring-trend' || widget.type === 'response-timeline') ? <TimeSeriesDashboardCard key={`${dashboardId}:${dashboardTabId}:${widget.id}`} kind={widget.type} title={widget.title} widgetId={widget.id} dashboardDesign={dashboardDesign} selection={dashboardFilter?.dateSelection} dashboardFilter={dashboardFilter} dataSlicers={dataSlicers} typography={chartTypography} storageKey={`survey-re:time-series:${dashboardId}:${dashboardTabId}:${widget.id}`} dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle} readOnly={readOnly} onOpenInsights={readOnly ? undefined : () => setActiveInsightWidgetId(widget.id)} insightCount={insightThreads[widget.id]?.items.length ?? 0} /> : widget.type === 'heat-map' && !renderWidget ? <HeatMapBaseline dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle} dashboardDesign={dashboardDesign} dashboardFilter={dashboardFilter} key={heatMapWidgetStorageKey(dashboardId, dashboardTabId, widget.id)} embedded readOnly={readOnly} initialName={widget.title} storageKey={heatMapWidgetStorageKey(dashboardId, dashboardTabId, widget.id)} /> : widget.type === 'wordcloud' ? <WordCloudDashboardCard shared={readOnly} dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle} /> : widget.type === 'driver-analysis' ? (
+              {widget.questionStack ? <DashboardWidgetCard title={widget.title} showInsights={false} shared={readOnly} onOpenSettings={onStackWidgetChange ? () => setStackSettingsId(widget.id) : undefined} dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle}><QuestionStackWidget config={widget.questionStack} dashboardFilter={dashboardFilter} dataSlicers={dataSlicers} /></DashboardWidgetCard> : !renderWidget && (widget.type === 'segment-trend' || widget.type === 'scoring-trend' || widget.type === 'response-timeline') ? <TimeSeriesDashboardCard key={`${dashboardId}:${dashboardTabId}:${widget.id}`} kind={widget.type} title={widget.title} widgetId={widget.id} dashboardDesign={dashboardDesign} selection={dashboardFilter?.dateSelection} dashboardFilter={dashboardFilter} dataSlicers={dataSlicers} typography={chartTypography} storageKey={`survey-re:time-series:${dashboardId}:${dashboardTabId}:${widget.id}`} dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle} readOnly={readOnly} onOpenInsights={readOnly ? undefined : () => setActiveInsightWidgetId(widget.id)} insightCount={insightThreads[widget.id]?.items.length ?? 0} /> : widget.type === 'heat-map' && !renderWidget ? <HeatMapBaseline dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle} dashboardDesign={dashboardDesign} dashboardFilter={dashboardFilter} key={heatMapWidgetStorageKey(dashboardId, dashboardTabId, widget.id)} embedded readOnly={readOnly} initialName={widget.title} storageKey={heatMapWidgetStorageKey(dashboardId, dashboardTabId, widget.id)} /> : widget.type === 'wordcloud' ? <WordCloudDashboardCard shared={readOnly} dragHandleClassName={isMobile || readOnly ? undefined : styles.dragHandle} /> : widget.type === 'driver-analysis' ? (
                 <DriverAnalysisDashboardCard
                   key={`${dashboardId}:${dashboardTabId}:${widget.id}`}
                   widgetId={`${dashboardId}:${dashboardTabId}:${widget.id}`}
@@ -564,6 +572,11 @@ export function AiDashboardCanvas({
         />
       ) : null}
 
+      {!readOnly && stackSettingsWidget?.questionStack && <StackWidgetSettings
+        key={stackSettingsWidget.id} widget={stackSettingsWidget} config={stackSettingsWidget.questionStack}
+        onClose={() => setStackSettingsId(null)}
+        onSave={widget => { onStackWidgetChange?.(widget); setStackSettingsId(null); }}
+      />}
       {!readOnly && activeInsightWidgetId ? (() => {
         const activeWidget = widgetById.get(activeInsightWidgetId);
         const activeThread = insightThreads[activeInsightWidgetId];

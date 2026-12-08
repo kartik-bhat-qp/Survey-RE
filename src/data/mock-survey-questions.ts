@@ -1,4 +1,4 @@
-import { STACK_DEMO_QUESTIONS, STACK_DEMO_SURVEY_ID } from './question-stacks';
+import { STACK_DEMO_FOLLOWUP_SURVEY_ID, STACK_DEMO_QUESTIONS, STACK_DEMO_SURVEY_ID } from './question-stacks';
 export type SurveyQuestionType =
   | 'Single Select'
   | 'Multiple Select'
@@ -148,6 +148,15 @@ const questionsBySurvey = new Map<number, SurveyQuestion[]>();
 
 export function getQuestionsBySurvey(surveyId: number): SurveyQuestion[] {
   if (surveyId === STACK_DEMO_SURVEY_ID) return [...STACK_DEMO_QUESTIONS.map(q => ({...q, type: 'Single Select' as const})), ...buildQuestionsForSurvey(surveyId)];
+  if (surveyId === STACK_DEMO_FOLLOWUP_SURVEY_ID) {
+    return STACK_DEMO_QUESTIONS.slice(0, 2).map((question, index) => ({
+      ...question,
+      id: surveyId * 1000 + index,
+      surveyId,
+      type: 'Single Select',
+      options: [...question.options!].reverse(),
+    }));
+  }
   if (!questionsBySurvey.has(surveyId)) {
     questionsBySurvey.set(surveyId, buildQuestionsForSurvey(surveyId));
   }

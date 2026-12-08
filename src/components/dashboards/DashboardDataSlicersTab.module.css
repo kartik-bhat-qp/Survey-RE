@@ -117,3 +117,6 @@
 .checkboxCell :global(button) {
   margin-inline: auto;
 }
+
+.slicerForm { display: grid; gap: 16px; }
+.slicerForm > label { display: grid; gap: 6px; }

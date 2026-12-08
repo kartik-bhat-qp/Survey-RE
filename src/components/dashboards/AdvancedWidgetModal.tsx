@@ -78,6 +78,7 @@ export function AdvancedWidgetModal({
   const wick = useWickUILib();
   const { showToast } = useWuShowToast();
   const [selectedStack,setSelectedStack]=useState<QuestionStack|null>(null);
+  const [stackHeatmap,setStackHeatmap]=useState<'heat-map'|'advanced-heatmap'|undefined>();
   const [step, setStep] = useState<ModalStep>('widget');
   const [widgetName, setWidgetName] = useState('');
   const [selectedTypeId, setSelectedTypeId] = useState<AdvancedWidgetTypeId>(
@@ -103,6 +104,7 @@ export function AdvancedWidgetModal({
     setStep('widget');
     setSelectedStack(null);
     setDriverMethod('spearman');
+    setStackHeatmap(undefined);
     setHeatmapSurvey(null);
     setDriverSurvey(null);
     setHeatmapRows([]);
@@ -134,7 +136,7 @@ export function AdvancedWidgetModal({
       return;
     }
     if (target === 'chart') {
-      if (selectedTypeId === 'advanced-heatmap') { setStep('heatmap-survey'); return; }
+      if (selectedTypeId === 'advanced-heatmap' || selectedTypeId === 'heat-map') { setStep('heatmap-survey'); return; }
       if (selectedTypeId === 'driver-analysis') {
         setDriverQuestions([]);
         setStep('driver-source');
@@ -178,12 +180,7 @@ export function AdvancedWidgetModal({
       handleClose(); return;
     }
     if (step === 'widget') {
-      if (selectedTypeId === 'advanced-heatmap') { setStep('heatmap-survey'); return; }
-      if (selectedTypeId === 'heat-map') {
-        showToast({ message: 'This prototype includes one fixed Heat Map Chart on each dashboard tab. Configure that widget from its Settings menu.', variant: 'info' });
-        handleClose();
-        return;
-      }
+      if (selectedTypeId === 'advanced-heatmap' || selectedTypeId === 'heat-map') { setStep('heatmap-survey'); return; }
       if (selectedTypeId === 'driver-analysis') {
         setPrimaryQuestion(null);
         setDriverQuestions([]);
@@ -267,9 +264,9 @@ export function AdvancedWidgetModal({
       <WuModalHeader className={styles.modalTitle}>{modalTitle}</WuModalHeader>
 
       <WuModalContent className={`${styles.stepContent} ${step === 'heatmap-analysis' || step === 'driver-method' ? styles.analysisStep : ''}`}>
-        {step==='widget'&&<div style={{padding:'16px 24px'}}><WuButton variant="outline" onClick={()=>setStep('stack-source')}>Create from Question Stack</WuButton></div>}
+        {step==='widget'&&<div style={{padding:'16px 24px'}}><WuButton variant="outline" onClick={()=>{setStackHeatmap(undefined);setStep('stack-source');}}>Create from Question Stack</WuButton></div>}
         {step==='stack-source'&&<StackSourcePicker onSelect={stack=>{setSelectedStack(stack);setStep('stack-setup');}}/>}
-        {step==='stack-setup'&&selectedStack&&<StackWidgetSetup advanced stack={selectedStack} onBack={()=>setStep('stack-source')} onSave={widget=>{onWidgetAdded?.(widget);showToast({message:'Question Stack widget added',variant:'success'});handleClose();}}/>}
+        {step==='stack-setup'&&selectedStack&&<StackWidgetSetup advanced fixedChart={stackHeatmap} stack={selectedStack} onBack={()=>setStep(stackHeatmap?'heatmap-survey':'stack-source')} onSave={widget=>{onWidgetAdded?.(widget);showToast({message:'Question Stack widget added',variant:'success'});handleClose();}}/>}
         {step === 'widget' && builtWidgets.length > 0 && <section className={builderStyles.library}><h3>Built with AI <span className={builderStyles.muted}>· This session</span></h3>{builtWidgets.map(widget => <div key={widget.id} className={builderStyles.libraryRow}><span>{widget.settings.name}<small className={builderStyles.muted}> · {widget.source.name}</small></span><button className={builderStyles.secondary} onClick={() => onReuseBuiltWidget?.(widget)}>Add to this tab</button></div>)}</section>}
         {step === 'widget' && (
           <AdvancedWidgetChartSelect
@@ -296,7 +293,17 @@ export function AdvancedWidgetModal({
           primary={primaryQuestion} multiple={step === 'driver-question'}
           selected={step === 'driver-question' ? driverQuestions : primaryQuestion ? [primaryQuestion] : []}
           onChange={ids => step === 'driver-question' ? setDriverQuestions(ids) : selectPrimary(ids[0])} />}
-        {step === 'heatmap-survey' && <AiDataSourceSelection onSelectQuestionStack={stack=>{setSelectedStack(stack);setStep('stack-setup');}} selectedSurveyId={heatmapSurvey?.id ?? null} onSelectSurvey={survey => { if (survey.id !== heatmapSurvey?.id) setHeatmapRows([]); setHeatmapSurvey(survey); setStep('heatmap-questions'); }} />}
+        {step === 'heatmap-survey' && <AiDataSourceSelection onSelectQuestionStack={stack => {
+          setSelectedStack(stack);
+          setStackHeatmap(selectedTypeId === 'heat-map' ? 'heat-map' : 'advanced-heatmap');
+          setStep('stack-setup');
+        }} selectedSurveyId={heatmapSurvey?.id ?? null} onSelectSurvey={survey => {
+          if (selectedTypeId === 'heat-map') {
+            showToast({ message: 'Configure the survey Heat Map Chart from the dashboard widget settings.', variant: 'info' });
+            handleClose();
+            return;
+          }
+          if (survey.id !== heatmapSurvey?.id) setHeatmapRows([]); setHeatmapSurvey(survey); setStep('heatmap-questions'); }} />}
         {step === 'heatmap-questions' && <HeatmapQuestionPicker surveyId={heatmapSurvey?.id ?? surveyId} questions={heatmapQuestions} selected={heatmapRows} onChange={setHeatmapRows} />}
         {step === 'heatmap-analysis' && <div style={{ padding: 24 }}><h3>Choose how to analyze your questions</h3><HeatmapAnalysisPicker mode={heatmapMode} onChange={setHeatmapMode} /><p style={{ color: '#6b7888', fontSize: 13 }}>You can switch analysis types later in Analytics.</p></div>}
         {step === 'chart' && (
