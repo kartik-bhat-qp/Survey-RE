@@ -308,11 +308,45 @@
 
 .flagChip {
   background: #f1f5f9;
+  border: none;
   border-radius: 4px;
   color: #475569;
+  cursor: pointer;
+  font: inherit;
   font-size: 0.6875rem;
   padding: 0.0625rem 0.375rem;
   white-space: nowrap;
+}
+
+.flagChip:hover {
+  background: #e8eef5;
+  color: #1b87e6;
+}
+
+.flagFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.flagFilter,
+.flagFilterOn {
+  background: #fff;
+  border: 1px solid #d5dde6;
+  border-radius: 999px;
+  color: #64748b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.71875rem;
+  height: 1.625rem;
+  padding: 0 0.7rem;
+}
+
+.flagFilterOn {
+  background: #eef7ff;
+  border-color: #b9daf6;
+  color: #1b87e6;
 }
 
 .status {

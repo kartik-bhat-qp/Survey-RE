@@ -8,19 +8,14 @@ import {
   INTEGRITY_FLAG_COUNTS,
   INTEGRITY_FLAGS,
   INTEGRITY_OUTCOME_BARS,
-  INTEGRITY_RISK_LABELS,
-  INTEGRITY_SCORE_DISTRIBUTION,
   INTEGRITY_SUMMARY,
   RESPONDENT_INTEGRITY_RECORDS,
   formatCompletionTime,
-  getFlagDrilldown,
   getIntegrityFlagLabel,
   getOutcomeDrilldown,
-  getScoreRangeDrilldown,
   type IntegrityFlagId,
   type IntegrityResponsesDrilldown,
   type IntegrityResponseStatus,
-  type IntegrityRiskLevel,
 } from '@/data/mock-respondent-integrity';
 import { formatNumber, formatSmartDate } from '@/data/mock-utils';
 import hubStyles from './SurveyAnalyticsHub.module.css';
@@ -32,25 +27,18 @@ const WuTooltip = dynamic(
 );
 
 type IntegrityTab = 'overview' | 'respondents';
-type RiskFilter = 'all' | IntegrityRiskLevel;
+type FlagFilter = 'all' | 'none' | IntegrityFlagId;
 
 const TABS: { id: IntegrityTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'respondents', label: 'Respondents' },
 ];
 
-const RISK_FILTERS: { value: RiskFilter; label: string }[] = [
+const FLAG_FILTERS: { value: FlagFilter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'high', label: 'High risk' },
-  { value: 'medium', label: 'Medium risk' },
-  { value: 'low', label: 'Low risk' },
+  { value: 'none', label: 'No flags' },
+  ...INTEGRITY_FLAGS.map((flag) => ({ value: flag.id, label: flag.label })),
 ];
-
-const RISK_CLASS: Record<IntegrityRiskLevel, string> = {
-  high: styles.riskHigh,
-  medium: styles.riskMedium,
-  low: styles.riskLow,
-};
 
 function pct(value: number, total: number): string {
   return `${((value / total) * 100).toFixed(1)}%`;
@@ -62,8 +50,8 @@ export function AnalyticsRespondentIntegrity({
   onAction: (message: string) => void;
 }) {
   const [tab, setTab] = useState<IntegrityTab>('overview');
-  const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
-  const [flagFilter, setFlagFilter] = useState<IntegrityFlagId | ''>('');
+  const [selectedFlags, setSelectedFlags] = useState<IntegrityFlagId[]>([]);
+  const [includeUnflagged, setIncludeUnflagged] = useState(false);
   const [search, setSearch] = useState('');
   const [drilldown, setDrilldown] = useState<IntegrityResponsesDrilldown | null>(null);
   const [statusById, setStatusById] = useState<Record<string, IntegrityResponseStatus>>(() =>
@@ -71,25 +59,28 @@ export function AnalyticsRespondentIntegrity({
   );
 
   const summary = INTEGRITY_SUMMARY;
-  const maxBucket = Math.max(...INTEGRITY_SCORE_DISTRIBUTION.map((bucket) => bucket.count));
   const maxFlag = Math.max(...INTEGRITY_FLAG_COUNTS.map((flag) => flag.count));
   const maxOutcome = Math.max(...INTEGRITY_OUTCOME_BARS.map((bar) => bar.count));
 
+  const filteringByFlags = selectedFlags.length > 0 || includeUnflagged;
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return RESPONDENT_INTEGRITY_RECORDS.filter((row) => {
-      if (riskFilter !== 'all' && row.risk !== riskFilter) return false;
-      if (flagFilter && !row.flags.includes(flagFilter)) return false;
+      if (filteringByFlags) {
+        const matchesFlag = selectedFlags.some((flag) => row.flags.includes(flag));
+        const matchesClear = includeUnflagged && row.flags.length === 0;
+        if (!matchesFlag && !matchesClear) return false;
+      }
       if (!query) return true;
       return (
         row.responseId.toLowerCase().includes(query) ||
         (row.respondent ?? '').toLowerCase().includes(query)
       );
     });
-  }, [flagFilter, riskFilter, search]);
+  }, [filteringByFlags, includeUnflagged, search, selectedFlags]);
 
   const flaggedVisible = rows.filter(
-    (row) => row.risk === 'high' && statusById[row.responseId] === 'included'
+    (row) => row.flags.length > 0 && statusById[row.responseId] === 'included'
   );
 
   function setStatus(responseId: string, status: IntegrityResponseStatus): void {
@@ -101,46 +92,48 @@ export function AnalyticsRespondentIntegrity({
     );
   }
 
-  function excludeAllHighRisk(): void {
+  function excludeFlagged(): void {
     setStatusById((prev) => {
       const next = { ...prev };
       for (const row of flaggedVisible) next[row.responseId] = 'excluded';
       return next;
     });
+    const count = flaggedVisible.length;
     onAction(
-      `${flaggedVisible.length} high-risk response${flaggedVisible.length === 1 ? '' : 's'} excluded from reports`
+      `${count} flagged response${count === 1 ? '' : 's'} excluded from reports`
     );
   }
 
   function clearFilters(): void {
-    setRiskFilter('all');
-    setFlagFilter('');
+    setSelectedFlags([]);
+    setIncludeUnflagged(false);
     setSearch('');
   }
 
-  function openScoreRangeModal(range: string): void {
-    const next = getScoreRangeDrilldown(range);
-    if (next) setDrilldown(next);
+  function toggleFlag(flagId: IntegrityFlagId): void {
+    setSelectedFlags((current) =>
+      current.includes(flagId) ? current.filter((id) => id !== flagId) : [...current, flagId]
+    );
   }
 
-  function openFlagModal(flagId: IntegrityFlagId): void {
-    const next = getFlagDrilldown(flagId);
-    if (next) setDrilldown(next);
+  function showFlag(flagId: IntegrityFlagId): void {
+    setSelectedFlags((current) => (current.includes(flagId) ? current : [...current, flagId]));
+    setTab('respondents');
   }
 
   return (
     <div className={hubStyles.screen}>
       <div className={hubStyles.screenHeader}>
         <h1 className={hubStyles.title}>Respondent Integrity</h1>
-        <span className={hubStyles.meta}>Last scored Nov 24, 2026 · 9:30 AM IST</span>
+        <span className={hubStyles.meta}>Last checked Nov 24, 2026 · 9:30 AM IST</span>
         <span className={hubStyles.headerSpacer} />
         <button
           type="button"
           className={hubStyles.ghostBtn}
-          onClick={() => onAction('Integrity scores recalculated for 1,823 responses')}
+          onClick={() => onAction('Integrity flags refreshed for 1,823 responses')}
         >
           <span className="wm-refresh" aria-hidden />
-          Re-score
+          Refresh
         </button>
         <button
           type="button"
@@ -169,48 +162,10 @@ export function AnalyticsRespondentIntegrity({
 
       {tab === 'overview' ? (
         <>
-          <div className={hubStyles.splitEqual}>
-            <section className={hubStyles.card}>
+          <section className={hubStyles.card}>
               <div className={hubStyles.cardHeader}>
-                <h2 className={hubStyles.cardTitle}>Integrity score distribution</h2>
-                <span className={hubStyles.muted}>Click a bar to open respondents</span>
-              </div>
-              <div className={styles.chartBody}>
-                <div className={styles.columns}>
-                  {INTEGRITY_SCORE_DISTRIBUTION.map((bucket) => (
-                    <button
-                      key={bucket.range}
-                      type="button"
-                      className={styles.column}
-                      onClick={() => openScoreRangeModal(bucket.range)}
-                      aria-label={`View integrity score ${bucket.range}: ${formatNumber(bucket.count)} responses`}
-                    >
-                      <span className={styles.columnValue}>{formatNumber(bucket.count)}</span>
-                      <div className={styles.columnTrack}>
-                        <div
-                          className={`${styles.columnFill} ${RISK_CLASS[bucket.risk]}`}
-                          style={{ height: `${Math.max(4, (bucket.count / maxBucket) * 100)}%` }}
-                        />
-                      </div>
-                      <span className={styles.columnLabel}>{bucket.range}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className={styles.legend}>
-                  {(['high', 'medium', 'low'] as const).map((risk) => (
-                    <span key={risk} className={styles.legendItem}>
-                      <span className={`${styles.legendDot} ${RISK_CLASS[risk]}`} aria-hidden />
-                      {INTEGRITY_RISK_LABELS[risk]}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            <section className={hubStyles.card}>
-              <div className={hubStyles.cardHeader}>
-                <h2 className={hubStyles.cardTitle}>Top integrity flags</h2>
-                <span className={hubStyles.muted}>Click a flag to open respondents</span>
+                <h2 className={hubStyles.cardTitle}>Integrity flags</h2>
+                <span className={hubStyles.muted}>Click a flag to filter respondents</span>
               </div>
               <ul className={styles.flagList}>
                 {INTEGRITY_FLAG_COUNTS.map((item) => {
@@ -221,7 +176,7 @@ export function AnalyticsRespondentIntegrity({
                         <button
                           type="button"
                           className={styles.flagRow}
-                          onClick={() => openFlagModal(item.id)}
+                          onClick={() => showFlag(item.id)}
                           aria-label={`View ${def?.label}: ${item.count} responses`}
                         >
                           <span className={styles.flagLabel}>{def?.label}</span>
@@ -239,7 +194,6 @@ export function AnalyticsRespondentIntegrity({
                 })}
               </ul>
             </section>
-          </div>
 
           <section className={hubStyles.card}>
             <div className={hubStyles.cardHeader}>
@@ -289,21 +243,6 @@ export function AnalyticsRespondentIntegrity({
               </span>
             </div>
             <div className={hubStyles.toolbar}>
-              <div className={hubStyles.rangeGroup} role="group" aria-label="Risk level">
-                {RISK_FILTERS.map((filter) => (
-                  <button
-                    key={filter.value}
-                    type="button"
-                    className={
-                      riskFilter === filter.value ? hubStyles.rangeBtnActive : hubStyles.rangeBtn
-                    }
-                    aria-pressed={riskFilter === filter.value}
-                    onClick={() => setRiskFilter(filter.value)}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
-              </div>
               <input
                 type="search"
                 className={hubStyles.input}
@@ -317,27 +256,50 @@ export function AnalyticsRespondentIntegrity({
                 type="button"
                 className={hubStyles.primaryBtn}
                 disabled={flaggedVisible.length === 0}
-                onClick={excludeAllHighRisk}
+                onClick={excludeFlagged}
               >
-                Exclude high risk ({flaggedVisible.length})
+                Exclude flagged ({flaggedVisible.length})
               </button>
             </div>
           </div>
-
-          {flagFilter ? (
-            <div className={styles.activeFilter}>
-              Showing respondents flagged for <strong>{getIntegrityFlagLabel(flagFilter)}</strong>
-              <button type="button" className={hubStyles.linkBtn} onClick={() => setFlagFilter('')}>
-                Clear
-              </button>
-            </div>
-          ) : null}
+          <div className={styles.flagFilters} role="group" aria-label="Filter by flag">
+            {FLAG_FILTERS.map((filter) => {
+              const pressed =
+                filter.value === 'all'
+                  ? !filteringByFlags
+                  : filter.value === 'none'
+                    ? includeUnflagged
+                    : selectedFlags.includes(filter.value);
+              return (
+                <button
+                  key={filter.value}
+                  type="button"
+                  className={pressed ? styles.flagFilterOn : styles.flagFilter}
+                  aria-pressed={pressed}
+                  onClick={() => {
+                    if (filter.value === 'all') {
+                      setSelectedFlags([]);
+                      setIncludeUnflagged(false);
+                      return;
+                    }
+                    if (filter.value === 'none') {
+                      setIncludeUnflagged((current) => !current);
+                      return;
+                    }
+                    toggleFlag(filter.value);
+                  }}
+                >
+                  {filter.label}
+                </button>
+              );
+            })}
+          </div>
 
           {rows.length === 0 ? (
             <EmptyState
               icon="wm-verified-user"
               title="No respondents match these filters"
-              description="Try a different risk level or flag, or clear the search."
+              description="Try another flag, or clear the search."
               action={
                 <button type="button" className={hubStyles.ghostBtn} onClick={clearFilters}>
                   Clear filters
@@ -351,10 +313,6 @@ export function AnalyticsRespondentIntegrity({
                   <tr>
                     <th scope="col">Response ID</th>
                     <th scope="col">Respondent</th>
-                    <th scope="col" className={hubStyles.right}>
-                      Score
-                    </th>
-                    <th scope="col">Risk</th>
                     <th scope="col">Flags</th>
                     <th scope="col" className={hubStyles.right}>
                       Time taken
@@ -390,21 +348,18 @@ export function AnalyticsRespondentIntegrity({
                           </span>
                           <span className={styles.collector}>{row.collector}</span>
                         </td>
-                        <td className={hubStyles.right}>
-                          <span className={styles.score}>{row.score}</span>
-                        </td>
-                        <td>
-                          <span className={`${styles.riskBadge} ${RISK_CLASS[row.risk]}`}>
-                            {INTEGRITY_RISK_LABELS[row.risk]}
-                          </span>
-                        </td>
                         <td>
                           {row.flags.length > 0 ? (
                             <span className={styles.flagChips}>
                               {row.flags.map((flag) => (
-                                <span key={flag} className={styles.flagChip}>
+                                <button
+                                  key={flag}
+                                  type="button"
+                                  className={styles.flagChip}
+                                  onClick={() => toggleFlag(flag)}
+                                >
                                   {getIntegrityFlagLabel(flag)}
-                                </span>
+                                </button>
                               ))}
                             </span>
                           ) : (

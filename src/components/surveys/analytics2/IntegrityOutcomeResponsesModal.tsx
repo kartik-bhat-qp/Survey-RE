@@ -3,7 +3,6 @@
 import { useWickUILib } from '@/components/ui/useWickUILib';
 import {
   INTEGRITY_OUTCOME_LABELS,
-  INTEGRITY_RISK_LABELS,
   formatCompletionTime,
   getIntegrityFlagLabel,
   type IntegrityResponsesDrilldown,
@@ -11,12 +10,6 @@ import {
 import { formatNumber, formatSmartDate } from '@/data/mock-utils';
 import hubStyles from './SurveyAnalyticsHub.module.css';
 import styles from './AnalyticsRespondentIntegrity.module.css';
-
-const RISK_CLASS = {
-  high: styles.riskHigh,
-  medium: styles.riskMedium,
-  low: styles.riskLow,
-} as const;
 
 interface IntegrityOutcomeResponsesModalProps {
   drilldown: IntegrityResponsesDrilldown | null;
@@ -62,10 +55,6 @@ export function IntegrityOutcomeResponsesModal({
                   <th scope="col">Response ID</th>
                   <th scope="col">Respondent</th>
                   <th scope="col">Outcome</th>
-                  <th scope="col" className={hubStyles.right}>
-                    Score
-                  </th>
-                  <th scope="col">Risk</th>
                   <th scope="col">Flags</th>
                   <th scope="col" className={hubStyles.right}>
                     Time taken
@@ -92,14 +81,6 @@ export function IntegrityOutcomeResponsesModal({
                       <span className={styles.collector}>{row.collector}</span>
                     </td>
                     <td>{INTEGRITY_OUTCOME_LABELS[row.outcome]}</td>
-                    <td className={hubStyles.right}>
-                      <span className={styles.score}>{row.score}</span>
-                    </td>
-                    <td>
-                      <span className={`${styles.riskBadge} ${RISK_CLASS[row.risk]}`}>
-                        {INTEGRITY_RISK_LABELS[row.risk]}
-                      </span>
-                    </td>
                     <td>
                       {row.flags.length > 0 ? (
                         <span className={styles.flagChips}>
