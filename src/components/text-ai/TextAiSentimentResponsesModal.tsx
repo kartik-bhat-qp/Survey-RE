@@ -23,6 +23,7 @@ interface TextAiSentimentResponsesModalProps {
   onOpenChange: (open: boolean) => void;
   context: TextAiVerbatimModalContext | null;
   verbatims?: readonly TextAiSentimentVerbatim[];
+  searchVerbatimsOnly?: boolean;
 }
 
 function SubtopicTag({
@@ -71,6 +72,7 @@ export function TextAiSentimentResponsesModal({
   onOpenChange,
   context,
   verbatims,
+  searchVerbatimsOnly = false,
 }: TextAiSentimentResponsesModalProps) {
   const wick = useWickUILib();
   const [search, setSearch] = useState('');
@@ -88,10 +90,12 @@ export function TextAiSentimentResponsesModal({
     return allVerbatims.filter(
       (item) =>
         item.text.toLowerCase().includes(term) ||
-        item.topic.toLowerCase().includes(term) ||
-        item.subtopics.some((subtopic) => subtopic.label.toLowerCase().includes(term))
+        (!searchVerbatimsOnly && (
+          item.topic.toLowerCase().includes(term) ||
+          item.subtopics.some((subtopic) => subtopic.label.toLowerCase().includes(term))
+        ))
     );
-  }, [allVerbatims, search]);
+  }, [allVerbatims, search, searchVerbatimsOnly]);
 
   const themeHeading = context?.topicLabel ?? '';
 

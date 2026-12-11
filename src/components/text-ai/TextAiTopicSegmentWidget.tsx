@@ -709,6 +709,7 @@ export function TextAiTopicSegmentWidgetCard({
         onOpenChange={setVerbatimModalOpen}
         context={verbatimContext}
         verbatims={verbatims}
+        searchVerbatimsOnly={Boolean(languageResponses)}
       />
     </article>
   );
