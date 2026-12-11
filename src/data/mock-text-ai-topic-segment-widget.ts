@@ -562,6 +562,39 @@ export function createTextAiComparativeChartWidget(
   };
 }
 
+export function textAiLanguageComparisonRows(
+  responses: readonly { topic: string; subtopic: string }[],
+): TextAiTopicSegmentRow[] {
+  const topics = new Map<string, Map<string, number>>();
+  for (const { topic, subtopic } of responses) {
+    const subtopics = topics.get(topic) ?? new Map<string, number>();
+    subtopics.set(subtopic, (subtopics.get(subtopic) ?? 0) + 1);
+    topics.set(topic, subtopics);
+  }
+
+  const emptySegment = { count: 0, percentage: 0 };
+  function makeRow(id: string, topic: string, count: number): TextAiTopicSegmentRow {
+    const row = {
+      id,
+      topic,
+      overall: { count, percentage: (count / responses.length) * 100 },
+      male: emptySegment,
+      female: emptySegment,
+      otherGender: emptySegment,
+    };
+    return { ...row, genderChiSquare: deriveGenderChiSquare(row) };
+  }
+
+  return [...topics].map(([topic, subtopics]) => {
+    const id = `language-theme:${topic}`;
+    const children = [...subtopics].map(([label, count]) => makeRow(`${id}:${label}`, label, count));
+    return {
+      ...makeRow(id, topic, children.reduce((total, child) => total + child.overall.count, 0)),
+      subtopics: children,
+    };
+  });
+}
+
 function collectMaxPercentage(
   rows: TextAiTopicSegmentRow[],
   segmentKeys: readonly TextAiTopicSegmentKey[] = TEXT_AI_TOPIC_SEGMENT_KEYS

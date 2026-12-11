@@ -10,7 +10,6 @@ const WuButton = dynamic(
 );
 
 export interface TextAiResponseLanguageButtonProps {
-  outputLanguage?: string;
   showTranslation: boolean;
   onToggle: () => void;
 }
@@ -21,24 +20,25 @@ export function useTextAiResponseLanguage(outputLanguage?: string) {
   const [showTranslation, setShowTranslation] = useState(Boolean(outputLanguage));
 
   const buttonProps: TextAiResponseLanguageButtonProps | undefined = canSwitchLanguage
-    ? { outputLanguage, showTranslation, onToggle: () => setShowTranslation(previous => !previous) }
+    ? { showTranslation, onToggle: () => setShowTranslation(previous => !previous) }
     : undefined;
 
   return { buttonProps, showOriginalResponses: !showTranslation, setCanSwitchLanguage };
 }
 
-export function TextAiResponseLanguageButton({ outputLanguage, showTranslation, onToggle }: TextAiResponseLanguageButtonProps) {
-  const translationLabel = outputLanguage ? `Show ${outputLanguage} translations` : 'Show translated responses';
-  const originalLabel = outputLanguage ? 'Show original English responses' : 'Show original responses';
+export function TextAiResponseLanguageButton({ showTranslation, onToggle }: TextAiResponseLanguageButtonProps) {
+  const actionLabel = showTranslation
+    ? 'Click to view responses in their original language'
+    : 'Click to view translated responses';
   return (
     <WuButton
       type="button"
       className={styles.iconButton}
       variant="iconOnly"
       size="sm"
-      aria-label={translationLabel}
+      aria-label={actionLabel}
       aria-pressed={showTranslation}
-      title={showTranslation ? originalLabel : translationLabel}
+      title={actionLabel}
       onClick={onToggle}
       Icon={<span className="wm-translate" aria-hidden />}
     />

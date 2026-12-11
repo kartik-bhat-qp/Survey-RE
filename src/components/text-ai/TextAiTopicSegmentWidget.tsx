@@ -37,11 +37,17 @@ import {
   limitTextAiWidgetItems,
   type TextAiWidgetTopN,
 } from "@/data/mock-text-ai-widget-settings";
+import {
+  getTextAiLanguageDrilldownResponses,
+  type TextAiAnalysisRow,
+} from "@/data/mock-text-ai-widget-data";
 import styles from "./TextAiTopicSegmentWidget.module.css";
 
 interface TextAiTopicSegmentWidgetProps extends TextAiWidgetSettingsProps {
   widget: TextAiTopicSegmentWidget;
   onDelete?: () => void;
+  languageResponses?: readonly TextAiAnalysisRow[];
+  showOriginalResponses?: boolean;
 }
 
 const TEXT_AI_STAT_TEST_SEGMENTS: TextAiSegmentKey[] = [
@@ -371,6 +377,8 @@ function GenderColumnHeader({ genderKey }: { genderKey: TextAiGenderKey }) {
 export function TextAiTopicSegmentWidgetCard({
   widget,
   onDelete,
+  languageResponses,
+  showOriginalResponses = true,
   settings,
   onSettingsChange,
   onOpenSettings,
@@ -416,15 +424,18 @@ export function TextAiTopicSegmentWidgetCard({
       new Set(s.expanded ? widget.rows.map((row) => row.id) : []),
     );
   }, [s.expanded, widget.rows]);
-  const showChiSquare = settings
+  const showChiSquare = !languageResponses && (settings
     ? s.statTesting && s.segments.length >= 2
-    : statTestingApplied;
-  const visibleSegmentKeys: TextAiTopicSegmentKey[] = settings
+    : statTestingApplied);
+  const visibleSegmentKeys: TextAiTopicSegmentKey[] = languageResponses ? ["overall"] : settings
     ? [
         ...(s.showOverall ? ["overall" as const] : []),
         ...(s.segments as TextAiTopicSegmentKey[]),
       ]
     : resolveVisibleSegmentKeys(widget, showChiSquare);
+  const verbatims = languageResponses && verbatimContext
+    ? getTextAiLanguageDrilldownResponses(languageResponses, verbatimContext, showOriginalResponses)
+    : undefined;
   const visibleGenderKeys = TEXT_AI_GENDER_KEYS.filter((key) =>
     visibleSegmentKeys.includes(key),
   );
@@ -523,14 +534,16 @@ export function TextAiTopicSegmentWidgetCard({
       <header className={`${styles.cardHeader} text-ai-widget-drag-handle`}>
         <div className={styles.cardHeaderMain}>
           <h2 className={styles.cardTitle}>{s.showName ? s.name : ""}</h2>
-          <button
-            type="button"
-            className={`${styles.chiToggle} ${showChiSquare ? styles.chiToggleActive : ""}`}
-            onClick={toggleStatTesting}
-            aria-pressed={showChiSquare}
-          >
-            {showChiSquare ? "Disable Stat Testing" : "Stat testing"}
-          </button>
+          {!languageResponses && (
+            <button
+              type="button"
+              className={`${styles.chiToggle} ${showChiSquare ? styles.chiToggleActive : ""}`}
+              onClick={toggleStatTesting}
+              aria-pressed={showChiSquare}
+            >
+              {showChiSquare ? "Disable Stat Testing" : "Stat testing"}
+            </button>
+          )}
         </div>
         <div className={styles.headerActions}>
           {expandableRows.length > 0 && <WuButton
@@ -695,6 +708,7 @@ export function TextAiTopicSegmentWidgetCard({
         open={verbatimModalOpen}
         onOpenChange={setVerbatimModalOpen}
         context={verbatimContext}
+        verbatims={verbatims}
       />
     </article>
   );

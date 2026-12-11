@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { TextAiConfiguredWidget } from './TextAiConfiguredWidget';
 import { EMPTY_TEXT_AI_FILTER, type TextAiResponseFilter, type TextAiSettingsKind, type TextAiWidgetSettingsProps } from '@/data/text-ai-widget-settings';
 import { TEXT_AI_SUBTHEME_STACKBAR_ROWS, type TextAiSentimentBucket } from '@/data/mock-text-ai-subtheme-stackbar';
@@ -29,6 +29,7 @@ import {
 import {
   deriveGenderChiSquare,
   getTextAiTopicSegmentWidgets,
+  textAiLanguageComparisonRows,
   type TextAiTopicSegmentCell,
   type TextAiTopicSegmentRow,
   type TextAiTopicSegmentWidget,
@@ -436,19 +437,31 @@ export function TextAiDashboardCanvas({
     selectedQuestion,
     questionFactor
   ).map(widget => ({ ...widget, rows: [...widget.rows, ...outlierData.comparisonRows] }));
-  const analysisWidgets: TextAiAnalysisWidget[] = languageDemo ? [{
+  const languageDemoRows = useMemo(() => {
+    const demo = getTextAiLanguageDemo(dashboardId);
+    return demo && textAiLanguageDemoRows(demo);
+  }, [dashboardId]);
+  const analysisWidgets: TextAiAnalysisWidget[] = languageDemo && languageDemoRows ? [{
     id: 'language-viewer',
     question: languageDemo.question,
-    rows: textAiLanguageDemoRows(languageDemo),
+    rows: languageDemoRows,
     outputLanguage: languageDemo.outputLanguage,
   }] : adaptAnalysisWidgets(
     getTextAiDashboardWidgets(dashboardId),
     selectedQuestion,
     questionIndex
   ).map(widget => ({ ...widget, rows: dashboardId === CENSORED_DEMO_DASHBOARD_ID ? outlierData.analysisRows : [...widget.rows, ...outlierData.analysisRows] }));
+  const languageResponses = useMemo(
+    () => languageDemoRows?.filter(row => !readOnly || matchesSharedTextAiResponse(row, sharedFilters)),
+    [languageDemoRows, readOnly, sharedFilters]
+  );
+  const languageComparisonRows = useMemo(
+    () => languageResponses && textAiLanguageComparisonRows(languageResponses),
+    [languageResponses]
+  );
   const visibleAddedTopicSegmentWidgets = addedTopicSegmentWidgets.map((widget) => ({
     ...widget,
-    rows: filterComparisonRows(filterTopicRowsForDashboard(
+    rows: languageComparisonRows ?? filterComparisonRows(filterTopicRowsForDashboard(
       [...widget.rows, ...(widget.question === selectedQuestion.text ? outlierData.comparisonRows : [])],
       isApproved,
       isEmerging
@@ -456,7 +469,7 @@ export function TextAiDashboardCanvas({
   }));
   const visibleTopicSegmentWidgets = topicSegmentWidgets.map((widget) => ({
     ...widget,
-    rows: filterComparisonRows(filterTopicRowsForDashboard(
+    rows: languageComparisonRows ?? filterComparisonRows(filterTopicRowsForDashboard(
       widget.rows,
       isApproved,
       isEmerging
@@ -486,7 +499,7 @@ export function TextAiDashboardCanvas({
     if (widget.chartType === 'subtheme-comparative-chart') {
       const base = visibleTopicSegmentWidgets[0];
       const rows = base.rows.flatMap(parent => (parent.subtopics ?? []).map(row => ({ ...row, parentTopic: parent.topic, subtopics: undefined })));
-      return { id: widget.id, kind: 'subtheme-comparative', content: <TextAiTopicSegmentWidgetCard widget={{ ...base, id: widget.id, question, rows, visibleSegmentKeys: ['overall'] }} onDelete={onDelete} /> };
+      return { id: widget.id, kind: 'subtheme-comparative', content: <TextAiTopicSegmentWidgetCard widget={{ ...base, id: widget.id, question, rows, visibleSegmentKeys: ['overall'] }} languageResponses={languageResponses} showOriginalResponses={showOriginalResponses} onDelete={onDelete} /> };
     }
     return { id: widget.id, kind: 'overview', content: <TextAiOverviewWidget kind={widget.chartType as TextAiOverviewKind} question={question} themePreferences={themePreferences} rows={stackRows} onDelete={onDelete} /> };
   }
@@ -544,6 +557,8 @@ export function TextAiDashboardCanvas({
           <TextAiTopicSegmentWidgetCard
             key={widget.id}
             widget={widget}
+            languageResponses={languageResponses}
+            showOriginalResponses={showOriginalResponses}
             onDelete={() => removeWidget(id)}
           />
         ),
@@ -558,6 +573,8 @@ export function TextAiDashboardCanvas({
           <TextAiTopicSegmentWidgetCard
             key={`${widget.id}-${selectedQuestion.id}`}
             widget={widget}
+            languageResponses={languageResponses}
+            showOriginalResponses={showOriginalResponses}
             onDelete={() => removeWidget(id)}
           />
         ),
@@ -624,7 +641,6 @@ export function TextAiDashboardCanvas({
     (widget) => !removedWidgetIds.has(widget.id)
   ).sort((a, b) => Number(b.kind === 'topic-segment') - Number(a.kind === 'topic-segment'));
   const canvasWidgetIds = canvasWidgets.map((widget) => widget.id).join('|');
-  const hasTextViewer = canvasWidgets.some(widget => widget.kind === 'analysis');
   const [desktopLayout, setDesktopLayout] = useState<Layout>(() =>
     sharedCanvas?.layout.length ? sharedCanvas.layout.map(item => ({ ...item, isDraggable: false, isResizable: false })) : createInitialLayout(canvasWidgets)
   );
@@ -682,7 +698,10 @@ export function TextAiDashboardCanvas({
     ...(addedWidgets.some(widget => widget.chartType === 'text-viewer' && !removedWidgetIds.has(widget.id))
       ? analysisWidgets[0]?.rows ?? [] : []),
   ];
-  const canSwitchLanguage = canSwitchTextAiResponseLanguage(hasTextViewer, languageDemo?.outputLanguage, viewerRows);
+  const canSwitchLanguage = canSwitchTextAiResponseLanguage(
+    languageDemo?.outputLanguage,
+    analysisWidgets.flatMap(widget => widget.rows)
+  );
   useEffect(() => {
     onLanguageAvailabilityChange?.(canSwitchLanguage);
   }, [canSwitchLanguage, onLanguageAvailabilityChange]);

@@ -120,13 +120,12 @@ export function TextAiAnalysisWidgetCard({
           : (a.collectedOn ?? "").localeCompare(b.collectedOn ?? ""),
       );
     if (!term) return sourceRows;
-    return sourceRows.filter(
-      (row) =>
-        row.value.toLowerCase().includes(term) ||
-        row.topic.toLowerCase().includes(term) ||
-        row.subtopic.toLowerCase().includes(term) ||
-        row.insight.toLowerCase().includes(term) ||
-        row.tags.some((tag) => tag.toLowerCase().includes(term)),
+    const searchesDisplayedResponsesOnly = Boolean(outputLanguageCode) ||
+      widget.rows.some(row => row.translatedValue && row.translatedValue !== row.value);
+    return sourceRows.filter(row =>
+      row.value.toLowerCase().includes(term) ||
+      (!searchesDisplayedResponsesOnly &&
+        [row.topic, row.subtopic, row.insight, ...row.tags].some(value => value.toLowerCase().includes(term)))
     );
   }, [search, topN, widget.rows, responseFilters, s.dateOrder, originalResponses, outputLanguageCode]);
 

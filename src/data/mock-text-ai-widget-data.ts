@@ -1,4 +1,5 @@
 import type { IWuSelectOption } from '@npm-questionpro/wick-ui-lib';
+import type { TextAiSentimentVerbatim, TextAiVerbatimModalContext } from './mock-text-ai-sentiment-verbatims';
 import type { TextAiSentimentBucket } from './mock-text-ai-subtheme-stackbar';
 
 export type TextAiSubtopicTone = 'neutral' | 'positive';
@@ -31,17 +32,43 @@ export interface TextAiAnalysisWidget {
   outputLanguage?: TextAiResponseLanguage;
 }
 
-export function textAiSharedResponseValue(row: TextAiAnalysisRow, showOriginalResponses: boolean): string {
+export function textAiSharedResponseValue(
+  row: Pick<TextAiAnalysisRow, 'value' | 'translatedValue'>,
+  showOriginalResponses: boolean,
+): string {
   return showOriginalResponses ? row.value : row.translatedValue || row.value;
 }
 
 export function canSwitchTextAiResponseLanguage(
-  hasTextViewer: boolean,
   outputLanguage: TextAiResponseLanguage | undefined,
-  viewerRows: readonly TextAiAnalysisRow[],
+  responseRows: readonly TextAiAnalysisRow[],
 ): boolean {
-  return hasTextViewer && (Boolean(outputLanguage) ||
-    viewerRows.some(row => row.translatedValue && row.translatedValue !== row.value));
+  return Boolean(outputLanguage) ||
+    responseRows.some(row => row.translatedValue && row.translatedValue !== row.value);
+}
+
+export function getTextAiLanguageDrilldownResponses(
+  rows: readonly TextAiAnalysisRow[],
+  context: TextAiVerbatimModalContext,
+  showOriginalResponses: boolean,
+): TextAiSentimentVerbatim[] {
+  if (context.segment !== 'overall') return [];
+  const theme = context.parentTopicLabel ?? context.topicLabel;
+  return rows
+    .filter(row => row.topic === theme && (!context.parentTopicLabel || row.subtopic === context.topicLabel))
+    .map(row => {
+      const tone = row.sentiment === 'negative' ? 'negative' : row.subtopicTone;
+      const sentiment = tone === 'positive' ? 'Positive' : tone === 'negative' ? 'Negative' : 'Neutral';
+      return {
+        id: String(row.id),
+        text: textAiSharedResponseValue(row, showOriginalResponses),
+        topic: row.topic,
+        subtopics: [{ label: row.subtopic, tone }],
+        sentiment,
+        rowId: context.rowId,
+        segment: context.segment,
+      };
+    });
 }
 
 export const TEXT_AI_PENDING_NEW_COMMENTS = 240;
