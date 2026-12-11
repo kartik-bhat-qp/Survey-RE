@@ -16,6 +16,7 @@ import { TextAiThemeLogs } from '@/components/text-ai/TextAiThemeLogs';
 import {
   getSentimentIcon,
   getSentimentLabel,
+  TEXT_AI_SENTIMENT_OPTIONS,
   TextAiUpdateSentimentModal,
   type TextAiSentimentSubtheme,
   type TextAiAssignedSentiment,
@@ -528,6 +529,7 @@ function getResponseTagSentimentClass(
 ): string {
   if (sentiment === 'very-negative') return styles.responseTagVeryNegative;
   if (sentiment === 'negative') return styles.responseTagNegative;
+  if (sentiment === 'mixed') return styles.responseTagMixed;
   if (sentiment === 'positive') return styles.responseTagPositive;
   if (sentiment === 'very-positive') return styles.responseTagVeryPositive;
   return styles.responseTagNeutral;
@@ -648,10 +650,14 @@ function ThemeGroupCard({ group, collapsed, onEditSubTheme, onDeleteTheme, onDel
 
 export default function TextAiThemeConfigurationPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ preview?: string | string[] }>;
 }) {
   const { id } = use(params);
+  const { preview } = use(searchParams);
+  const previewSentiment = id === '1' && preview === 'sentiment';
   const router = useRouter();
   const textAiPath = withBiProductBasePath(useBiProductBasePath(), '/text-ai');
   const numericDashboardId = Number(id);
@@ -662,7 +668,7 @@ export default function TextAiThemeConfigurationPage({
   );
   const [responseSubthemeFilters, setResponseSubthemeFilters] = useState<Set<string>>(() => new Set());
   const [responseTagCount, setResponseTagCount] = useState<number | 'all' | 'untagged'>('all');
-  const [newestFirst, setNewestFirst] = useState(true);
+  const [newestFirst, setNewestFirst] = useState(!previewSentiment);
   const [rawDataExpanded, setRawDataExpanded] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [responseDateRange, setResponseDateRange] = useState({ startDate: '', endDate: '' });
@@ -698,13 +704,24 @@ export default function TextAiThemeConfigurationPage({
   const [draftSubThemeName, setDraftSubThemeName] = useState('');
   const [draftSubThemeDescription, setDraftSubThemeDescription] = useState('');
   const [selectedResponseIds, setSelectedResponseIds] = useState<Set<number>>(
-    () => new Set()
+    () => new Set(previewSentiment ? [29, 30, 58] : [])
   );
   const [rawDataPage, setRawDataPage] = useState(0);
-  const [sentimentEditorOpen, setSentimentEditorOpen] = useState(false);
+  const [sentimentEditorOpen, setSentimentEditorOpen] = useState(previewSentiment);
+  const [showSentimentExample, setShowSentimentExample] = useState(previewSentiment);
   const [responseSentimentEdits, setResponseSentimentEdits] = useState<
     Record<string, TextAiSentimentDraft>
-  >(() => ({}));
+  >(() => {
+    const edits: Record<string, TextAiSentimentDraft> = {};
+    if (previewSentiment) {
+      edits[`${selectedQuestionId}:29`] = {
+        responseSentiment: null,
+        subthemeSentiments: { 'overall-experience:experience-value': 'mixed' },
+      };
+      edits[`${selectedQuestionId}:30`] = { responseSentiment: 'mixed', subthemeSentiments: {} };
+    }
+    return edits;
+  });
   const [sentimentUpdateMessage, setSentimentUpdateMessage] = useState('');
   const [savedTagAssignments, setSavedTagAssignments] = useState<TagAssignments>({});
   const [tagDrafts, setTagDrafts] = useState<TagDrafts>({});
@@ -1543,7 +1560,7 @@ export default function TextAiThemeConfigurationPage({
           <label className={styles.filterField}><span className={styles.filterLabel}>Sentiment</span>
             <select value={sentimentFilter} onChange={event => { setSentimentFilter(event.target.value); setRawDataPage(0); setSelectedResponseIds(new Set()); }}>
               <option value="">All sentiments</option>
-              {(['very-negative', 'negative', 'neutral', 'positive', 'very-positive'] as TextAiAssignedSentiment[]).map(value => <option key={value} value={value}>{getSentimentLabel(value)}</option>)}
+              {TEXT_AI_SENTIMENT_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
           <button type="button" className={styles.toolbarTextButton} onClick={() => { setResponseDateRange({startDate:'',endDate:''}); setSentimentFilter(''); setSearch(''); setResponseSubthemeFilters(new Set()); setResponseTagCount('all'); setSelectedCodeFrameKeys(new Set()); setRawDataPage(0); setSelectedResponseIds(new Set()); }}>Reset</button>
@@ -1708,7 +1725,7 @@ export default function TextAiThemeConfigurationPage({
                 type="button"
                 className={styles.updateSentimentButton}
                 disabled={selectedResponses.length === 0 || selectionHasCensored}
-                onClick={() => setSentimentEditorOpen(true)}
+                onClick={() => { setShowSentimentExample(false); setSentimentEditorOpen(true); }}
               >
                 Update sentiment
               </button>
@@ -1969,9 +1986,10 @@ export default function TextAiThemeConfigurationPage({
         </div>
       ) : null}
 
-      {sentimentEditorOpen ? (
+      {sentimentEditorOpen && tagsReady && !selectionHasCensored ? (
         <TextAiUpdateSentimentModal
           open
+          initialBulkSelection={showSentimentExample ? [29, 30] : undefined}
           onOpenChange={setSentimentEditorOpen}
           responses={selectedResponses}
           onSave={saveResponseSentiments}

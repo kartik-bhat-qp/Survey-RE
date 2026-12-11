@@ -190,6 +190,12 @@
   width: 100%;
 }
 
+.multipleValues > p {
+  color: #657181;
+  font-style: italic;
+  opacity: 1;
+}
+
 /* The menu is portaled outside the modal, where other WickUI menus fit their options. */
 body:has(.sentimentSelect[aria-expanded='true'])
   :global([data-radix-popper-content-wrapper] .wu-select-content[data-state='open']) {

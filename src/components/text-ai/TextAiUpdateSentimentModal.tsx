@@ -8,6 +8,7 @@ export type TextAiAssignedSentiment =
   | 'very-negative'
   | 'negative'
   | 'neutral'
+  | 'mixed'
   | 'positive'
   | 'very-positive';
 
@@ -32,13 +33,13 @@ export const TEXT_AI_SENTIMENT_OPTIONS: Array<{
   { value: 'very-negative', label: 'Very negative' },
   { value: 'negative', label: 'Negative' },
   { value: 'neutral', label: 'Neutral' },
+  { value: 'mixed', label: 'Mixed' },
   { value: 'positive', label: 'Positive' },
   { value: 'very-positive', label: 'Very positive' },
 ];
 
 type SentimentOption = (typeof TEXT_AI_SENTIMENT_OPTIONS)[number];
-type SentimentSummary = TextAiAssignedSentiment | 'mixed';
-const MIXED_SENTIMENT_OPTION = { value: 'mixed', label: 'Mixed' } as const;
+type SentimentSummary = TextAiAssignedSentiment | 'multiple';
 
 export interface TextAiSentimentDraft {
   responseSentiment: TextAiAssignedSentiment | null;
@@ -47,6 +48,7 @@ export interface TextAiSentimentDraft {
 
 interface TextAiUpdateSentimentModalProps {
   open: boolean;
+  initialBulkSelection?: number[];
   onOpenChange: (open: boolean) => void;
   onSave: (drafts: Record<number, TextAiSentimentDraft>) => void;
   responses: TextAiSentimentEditableResponse[];
@@ -62,6 +64,7 @@ export function getSentimentLabel(sentiment: TextAiAssignedSentiment): string {
 }
 
 export function getSentimentIcon(sentiment: TextAiAssignedSentiment): string {
+  if (sentiment === 'mixed') return 'wm-contrast';
   if (sentiment === 'very-negative') return 'wm-sentiment-very-dissatisfied';
   if (sentiment === 'negative') return 'wm-sentiment-dissatisfied';
   if (sentiment === 'positive') return 'wm-sentiment-satisfied';
@@ -96,7 +99,7 @@ function findSentimentOption(
 
 function summarizeSentiments(sentiments: SentimentSummary[]): SentimentSummary | null {
   const unique = new Set(sentiments);
-  return unique.size > 1 ? 'mixed' : sentiments[0] ?? null;
+  return unique.size > 1 ? 'multiple' : sentiments[0] ?? null;
 }
 
 function summarizeResponseSentiment(
@@ -109,8 +112,16 @@ function summarizeResponseSentiment(
   return summarizeSentiments(subthemeSentiments) ?? draft.responseSentiment ?? response.responseSentiment;
 }
 
-function getSummaryOption(value: SentimentSummary | null) {
-  return value === 'mixed' ? MIXED_SENTIMENT_OPTION : findSentimentOption(value);
+function getSummaryProps(summary: SentimentSummary | null, label: string) {
+  const multiple = summary === 'multiple';
+  const value = multiple ? null : findSentimentOption(summary);
+  const placeholder = multiple ? 'Multiple values' : 'Select sentiment';
+  return {
+    value,
+    placeholder,
+    'aria-label': `${label}, ${value?.label ?? placeholder}`,
+    className: multiple ? `${styles.sentimentSelect} ${styles.multipleValues}` : styles.sentimentSelect,
+  };
 }
 
 function assignResponseSentiment(
@@ -131,6 +142,7 @@ function formatCount(count: number, noun: string): string {
 
 export function TextAiUpdateSentimentModal({
   open,
+  initialBulkSelection,
   onOpenChange,
   onSave,
   responses,
@@ -143,7 +155,7 @@ export function TextAiUpdateSentimentModal({
     () => initialDrafts
   );
   const [bulkSelectedResponseIds, setBulkSelectedResponseIds] = useState<Set<number>>(
-    () => new Set()
+    () => new Set(initialBulkSelection)
   );
   const [bulkChangedResponseIds, setBulkChangedResponseIds] = useState<Set<number>>(
     () => new Set()
@@ -386,18 +398,15 @@ export function TextAiUpdateSentimentModal({
                       onClick={(event) => event.stopPropagation()}
                     >
                       <WuSelect
-                        aria-label={`Response ${response.id} sentiment`}
+                        {...getSummaryProps(summarizeResponseSentiment(response, draft), `Response ${response.id} sentiment`)}
                         data={TEXT_AI_SENTIMENT_OPTIONS}
                         accessorKey={{ value: 'value', label: 'label' }}
-                        value={getSummaryOption(summarizeResponseSentiment(response, draft))}
-                        placeholder="Select sentiment"
                         onSelect={(option) => {
                           if (option && !Array.isArray(option)) {
                             updateResponseSentiment(response, (option as SentimentOption).value);
                           }
                         }}
                         variant="outlined"
-                        className={styles.sentimentSelect}
                       />
                     </div>
                   </div>
@@ -452,18 +461,15 @@ export function TextAiUpdateSentimentModal({
           <div className={styles.bulkRow}>
             <span className={styles.bulkLabel}>Bulk update</span>
             <WuSelect
-              aria-label="Bulk update sentiment"
+              {...getSummaryProps(bulkSummary, 'Bulk update sentiment')}
               data={TEXT_AI_SENTIMENT_OPTIONS}
               accessorKey={{ value: 'value', label: 'label' }}
-              value={getSummaryOption(bulkSummary)}
-              placeholder="Select sentiment"
               onSelect={(option) => {
                 if (option && !Array.isArray(option)) {
                   updateBulkSentiment((option as SentimentOption).value);
                 }
               }}
               variant="outlined"
-              className={styles.sentimentSelect}
             />
           </div>
         )}

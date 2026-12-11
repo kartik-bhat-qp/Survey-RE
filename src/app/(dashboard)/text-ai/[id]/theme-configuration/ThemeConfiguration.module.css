@@ -1256,6 +1256,12 @@
   color: #5f6974;
 }
 
+.responseTagMixed {
+  background: #f5f1fc;
+  border-color: #9674be;
+  color: #694599;
+}
+
 .responseTagPositive {
   background: #eef8f0;
   border-color: #4b9c59;
