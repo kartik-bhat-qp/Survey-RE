@@ -406,7 +406,8 @@ export function CustomIntegritySettings({
               });
               return;
             }
-            queueMicrotask(() => patch({ platform: selected.value }));
+            const platform = selected.value;
+            queueMicrotask(() => patch({ platform }));
           }}
         />
         <span className={styles.hint}>
