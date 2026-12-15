@@ -746,7 +746,6 @@ function MultiIdSelect({
                 width: '22rem',
                 maxWidth: '22rem',
                 maxHeight: '16rem',
-                overflowX: 'hidden',
               },
             }}
             Trigger={
