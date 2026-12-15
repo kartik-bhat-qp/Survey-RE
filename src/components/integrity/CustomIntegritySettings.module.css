@@ -40,14 +40,6 @@ body:has(.platformSelect[data-state='open'])
   width: var(--radix-dropdown-menu-trigger-width) !important;
 }
 
-body:has([aria-label='Action on score'][data-state='open'])
-  :global([data-radix-popper-content-wrapper] .wu-select-content[data-state='open']),
-body:has([aria-label='When the call fails or times out'][data-state='open'])
-  :global([data-radix-popper-content-wrapper] .wu-select-content[data-state='open']) {
-  min-width: var(--radix-dropdown-menu-trigger-width) !important;
-  width: var(--radix-dropdown-menu-trigger-width) !important;
-}
-
 .comingSoon {
   background: #fef3c7;
   border-radius: 999px;
