@@ -4,6 +4,16 @@ import {
   type SurveyDesignSettings,
 } from '@/data/mock-survey-design';
 
+const MATRIX_PATTERN_ROWS = [
+  'Price',
+  'Quality',
+  'Availability',
+  'Customer service',
+  'Ease of use',
+  'Reliability',
+  'Value for money',
+] as const;
+
 export const OPINIUM_SURVEY_TITLE = 'Opinium';
 
 const CONTACT_CHANNEL_OPTIONS = [
@@ -194,6 +204,28 @@ export function createOpiniumSurveySections(): SurveySection[] {
       addQuestionTypeId: 'select-many',
       buttonType: 'default',
       options: contactChannelOptions('q-opinium-8', { exclusiveNone: true }),
+    },
+    {
+      id: 'q-opinium-9',
+      code: 'Q9',
+      number: 9,
+      text: 'How would you rate each of the following?',
+      required: true,
+      kind: 'multi-point-scales',
+      addQuestionTypeId: 'multi-point',
+      options: [],
+      matrix: {
+        leftAnchor: 'Poor',
+        rightAnchor: 'Excellent',
+        columns: ['1', '2', '3', '4', '5'].map((label, index) => ({
+          id: `q-opinium-9-col-${index + 1}`,
+          label,
+        })),
+        rows: MATRIX_PATTERN_ROWS.map((label, index) => ({
+          id: `q-opinium-9-row-${index + 1}`,
+          label,
+        })),
+      },
     },
   ];
 

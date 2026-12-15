@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Respondent integrity — Custom option (help)</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1f2937;
+        --muted: #545e6b;
+        --line: #e6ebf2;
+        --accent: #045ebf;
+        --bg: #f7f9fc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 15px/1.5 'Fira Sans', 'Segoe UI', sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      main {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.25;
+        margin: 0 0 0.75rem;
+      }
+      h1 {
+        font-size: 1.75rem;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin-top: 2rem;
+      }
+      p,
+      li {
+        color: var(--ink);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 1rem 1.1rem;
+        margin: 1rem 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0.75rem 0 1rem;
+        background: #fff;
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 0.55rem 0.65rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #eef4fb;
+        font-weight: 600;
+      }
+      figure {
+        margin: 1rem 0 1.5rem;
+      }
+      figcaption {
+        color: var(--muted);
+        font-size: 0.875rem;
+        margin-top: 0.4rem;
+      }
+      img {
+        display: block;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+      }
+      a {
+        color: var(--accent);
+      }
+      .checklist li {
+        margin: 0.35rem 0;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.9em;
+        background: #eef2f7;
+        padding: 0.1em 0.35em;
+        border-radius: 3px;
+      }
+      .banner {
+        background: #e8f2fc;
+        border: 1px solid #b9daf6;
+        border-radius: 8px;
+        padding: 0.85rem 1rem;
+        margin-bottom: 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="banner">
+        <strong>Share for testing</strong>
+        <p class="muted" style="margin: 0.35rem 0 0">
+          Prototype help for Respondent integrity → <strong>Custom</strong>. Open the live screen at
+          <a href="/surveys/22/settings?tab=respondent-integrity">Opinium → Settings → Respondent integrity</a>.
+        </p>
+      </div>
+
+      <h1>Respondent integrity — Custom option</h1>
+      <p class="muted">
+        Use Custom when respondents should be scored with your own security platform account (for example ReDem)
+        instead of QuestionPro’s built-in checks. The request is built at the end of the survey and the score is
+        stored with the response.
+      </p>
+
+      <h2>1. Choose Custom</h2>
+      <ol>
+        <li>Open the survey → <strong>Settings</strong> → <strong>Respondent integrity</strong>.</li>
+        <li>Select <strong>Custom</strong> — Use your own security platform account.</li>
+      </ol>
+      <figure>
+        <img
+          src="./screenshots/01-custom-option.png"
+          alt="Custom option selected with Platform ReDem and API key fields"
+        />
+        <figcaption>Custom selected — Platform, Endpoint, and ReDem API key</figcaption>
+      </figure>
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>What to do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Platform</td>
+            <td>Choose ReDem (Dtect is coming soon).</td>
+          </tr>
+          <tr>
+            <td>Endpoint</td>
+            <td>Pre-filled for ReDem. Read-only when Platform is ReDem.</td>
+          </tr>
+          <tr>
+            <td>ReDem API key</td>
+            <td>Enter the survey’s ReDem api-key. Use Show to reveal it.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>2. Quality checks</h2>
+      <p>
+        Toggle which checks are sent with the response. Empty answers, short grids, and missing timings are left out
+        so one blank does not reject the whole request.
+      </p>
+      <figure>
+        <img src="./screenshots/02-quality-checks.png" alt="Quality checks for open ends and coherence" />
+        <figcaption>Quality checks — TS, OES, CHS, GQS, BAS</figcaption>
+      </figure>
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Check</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>TS</td>
+            <td>Section timing</td>
+            <td>Pick which blocks send duration.</td>
+          </tr>
+          <tr>
+            <td>OES</td>
+            <td>Open ends</td>
+            <td>Pick open-ended questions; optional Duplicate detection.</td>
+          </tr>
+          <tr>
+            <td>CHS</td>
+            <td>Coherence</td>
+            <td>Pick questions included in the coherence check.</td>
+          </tr>
+          <tr>
+            <td>GQS</td>
+            <td>Matrix patterns</td>
+            <td>Pick matrix questions (patterns need enough rows).</td>
+          </tr>
+          <tr>
+            <td>BAS</td>
+            <td>Typing behaviour</td>
+            <td>Keystrokes and pastes on open ends.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Selecting questions or blocks</h3>
+      <ul>
+        <li>When there are <strong>more than 5</strong> items: Search, Select all, and Deselect all appear.</li>
+        <li>Truncated labels show the <strong>full text after hovering for 3 seconds</strong>.</li>
+      </ul>
+      <figure>
+        <img
+          src="./screenshots/03-question-picker.png"
+          alt="Questions multi-select with Search, Select all, and Deselect all"
+        />
+        <figcaption>Question picker — Search, Select all, Deselect all</figcaption>
+      </figure>
+
+      <h2>3. Action on score</h2>
+      <figure>
+        <img
+          src="./screenshots/04-action-on-score.png"
+          alt="Action on score, terminate threshold, and failed-call setting"
+        />
+        <figcaption>Action on score, terminate threshold, failed-call handling</figcaption>
+      </figure>
+      <table>
+        <thead>
+          <tr>
+            <th>Setting</th>
+            <th>Options / meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Action on score</td>
+            <td>
+              <strong>Quality terminate</strong> — external sample leaves with Quality terminate.<br />
+              <strong>Record the score only</strong> — store the score and do not route anyone out.
+            </td>
+          </tr>
+          <tr>
+            <td>Terminate if lower than or equal to</td>
+            <td>
+              Pass mark (default 60). A score of 60 or below terminates. A score of <strong>−999</strong> means that
+              check could not be evaluated.
+            </td>
+          </tr>
+          <tr>
+            <td>When the call fails or times out</td>
+            <td>
+              <strong>Pass and flag as −999</strong> — do not treat timeout as a low score.<br />
+              <strong>Quality terminate</strong> — treat a missing score as a fail.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <figure>
+        <img
+          src="./screenshots/05-failed-call-options.png"
+          alt="Dropdown showing Pass and flag as −999 and Quality terminate"
+        />
+        <figcaption>Failed-call options — Pass and flag as −999</figcaption>
+      </figure>
+
+      <h2>4. Test connection and Save</h2>
+      <ol>
+        <li>Enter an API key.</li>
+        <li>Click <strong>Test connection</strong> — success toast when a key is present.</li>
+        <li>Click <strong>Save</strong> — settings persist for this survey in the prototype.</li>
+      </ol>
+
+      <h2>Test checklist</h2>
+      <div class="card">
+        <ul class="checklist">
+          <li>Custom vs Respondent integrity switch correctly.</li>
+          <li>Platform = ReDem; endpoint locked; API key Show/Hide works.</li>
+          <li>Each quality check toggle updates the count links.</li>
+          <li>Search / Select all / Deselect all only when more than 5 items.</li>
+          <li>Truncated question: hover 3 seconds → full text near the row; no horizontal scroll.</li>
+          <li>Action on score, threshold, and Pass and flag as −999 match the labels above.</li>
+          <li>Test connection without a key errors; with a key succeeds.</li>
+          <li>Save shows success and persists after refresh.</li>
+        </ul>
+      </div>
+
+      <p class="muted">
+        Source markdown:
+        <code>docs/respondent-integrity-custom/HELP.md</code>
+      </p>
+    </main>
+  </body>
+</html>

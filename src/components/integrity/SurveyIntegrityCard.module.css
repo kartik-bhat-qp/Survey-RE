@@ -12,3 +12,48 @@
   font-weight: 500;
   margin: 0 0 8px;
 }
+
+.sources {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.source,
+.sourceOn {
+  background: #fff;
+  border: 1px solid #d8d8d8;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 4px;
+  padding: 12px;
+  text-align: left;
+}
+
+.sourceOn {
+  background: #eef7ff;
+  border-color: #1b87e6;
+}
+
+.source strong,
+.sourceOn strong {
+  color: #404040;
+  font-weight: 500;
+}
+
+.source span,
+.sourceOn span {
+  color: #545e6b;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .sources {
+    grid-template-columns: 1fr;
+  }
+}
